@@ -228,7 +228,7 @@ func (k *Linker) linkSplit(l *Linked, t *template, pc int, op bytecode.Op, cold,
 	for _, x := range t.Exits {
 		h := islandHandoff{Handoff: Handoff{At: cb + x - cold, SourcePC: uint32(pc), Owed: slices.Contains(t.Owed, x),
 			Return: slices.Contains(t.Returns, x)}}
-		h.Call = !h.Owed && op == bytecode.OpCall
+		h.Call = !h.Owed && (op == bytecode.OpCall || op == bytecode.OpCallSpread)
 		if reload > 0 {
 			h.NextOff, h.reload = int32(cb+reload-cold), true
 		}
@@ -662,7 +662,7 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 		for _, x := range t.Exits {
 			// A Python call's exits past its continuation are its CALL-DONE: the callee returned.
 			h := Handoff{At: base + x, SourcePC: uint32(pc), Owed: slices.Contains(t.Owed, x), Return: slices.Contains(t.Returns, x)}
-			h.Call = !h.Owed && (op == bytecode.OpCall || py && t.Resume > 0 && x > t.Resume)
+			h.Call = !h.Owed && (op == bytecode.OpCall || op == bytecode.OpCallSpread || py && t.Resume > 0 && x > t.Resume)
 			if reload > 0 {
 				h.NextOff = int32(base + reload) // the reload of a forwarded result
 			}
@@ -847,7 +847,7 @@ func (k *Linker) instrTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 				b = 1
 				c, d = jitcore.ParkOperands(fn.Entry+uint32(pc+1)*bytecode.InstrSize, 0)
 			}
-		case bytecode.OpSuperCall:
+		case bytecode.OpSuperCall, bytecode.OpSuperCallSpread:
 			// The super call's kernel binds this in the frame alone: none of a field initializer, a box
 			// arrows share this through, or an environment a direct eval binds it in.
 			if fn.DerivedCtor && fn.FieldInit == 0 && fn.DerivedThisBoxReg == 0 && fn.EnvRole == bytecode.EnvNone && !fn.TopLevelEval {

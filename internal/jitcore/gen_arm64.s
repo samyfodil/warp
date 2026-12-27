@@ -40,1172 +40,1178 @@ TEXT ·genEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 128(R3)
 	MOVD $·genArrayFlat(SB), R4
 	MOVD R4, 136(R3)
-	MOVD $·genArrayIncludes(SB), R4
+	MOVD $·genArrayFrom(SB), R4
 	MOVD R4, 144(R3)
-	MOVD $·genArrayIndexOf(SB), R4
+	MOVD $·genArrayIncludes(SB), R4
 	MOVD R4, 152(R3)
-	MOVD $·genArrayIsArray(SB), R4
+	MOVD $·genArrayIndexOf(SB), R4
 	MOVD R4, 160(R3)
-	MOVD $·genArrayIteratorNext(SB), R4
+	MOVD $·genArrayIsArray(SB), R4
 	MOVD R4, 168(R3)
-	MOVD $·genArrayJoin(SB), R4
+	MOVD $·genArrayIteratorNext(SB), R4
 	MOVD R4, 176(R3)
-	MOVD $·genArrayKeys(SB), R4
+	MOVD $·genArrayJoin(SB), R4
 	MOVD R4, 184(R3)
-	MOVD $·genArrayLastIndexOf(SB), R4
+	MOVD $·genArrayKeys(SB), R4
 	MOVD R4, 192(R3)
-	MOVD $·genArrayOf(SB), R4
+	MOVD $·genArrayLastIndexOf(SB), R4
 	MOVD R4, 200(R3)
-	MOVD $·genArrayPop(SB), R4
+	MOVD $·genArrayOf(SB), R4
 	MOVD R4, 208(R3)
-	MOVD $·genArrayPush(SB), R4
+	MOVD $·genArrayPop(SB), R4
 	MOVD R4, 216(R3)
-	MOVD $·genArrayReverse(SB), R4
+	MOVD $·genArrayPush(SB), R4
 	MOVD R4, 224(R3)
-	MOVD $·genArrayShift(SB), R4
+	MOVD $·genArrayReverse(SB), R4
 	MOVD R4, 232(R3)
-	MOVD $·genArraySlice(SB), R4
+	MOVD $·genArrayShift(SB), R4
 	MOVD R4, 240(R3)
-	MOVD $·genArrayToReversed(SB), R4
+	MOVD $·genArraySlice(SB), R4
 	MOVD R4, 248(R3)
-	MOVD $·genArrayToSpliced(SB), R4
+	MOVD $·genArraySplice(SB), R4
 	MOVD R4, 256(R3)
-	MOVD $·genArrayUnshift(SB), R4
+	MOVD $·genArrayToReversed(SB), R4
 	MOVD R4, 264(R3)
-	MOVD $·genArrayValues(SB), R4
+	MOVD $·genArrayToSpliced(SB), R4
 	MOVD R4, 272(R3)
-	MOVD $·genArrayWith(SB), R4
+	MOVD $·genArrayUnshift(SB), R4
 	MOVD R4, 280(R3)
-	MOVD $·genAtomicsAdd(SB), R4
+	MOVD $·genArrayValues(SB), R4
 	MOVD R4, 288(R3)
-	MOVD $·genAtomicsAnd(SB), R4
+	MOVD $·genArrayWith(SB), R4
 	MOVD R4, 296(R3)
-	MOVD $·genAtomicsCompareExchange(SB), R4
+	MOVD $·genAtomicsAdd(SB), R4
 	MOVD R4, 304(R3)
-	MOVD $·genAtomicsExchange(SB), R4
+	MOVD $·genAtomicsAnd(SB), R4
 	MOVD R4, 312(R3)
-	MOVD $·genAtomicsIsLockFree(SB), R4
+	MOVD $·genAtomicsCompareExchange(SB), R4
 	MOVD R4, 320(R3)
-	MOVD $·genAtomicsLoad(SB), R4
+	MOVD $·genAtomicsExchange(SB), R4
 	MOVD R4, 328(R3)
-	MOVD $·genAtomicsOr(SB), R4
+	MOVD $·genAtomicsIsLockFree(SB), R4
 	MOVD R4, 336(R3)
-	MOVD $·genAtomicsPause(SB), R4
+	MOVD $·genAtomicsLoad(SB), R4
 	MOVD R4, 344(R3)
-	MOVD $·genAtomicsStore(SB), R4
+	MOVD $·genAtomicsOr(SB), R4
 	MOVD R4, 352(R3)
-	MOVD $·genAtomicsSub(SB), R4
+	MOVD $·genAtomicsPause(SB), R4
 	MOVD R4, 360(R3)
-	MOVD $·genAtomicsXor(SB), R4
+	MOVD $·genAtomicsStore(SB), R4
 	MOVD R4, 368(R3)
-	MOVD $·genBigInt64ArrayNew(SB), R4
+	MOVD $·genAtomicsSub(SB), R4
 	MOVD R4, 376(R3)
-	MOVD $·genBigIntAsIntN(SB), R4
+	MOVD $·genAtomicsXor(SB), R4
 	MOVD R4, 384(R3)
-	MOVD $·genBigIntAsUintN(SB), R4
+	MOVD $·genBigInt64ArrayNew(SB), R4
 	MOVD R4, 392(R3)
-	MOVD $·genBigIntToString(SB), R4
+	MOVD $·genBigIntAsIntN(SB), R4
 	MOVD R4, 400(R3)
-	MOVD $·genBigIntValueOf(SB), R4
+	MOVD $·genBigIntAsUintN(SB), R4
 	MOVD R4, 408(R3)
-	MOVD $·genBigUint64ArrayNew(SB), R4
+	MOVD $·genBigIntToString(SB), R4
 	MOVD R4, 416(R3)
-	MOVD $·genBooleanToString(SB), R4
+	MOVD $·genBigIntValueOf(SB), R4
 	MOVD R4, 424(R3)
-	MOVD $·genBooleanValueOf(SB), R4
+	MOVD $·genBigUint64ArrayNew(SB), R4
 	MOVD R4, 432(R3)
-	MOVD $·genDataViewBuffer(SB), R4
+	MOVD $·genBooleanToString(SB), R4
 	MOVD R4, 440(R3)
-	MOVD $·genDataViewByteLength(SB), R4
+	MOVD $·genBooleanValueOf(SB), R4
 	MOVD R4, 448(R3)
-	MOVD $·genDataViewByteOffset(SB), R4
+	MOVD $·genDataViewBuffer(SB), R4
 	MOVD R4, 456(R3)
-	MOVD $·genDataViewGetBigInt64(SB), R4
+	MOVD $·genDataViewByteLength(SB), R4
 	MOVD R4, 464(R3)
-	MOVD $·genDataViewGetBigUint64(SB), R4
+	MOVD $·genDataViewByteOffset(SB), R4
 	MOVD R4, 472(R3)
-	MOVD $·genDataViewGetFloat16(SB), R4
+	MOVD $·genDataViewGetBigInt64(SB), R4
 	MOVD R4, 480(R3)
-	MOVD $·genDataViewGetFloat32(SB), R4
+	MOVD $·genDataViewGetBigUint64(SB), R4
 	MOVD R4, 488(R3)
-	MOVD $·genDataViewGetFloat64(SB), R4
+	MOVD $·genDataViewGetFloat16(SB), R4
 	MOVD R4, 496(R3)
-	MOVD $·genDataViewGetInt16(SB), R4
+	MOVD $·genDataViewGetFloat32(SB), R4
 	MOVD R4, 504(R3)
-	MOVD $·genDataViewGetInt32(SB), R4
+	MOVD $·genDataViewGetFloat64(SB), R4
 	MOVD R4, 512(R3)
-	MOVD $·genDataViewGetInt8(SB), R4
+	MOVD $·genDataViewGetInt16(SB), R4
 	MOVD R4, 520(R3)
-	MOVD $·genDataViewGetUint16(SB), R4
+	MOVD $·genDataViewGetInt32(SB), R4
 	MOVD R4, 528(R3)
-	MOVD $·genDataViewGetUint32(SB), R4
+	MOVD $·genDataViewGetInt8(SB), R4
 	MOVD R4, 536(R3)
-	MOVD $·genDataViewGetUint8(SB), R4
+	MOVD $·genDataViewGetUint16(SB), R4
 	MOVD R4, 544(R3)
-	MOVD $·genDataViewSetBigInt64(SB), R4
+	MOVD $·genDataViewGetUint32(SB), R4
 	MOVD R4, 552(R3)
-	MOVD $·genDataViewSetBigUint64(SB), R4
+	MOVD $·genDataViewGetUint8(SB), R4
 	MOVD R4, 560(R3)
-	MOVD $·genDataViewSetFloat16(SB), R4
+	MOVD $·genDataViewSetBigInt64(SB), R4
 	MOVD R4, 568(R3)
-	MOVD $·genDataViewSetFloat32(SB), R4
+	MOVD $·genDataViewSetBigUint64(SB), R4
 	MOVD R4, 576(R3)
-	MOVD $·genDataViewSetFloat64(SB), R4
+	MOVD $·genDataViewSetFloat16(SB), R4
 	MOVD R4, 584(R3)
-	MOVD $·genDataViewSetInt16(SB), R4
+	MOVD $·genDataViewSetFloat32(SB), R4
 	MOVD R4, 592(R3)
-	MOVD $·genDataViewSetInt32(SB), R4
+	MOVD $·genDataViewSetFloat64(SB), R4
 	MOVD R4, 600(R3)
-	MOVD $·genDataViewSetInt8(SB), R4
+	MOVD $·genDataViewSetInt16(SB), R4
 	MOVD R4, 608(R3)
-	MOVD $·genDataViewSetUint16(SB), R4
+	MOVD $·genDataViewSetInt32(SB), R4
 	MOVD R4, 616(R3)
-	MOVD $·genDataViewSetUint32(SB), R4
+	MOVD $·genDataViewSetInt8(SB), R4
 	MOVD R4, 624(R3)
-	MOVD $·genDataViewSetUint8(SB), R4
+	MOVD $·genDataViewSetUint16(SB), R4
 	MOVD R4, 632(R3)
-	MOVD $·genDateGetTime(SB), R4
+	MOVD $·genDataViewSetUint32(SB), R4
 	MOVD R4, 640(R3)
-	MOVD $·genDateGetUTCDate(SB), R4
+	MOVD $·genDataViewSetUint8(SB), R4
 	MOVD R4, 648(R3)
-	MOVD $·genDateGetUTCDay(SB), R4
+	MOVD $·genDateGetTime(SB), R4
 	MOVD R4, 656(R3)
-	MOVD $·genDateGetUTCFullYear(SB), R4
+	MOVD $·genDateGetUTCDate(SB), R4
 	MOVD R4, 664(R3)
-	MOVD $·genDateGetUTCHours(SB), R4
+	MOVD $·genDateGetUTCDay(SB), R4
 	MOVD R4, 672(R3)
-	MOVD $·genDateGetUTCMilliseconds(SB), R4
+	MOVD $·genDateGetUTCFullYear(SB), R4
 	MOVD R4, 680(R3)
-	MOVD $·genDateGetUTCMinutes(SB), R4
+	MOVD $·genDateGetUTCHours(SB), R4
 	MOVD R4, 688(R3)
-	MOVD $·genDateGetUTCMonth(SB), R4
+	MOVD $·genDateGetUTCMilliseconds(SB), R4
 	MOVD R4, 696(R3)
-	MOVD $·genDateGetUTCSeconds(SB), R4
+	MOVD $·genDateGetUTCMinutes(SB), R4
 	MOVD R4, 704(R3)
-	MOVD $·genDateSetTime(SB), R4
+	MOVD $·genDateGetUTCMonth(SB), R4
 	MOVD R4, 712(R3)
-	MOVD $·genDateSetUTCDate(SB), R4
+	MOVD $·genDateGetUTCSeconds(SB), R4
 	MOVD R4, 720(R3)
-	MOVD $·genDateSetUTCFullYear(SB), R4
+	MOVD $·genDateSetTime(SB), R4
 	MOVD R4, 728(R3)
-	MOVD $·genDateSetUTCHours(SB), R4
+	MOVD $·genDateSetUTCDate(SB), R4
 	MOVD R4, 736(R3)
-	MOVD $·genDateSetUTCMilliseconds(SB), R4
+	MOVD $·genDateSetUTCFullYear(SB), R4
 	MOVD R4, 744(R3)
-	MOVD $·genDateSetUTCMinutes(SB), R4
+	MOVD $·genDateSetUTCHours(SB), R4
 	MOVD R4, 752(R3)
-	MOVD $·genDateSetUTCMonth(SB), R4
+	MOVD $·genDateSetUTCMilliseconds(SB), R4
 	MOVD R4, 760(R3)
-	MOVD $·genDateSetUTCSeconds(SB), R4
+	MOVD $·genDateSetUTCMinutes(SB), R4
 	MOVD R4, 768(R3)
-	MOVD $·genDateToISOString(SB), R4
+	MOVD $·genDateSetUTCMonth(SB), R4
 	MOVD R4, 776(R3)
-	MOVD $·genDateToUTCString(SB), R4
+	MOVD $·genDateSetUTCSeconds(SB), R4
 	MOVD R4, 784(R3)
-	MOVD $·genDateUTC(SB), R4
+	MOVD $·genDateToISOString(SB), R4
 	MOVD R4, 792(R3)
-	MOVD $·genDateValueOf(SB), R4
+	MOVD $·genDateToUTCString(SB), R4
 	MOVD R4, 800(R3)
-	MOVD $·genErrorIsError(SB), R4
+	MOVD $·genDateUTC(SB), R4
 	MOVD R4, 808(R3)
-	MOVD $·genErrorPrototypeToString(SB), R4
+	MOVD $·genDateValueOf(SB), R4
 	MOVD R4, 816(R3)
-	MOVD $·genFloat16ArrayNew(SB), R4
+	MOVD $·genErrorIsError(SB), R4
 	MOVD R4, 824(R3)
-	MOVD $·genFloat32ArrayNew(SB), R4
+	MOVD $·genErrorPrototypeToString(SB), R4
 	MOVD R4, 832(R3)
-	MOVD $·genFloat64ArrayNew(SB), R4
+	MOVD $·genFloat16ArrayNew(SB), R4
 	MOVD R4, 840(R3)
-	MOVD $·genFunctionPrototypeBind(SB), R4
+	MOVD $·genFloat32ArrayNew(SB), R4
 	MOVD R4, 848(R3)
-	MOVD $·genFunctionPrototypeHasInstance(SB), R4
+	MOVD $·genFloat64ArrayNew(SB), R4
 	MOVD R4, 856(R3)
-	MOVD $·genGlobalDecodeURI(SB), R4
+	MOVD $·genFunctionPrototypeBind(SB), R4
 	MOVD R4, 864(R3)
-	MOVD $·genGlobalDecodeURIComponent(SB), R4
+	MOVD $·genFunctionPrototypeHasInstance(SB), R4
 	MOVD R4, 872(R3)
-	MOVD $·genGlobalEncodeURI(SB), R4
+	MOVD $·genGlobalDecodeURI(SB), R4
 	MOVD R4, 880(R3)
-	MOVD $·genGlobalEncodeURIComponent(SB), R4
+	MOVD $·genGlobalDecodeURIComponent(SB), R4
 	MOVD R4, 888(R3)
-	MOVD $·genGlobalEscape(SB), R4
+	MOVD $·genGlobalEncodeURI(SB), R4
 	MOVD R4, 896(R3)
-	MOVD $·genGlobalIsFinite(SB), R4
+	MOVD $·genGlobalEncodeURIComponent(SB), R4
 	MOVD R4, 904(R3)
-	MOVD $·genGlobalIsNaN(SB), R4
+	MOVD $·genGlobalEscape(SB), R4
 	MOVD R4, 912(R3)
-	MOVD $·genGlobalUnescape(SB), R4
+	MOVD $·genGlobalIsFinite(SB), R4
 	MOVD R4, 920(R3)
-	MOVD $·genInt16ArrayNew(SB), R4
+	MOVD $·genGlobalIsNaN(SB), R4
 	MOVD R4, 928(R3)
-	MOVD $·genInt32ArrayNew(SB), R4
+	MOVD $·genGlobalUnescape(SB), R4
 	MOVD R4, 936(R3)
-	MOVD $·genInt8ArrayNew(SB), R4
+	MOVD $·genInt16ArrayNew(SB), R4
 	MOVD R4, 944(R3)
-	MOVD $·genIteratorConstructor(SB), R4
+	MOVD $·genInt32ArrayNew(SB), R4
 	MOVD R4, 952(R3)
-	MOVD $·genIteratorToStringTag(SB), R4
+	MOVD $·genInt8ArrayNew(SB), R4
 	MOVD R4, 960(R3)
-	MOVD $·genJSONIsRawJSON(SB), R4
+	MOVD $·genIteratorConstructor(SB), R4
 	MOVD R4, 968(R3)
-	MOVD $·genJSONStringifyString(SB), R4
+	MOVD $·genIteratorToStringTag(SB), R4
 	MOVD R4, 976(R3)
-	MOVD $·genMapClear(SB), R4
+	MOVD $·genJSONIsRawJSON(SB), R4
 	MOVD R4, 984(R3)
-	MOVD $·genMapDelete(SB), R4
+	MOVD $·genJSONStringifyString(SB), R4
 	MOVD R4, 992(R3)
-	MOVD $·genMapGet(SB), R4
+	MOVD $·genMapClear(SB), R4
 	MOVD R4, 1000(R3)
-	MOVD $·genMapGetOrInsert(SB), R4
+	MOVD $·genMapDelete(SB), R4
 	MOVD R4, 1008(R3)
-	MOVD $·genMapHas(SB), R4
+	MOVD $·genMapGet(SB), R4
 	MOVD R4, 1016(R3)
-	MOVD $·genMapIteratorNext(SB), R4
+	MOVD $·genMapGetOrInsert(SB), R4
 	MOVD R4, 1024(R3)
-	MOVD $·genMapSet(SB), R4
+	MOVD $·genMapHas(SB), R4
 	MOVD R4, 1032(R3)
-	MOVD $·genMathAbs(SB), R4
+	MOVD $·genMapIteratorNext(SB), R4
 	MOVD R4, 1040(R3)
-	MOVD $·genMathAcos(SB), R4
+	MOVD $·genMapSet(SB), R4
 	MOVD R4, 1048(R3)
-	MOVD $·genMathAcosh(SB), R4
+	MOVD $·genMathAbs(SB), R4
 	MOVD R4, 1056(R3)
-	MOVD $·genMathAsin(SB), R4
+	MOVD $·genMathAcos(SB), R4
 	MOVD R4, 1064(R3)
-	MOVD $·genMathAsinh(SB), R4
+	MOVD $·genMathAcosh(SB), R4
 	MOVD R4, 1072(R3)
-	MOVD $·genMathAtan(SB), R4
+	MOVD $·genMathAsin(SB), R4
 	MOVD R4, 1080(R3)
-	MOVD $·genMathAtan2(SB), R4
+	MOVD $·genMathAsinh(SB), R4
 	MOVD R4, 1088(R3)
-	MOVD $·genMathAtanh(SB), R4
+	MOVD $·genMathAtan(SB), R4
 	MOVD R4, 1096(R3)
-	MOVD $·genMathCbrt(SB), R4
+	MOVD $·genMathAtan2(SB), R4
 	MOVD R4, 1104(R3)
-	MOVD $·genMathCeil(SB), R4
+	MOVD $·genMathAtanh(SB), R4
 	MOVD R4, 1112(R3)
-	MOVD $·genMathClz32(SB), R4
+	MOVD $·genMathCbrt(SB), R4
 	MOVD R4, 1120(R3)
-	MOVD $·genMathCos(SB), R4
+	MOVD $·genMathCeil(SB), R4
 	MOVD R4, 1128(R3)
-	MOVD $·genMathCosh(SB), R4
+	MOVD $·genMathClz32(SB), R4
 	MOVD R4, 1136(R3)
-	MOVD $·genMathExp(SB), R4
+	MOVD $·genMathCos(SB), R4
 	MOVD R4, 1144(R3)
-	MOVD $·genMathExpm1(SB), R4
+	MOVD $·genMathCosh(SB), R4
 	MOVD R4, 1152(R3)
-	MOVD $·genMathF16round(SB), R4
+	MOVD $·genMathExp(SB), R4
 	MOVD R4, 1160(R3)
-	MOVD $·genMathFloor(SB), R4
+	MOVD $·genMathExpm1(SB), R4
 	MOVD R4, 1168(R3)
-	MOVD $·genMathFround(SB), R4
+	MOVD $·genMathF16round(SB), R4
 	MOVD R4, 1176(R3)
-	MOVD $·genMathHypot(SB), R4
+	MOVD $·genMathFloor(SB), R4
 	MOVD R4, 1184(R3)
-	MOVD $·genMathImul(SB), R4
+	MOVD $·genMathFround(SB), R4
 	MOVD R4, 1192(R3)
-	MOVD $·genMathLog(SB), R4
+	MOVD $·genMathHypot(SB), R4
 	MOVD R4, 1200(R3)
-	MOVD $·genMathLog10(SB), R4
+	MOVD $·genMathImul(SB), R4
 	MOVD R4, 1208(R3)
-	MOVD $·genMathLog1p(SB), R4
+	MOVD $·genMathLog(SB), R4
 	MOVD R4, 1216(R3)
-	MOVD $·genMathLog2(SB), R4
+	MOVD $·genMathLog10(SB), R4
 	MOVD R4, 1224(R3)
-	MOVD $·genMathMax(SB), R4
+	MOVD $·genMathLog1p(SB), R4
 	MOVD R4, 1232(R3)
-	MOVD $·genMathMin(SB), R4
+	MOVD $·genMathLog2(SB), R4
 	MOVD R4, 1240(R3)
-	MOVD $·genMathPow(SB), R4
+	MOVD $·genMathMax(SB), R4
 	MOVD R4, 1248(R3)
-	MOVD $·genMathRandom(SB), R4
+	MOVD $·genMathMin(SB), R4
 	MOVD R4, 1256(R3)
-	MOVD $·genMathRound(SB), R4
+	MOVD $·genMathPow(SB), R4
 	MOVD R4, 1264(R3)
-	MOVD $·genMathSign(SB), R4
+	MOVD $·genMathRandom(SB), R4
 	MOVD R4, 1272(R3)
-	MOVD $·genMathSin(SB), R4
+	MOVD $·genMathRound(SB), R4
 	MOVD R4, 1280(R3)
-	MOVD $·genMathSinh(SB), R4
+	MOVD $·genMathSign(SB), R4
 	MOVD R4, 1288(R3)
-	MOVD $·genMathSqrt(SB), R4
+	MOVD $·genMathSin(SB), R4
 	MOVD R4, 1296(R3)
-	MOVD $·genMathTan(SB), R4
+	MOVD $·genMathSinh(SB), R4
 	MOVD R4, 1304(R3)
-	MOVD $·genMathTanh(SB), R4
+	MOVD $·genMathSqrt(SB), R4
 	MOVD R4, 1312(R3)
-	MOVD $·genMathTrunc(SB), R4
+	MOVD $·genMathTan(SB), R4
 	MOVD R4, 1320(R3)
-	MOVD $·genNumberIsFinite(SB), R4
+	MOVD $·genMathTanh(SB), R4
 	MOVD R4, 1328(R3)
-	MOVD $·genNumberIsInteger(SB), R4
+	MOVD $·genMathTrunc(SB), R4
 	MOVD R4, 1336(R3)
-	MOVD $·genNumberIsNaN(SB), R4
+	MOVD $·genNumberIsFinite(SB), R4
 	MOVD R4, 1344(R3)
-	MOVD $·genNumberIsSafeInteger(SB), R4
+	MOVD $·genNumberIsInteger(SB), R4
 	MOVD R4, 1352(R3)
-	MOVD $·genNumberParseFloat(SB), R4
+	MOVD $·genNumberIsNaN(SB), R4
 	MOVD R4, 1360(R3)
-	MOVD $·genNumberParseInt(SB), R4
+	MOVD $·genNumberIsSafeInteger(SB), R4
 	MOVD R4, 1368(R3)
-	MOVD $·genNumberToExponential(SB), R4
+	MOVD $·genNumberParseFloat(SB), R4
 	MOVD R4, 1376(R3)
-	MOVD $·genNumberToFixed(SB), R4
+	MOVD $·genNumberParseInt(SB), R4
 	MOVD R4, 1384(R3)
-	MOVD $·genNumberToPrecision(SB), R4
+	MOVD $·genNumberToExponential(SB), R4
 	MOVD R4, 1392(R3)
-	MOVD $·genNumberToString(SB), R4
+	MOVD $·genNumberToFixed(SB), R4
 	MOVD R4, 1400(R3)
-	MOVD $·genNumberValueOf(SB), R4
+	MOVD $·genNumberToPrecision(SB), R4
 	MOVD R4, 1408(R3)
-	MOVD $·genObjectAssign(SB), R4
+	MOVD $·genNumberToString(SB), R4
 	MOVD R4, 1416(R3)
-	MOVD $·genObjectCreate(SB), R4
+	MOVD $·genNumberValueOf(SB), R4
 	MOVD R4, 1424(R3)
-	MOVD $·genObjectDefineProperties(SB), R4
+	MOVD $·genObjectAssign(SB), R4
 	MOVD R4, 1432(R3)
-	MOVD $·genObjectDefineProperty(SB), R4
+	MOVD $·genObjectCreate(SB), R4
 	MOVD R4, 1440(R3)
-	MOVD $·genObjectEntries(SB), R4
+	MOVD $·genObjectDefineProperties(SB), R4
 	MOVD R4, 1448(R3)
-	MOVD $·genObjectFreeze(SB), R4
+	MOVD $·genObjectDefineProperty(SB), R4
 	MOVD R4, 1456(R3)
-	MOVD $·genObjectGetOwnPropertyDescriptor(SB), R4
+	MOVD $·genObjectEntries(SB), R4
 	MOVD R4, 1464(R3)
-	MOVD $·genObjectGetOwnPropertyDescriptors(SB), R4
+	MOVD $·genObjectFreeze(SB), R4
 	MOVD R4, 1472(R3)
-	MOVD $·genObjectGetOwnPropertyNames(SB), R4
+	MOVD $·genObjectGetOwnPropertyDescriptor(SB), R4
 	MOVD R4, 1480(R3)
-	MOVD $·genObjectGetOwnPropertySymbols(SB), R4
+	MOVD $·genObjectGetOwnPropertyDescriptors(SB), R4
 	MOVD R4, 1488(R3)
-	MOVD $·genObjectIs(SB), R4
+	MOVD $·genObjectGetOwnPropertyNames(SB), R4
 	MOVD R4, 1496(R3)
-	MOVD $·genObjectIsExtensible(SB), R4
+	MOVD $·genObjectGetOwnPropertySymbols(SB), R4
 	MOVD R4, 1504(R3)
-	MOVD $·genObjectIsFrozen(SB), R4
+	MOVD $·genObjectIs(SB), R4
 	MOVD R4, 1512(R3)
-	MOVD $·genObjectIsSealed(SB), R4
+	MOVD $·genObjectIsExtensible(SB), R4
 	MOVD R4, 1520(R3)
-	MOVD $·genObjectPreventExtensions(SB), R4
+	MOVD $·genObjectIsFrozen(SB), R4
 	MOVD R4, 1528(R3)
-	MOVD $·genObjectPrototypeDefineGetter(SB), R4
+	MOVD $·genObjectIsSealed(SB), R4
 	MOVD R4, 1536(R3)
-	MOVD $·genObjectPrototypeDefineSetter(SB), R4
+	MOVD $·genObjectPreventExtensions(SB), R4
 	MOVD R4, 1544(R3)
-	MOVD $·genObjectPrototypeGetProto(SB), R4
+	MOVD $·genObjectPrototypeDefineGetter(SB), R4
 	MOVD R4, 1552(R3)
-	MOVD $·genObjectPrototypeIsPrototypeOf(SB), R4
+	MOVD $·genObjectPrototypeDefineSetter(SB), R4
 	MOVD R4, 1560(R3)
-	MOVD $·genObjectPrototypeLookupGetter(SB), R4
+	MOVD $·genObjectPrototypeGetProto(SB), R4
 	MOVD R4, 1568(R3)
-	MOVD $·genObjectPrototypeLookupSetter(SB), R4
+	MOVD $·genObjectPrototypeIsPrototypeOf(SB), R4
 	MOVD R4, 1576(R3)
-	MOVD $·genObjectPrototypePropertyIsEnumerable(SB), R4
+	MOVD $·genObjectPrototypeLookupGetter(SB), R4
 	MOVD R4, 1584(R3)
-	MOVD $·genObjectPrototypeToString(SB), R4
+	MOVD $·genObjectPrototypeLookupSetter(SB), R4
 	MOVD R4, 1592(R3)
-	MOVD $·genObjectPrototypeValueOf(SB), R4
+	MOVD $·genObjectPrototypePropertyIsEnumerable(SB), R4
 	MOVD R4, 1600(R3)
-	MOVD $·genObjectSeal(SB), R4
+	MOVD $·genObjectPrototypeToString(SB), R4
 	MOVD R4, 1608(R3)
-	MOVD $·genObjectValues(SB), R4
+	MOVD $·genObjectPrototypeValueOf(SB), R4
 	MOVD R4, 1616(R3)
-	MOVD $·genReflectDefineProperty(SB), R4
+	MOVD $·genObjectSeal(SB), R4
 	MOVD R4, 1624(R3)
-	MOVD $·genReflectGet(SB), R4
+	MOVD $·genObjectValues(SB), R4
 	MOVD R4, 1632(R3)
-	MOVD $·genReflectGetOwnPropertyDescriptor(SB), R4
+	MOVD $·genReflectDefineProperty(SB), R4
 	MOVD R4, 1640(R3)
-	MOVD $·genReflectGetPrototypeOf(SB), R4
+	MOVD $·genReflectGet(SB), R4
 	MOVD R4, 1648(R3)
-	MOVD $·genReflectHas(SB), R4
+	MOVD $·genReflectGetOwnPropertyDescriptor(SB), R4
 	MOVD R4, 1656(R3)
-	MOVD $·genReflectIsExtensible(SB), R4
+	MOVD $·genReflectGetPrototypeOf(SB), R4
 	MOVD R4, 1664(R3)
-	MOVD $·genReflectOwnKeys(SB), R4
+	MOVD $·genReflectHas(SB), R4
 	MOVD R4, 1672(R3)
-	MOVD $·genReflectPreventExtensions(SB), R4
+	MOVD $·genReflectIsExtensible(SB), R4
 	MOVD R4, 1680(R3)
-	MOVD $·genRegExpDotAll(SB), R4
+	MOVD $·genReflectOwnKeys(SB), R4
 	MOVD R4, 1688(R3)
-	MOVD $·genRegExpEscape(SB), R4
+	MOVD $·genReflectPreventExtensions(SB), R4
 	MOVD R4, 1696(R3)
-	MOVD $·genRegExpGlobal(SB), R4
+	MOVD $·genRegExpDotAll(SB), R4
 	MOVD R4, 1704(R3)
-	MOVD $·genRegExpHasIndices(SB), R4
+	MOVD $·genRegExpEscape(SB), R4
 	MOVD R4, 1712(R3)
-	MOVD $·genRegExpIgnoreCase(SB), R4
+	MOVD $·genRegExpGlobal(SB), R4
 	MOVD R4, 1720(R3)
-	MOVD $·genRegExpMultiline(SB), R4
+	MOVD $·genRegExpHasIndices(SB), R4
 	MOVD R4, 1728(R3)
-	MOVD $·genRegExpSource(SB), R4
+	MOVD $·genRegExpIgnoreCase(SB), R4
 	MOVD R4, 1736(R3)
-	MOVD $·genRegExpSticky(SB), R4
+	MOVD $·genRegExpMultiline(SB), R4
 	MOVD R4, 1744(R3)
-	MOVD $·genRegExpTest(SB), R4
+	MOVD $·genRegExpSource(SB), R4
 	MOVD R4, 1752(R3)
-	MOVD $·genRegExpUnicode(SB), R4
+	MOVD $·genRegExpSticky(SB), R4
 	MOVD R4, 1760(R3)
-	MOVD $·genRegExpUnicodeSets(SB), R4
+	MOVD $·genRegExpTest(SB), R4
 	MOVD R4, 1768(R3)
-	MOVD $·genReturnThis(SB), R4
+	MOVD $·genRegExpUnicode(SB), R4
 	MOVD R4, 1776(R3)
-	MOVD $·genSetAdd(SB), R4
+	MOVD $·genRegExpUnicodeSets(SB), R4
 	MOVD R4, 1784(R3)
-	MOVD $·genSetClear(SB), R4
+	MOVD $·genReturnThis(SB), R4
 	MOVD R4, 1792(R3)
-	MOVD $·genSetDelete(SB), R4
+	MOVD $·genSetAdd(SB), R4
 	MOVD R4, 1800(R3)
-	MOVD $·genSetHas(SB), R4
+	MOVD $·genSetClear(SB), R4
 	MOVD R4, 1808(R3)
-	MOVD $·genSetIteratorNext(SB), R4
+	MOVD $·genSetDelete(SB), R4
 	MOVD R4, 1816(R3)
-	MOVD $·genSharedArrayBufferGrowable(SB), R4
+	MOVD $·genSetHas(SB), R4
 	MOVD R4, 1824(R3)
-	MOVD $·genSharedArrayBufferMaxByteLength(SB), R4
+	MOVD $·genSetIteratorNext(SB), R4
 	MOVD R4, 1832(R3)
-	MOVD $·genStringAnchor(SB), R4
+	MOVD $·genSharedArrayBufferGrowable(SB), R4
 	MOVD R4, 1840(R3)
-	MOVD $·genStringAt(SB), R4
+	MOVD $·genSharedArrayBufferMaxByteLength(SB), R4
 	MOVD R4, 1848(R3)
-	MOVD $·genStringBig(SB), R4
+	MOVD $·genStringAnchor(SB), R4
 	MOVD R4, 1856(R3)
-	MOVD $·genStringBlink(SB), R4
+	MOVD $·genStringAt(SB), R4
 	MOVD R4, 1864(R3)
-	MOVD $·genStringBold(SB), R4
+	MOVD $·genStringBig(SB), R4
 	MOVD R4, 1872(R3)
-	MOVD $·genStringCharAt(SB), R4
+	MOVD $·genStringBlink(SB), R4
 	MOVD R4, 1880(R3)
-	MOVD $·genStringCharCodeAt(SB), R4
+	MOVD $·genStringBold(SB), R4
 	MOVD R4, 1888(R3)
-	MOVD $·genStringCodePointAt(SB), R4
+	MOVD $·genStringCharAt(SB), R4
 	MOVD R4, 1896(R3)
-	MOVD $·genStringConcat(SB), R4
+	MOVD $·genStringCharCodeAt(SB), R4
 	MOVD R4, 1904(R3)
-	MOVD $·genStringEndsWith(SB), R4
+	MOVD $·genStringCodePointAt(SB), R4
 	MOVD R4, 1912(R3)
-	MOVD $·genStringFixed(SB), R4
+	MOVD $·genStringConcat(SB), R4
 	MOVD R4, 1920(R3)
-	MOVD $·genStringFontcolor(SB), R4
+	MOVD $·genStringEndsWith(SB), R4
 	MOVD R4, 1928(R3)
-	MOVD $·genStringFontsize(SB), R4
+	MOVD $·genStringFixed(SB), R4
 	MOVD R4, 1936(R3)
-	MOVD $·genStringFromCharCode(SB), R4
+	MOVD $·genStringFontcolor(SB), R4
 	MOVD R4, 1944(R3)
-	MOVD $·genStringFromCodePoint(SB), R4
+	MOVD $·genStringFontsize(SB), R4
 	MOVD R4, 1952(R3)
-	MOVD $·genStringIncludes(SB), R4
+	MOVD $·genStringFromCharCode(SB), R4
 	MOVD R4, 1960(R3)
-	MOVD $·genStringIndexOf(SB), R4
+	MOVD $·genStringFromCodePoint(SB), R4
 	MOVD R4, 1968(R3)
-	MOVD $·genStringIsWellFormed(SB), R4
+	MOVD $·genStringIncludes(SB), R4
 	MOVD R4, 1976(R3)
-	MOVD $·genStringItalics(SB), R4
+	MOVD $·genStringIndexOf(SB), R4
 	MOVD R4, 1984(R3)
-	MOVD $·genStringIterator(SB), R4
+	MOVD $·genStringIsWellFormed(SB), R4
 	MOVD R4, 1992(R3)
-	MOVD $·genStringIteratorNext(SB), R4
+	MOVD $·genStringItalics(SB), R4
 	MOVD R4, 2000(R3)
-	MOVD $·genStringLastIndexOf(SB), R4
+	MOVD $·genStringIterator(SB), R4
 	MOVD R4, 2008(R3)
-	MOVD $·genStringLink(SB), R4
+	MOVD $·genStringIteratorNext(SB), R4
 	MOVD R4, 2016(R3)
-	MOVD $·genStringLocaleCompare(SB), R4
+	MOVD $·genStringLastIndexOf(SB), R4
 	MOVD R4, 2024(R3)
-	MOVD $·genStringNormalize(SB), R4
+	MOVD $·genStringLink(SB), R4
 	MOVD R4, 2032(R3)
-	MOVD $·genStringPadEnd(SB), R4
+	MOVD $·genStringLocaleCompare(SB), R4
 	MOVD R4, 2040(R3)
-	MOVD $·genStringPadStart(SB), R4
+	MOVD $·genStringNormalize(SB), R4
 	MOVD R4, 2048(R3)
-	MOVD $·genStringRaw(SB), R4
+	MOVD $·genStringPadEnd(SB), R4
 	MOVD R4, 2056(R3)
-	MOVD $·genStringRepeat(SB), R4
+	MOVD $·genStringPadStart(SB), R4
 	MOVD R4, 2064(R3)
-	MOVD $·genStringReplace(SB), R4
+	MOVD $·genStringRaw(SB), R4
 	MOVD R4, 2072(R3)
-	MOVD $·genStringReplaceAll(SB), R4
+	MOVD $·genStringRepeat(SB), R4
 	MOVD R4, 2080(R3)
-	MOVD $·genStringSlice(SB), R4
+	MOVD $·genStringReplace(SB), R4
 	MOVD R4, 2088(R3)
-	MOVD $·genStringSmall(SB), R4
+	MOVD $·genStringReplaceAll(SB), R4
 	MOVD R4, 2096(R3)
-	MOVD $·genStringSplit(SB), R4
+	MOVD $·genStringSlice(SB), R4
 	MOVD R4, 2104(R3)
-	MOVD $·genStringStartsWith(SB), R4
+	MOVD $·genStringSmall(SB), R4
 	MOVD R4, 2112(R3)
-	MOVD $·genStringStrike(SB), R4
+	MOVD $·genStringSplit(SB), R4
 	MOVD R4, 2120(R3)
-	MOVD $·genStringSub(SB), R4
+	MOVD $·genStringStartsWith(SB), R4
 	MOVD R4, 2128(R3)
-	MOVD $·genStringSubstr(SB), R4
+	MOVD $·genStringStrike(SB), R4
 	MOVD R4, 2136(R3)
-	MOVD $·genStringSubstring(SB), R4
+	MOVD $·genStringSub(SB), R4
 	MOVD R4, 2144(R3)
-	MOVD $·genStringSup(SB), R4
+	MOVD $·genStringSubstr(SB), R4
 	MOVD R4, 2152(R3)
-	MOVD $·genStringToLocaleLowerCase(SB), R4
+	MOVD $·genStringSubstring(SB), R4
 	MOVD R4, 2160(R3)
-	MOVD $·genStringToLocaleUpperCase(SB), R4
+	MOVD $·genStringSup(SB), R4
 	MOVD R4, 2168(R3)
-	MOVD $·genStringToLowerCase(SB), R4
+	MOVD $·genStringToLocaleLowerCase(SB), R4
 	MOVD R4, 2176(R3)
-	MOVD $·genStringToString(SB), R4
+	MOVD $·genStringToLocaleUpperCase(SB), R4
 	MOVD R4, 2184(R3)
-	MOVD $·genStringToUpperCase(SB), R4
+	MOVD $·genStringToLowerCase(SB), R4
 	MOVD R4, 2192(R3)
-	MOVD $·genStringToWellFormed(SB), R4
+	MOVD $·genStringToString(SB), R4
 	MOVD R4, 2200(R3)
-	MOVD $·genStringTrim(SB), R4
+	MOVD $·genStringToUpperCase(SB), R4
 	MOVD R4, 2208(R3)
-	MOVD $·genStringTrimEnd(SB), R4
+	MOVD $·genStringToWellFormed(SB), R4
 	MOVD R4, 2216(R3)
-	MOVD $·genStringTrimStart(SB), R4
+	MOVD $·genStringTrim(SB), R4
 	MOVD R4, 2224(R3)
-	MOVD $·genStringValueOf(SB), R4
+	MOVD $·genStringTrimEnd(SB), R4
 	MOVD R4, 2232(R3)
-	MOVD $·genSymbolDescription(SB), R4
+	MOVD $·genStringTrimStart(SB), R4
 	MOVD R4, 2240(R3)
-	MOVD $·genSymbolFor(SB), R4
+	MOVD $·genStringValueOf(SB), R4
 	MOVD R4, 2248(R3)
-	MOVD $·genSymbolKeyFor(SB), R4
+	MOVD $·genSymbolDescription(SB), R4
 	MOVD R4, 2256(R3)
-	MOVD $·genSymbolToPrimitive(SB), R4
+	MOVD $·genSymbolFor(SB), R4
 	MOVD R4, 2264(R3)
-	MOVD $·genSymbolToString(SB), R4
+	MOVD $·genSymbolKeyFor(SB), R4
 	MOVD R4, 2272(R3)
-	MOVD $·genSymbolValueOf(SB), R4
+	MOVD $·genSymbolToPrimitive(SB), R4
 	MOVD R4, 2280(R3)
-	MOVD $·genThrowTypeError(SB), R4
+	MOVD $·genSymbolToString(SB), R4
 	MOVD R4, 2288(R3)
-	MOVD $·genTypedArrayAt(SB), R4
+	MOVD $·genSymbolValueOf(SB), R4
 	MOVD R4, 2296(R3)
-	MOVD $·genTypedArrayBuffer(SB), R4
+	MOVD $·genThrowTypeError(SB), R4
 	MOVD R4, 2304(R3)
-	MOVD $·genTypedArrayByteLength(SB), R4
+	MOVD $·genTypedArrayAt(SB), R4
 	MOVD R4, 2312(R3)
-	MOVD $·genTypedArrayByteOffset(SB), R4
+	MOVD $·genTypedArrayBuffer(SB), R4
 	MOVD R4, 2320(R3)
-	MOVD $·genTypedArrayCopyWithin(SB), R4
+	MOVD $·genTypedArrayByteLength(SB), R4
 	MOVD R4, 2328(R3)
-	MOVD $·genTypedArrayEntries(SB), R4
+	MOVD $·genTypedArrayByteOffset(SB), R4
 	MOVD R4, 2336(R3)
-	MOVD $·genTypedArrayEvery(SB), R4
+	MOVD $·genTypedArrayCopyWithin(SB), R4
 	MOVD R4, 2344(R3)
-	MOVD $·genTypedArrayFill(SB), R4
+	MOVD $·genTypedArrayEntries(SB), R4
 	MOVD R4, 2352(R3)
-	MOVD $·genTypedArrayFilter(SB), R4
+	MOVD $·genTypedArrayEvery(SB), R4
 	MOVD R4, 2360(R3)
-	MOVD $·genTypedArrayFind(SB), R4
+	MOVD $·genTypedArrayFill(SB), R4
 	MOVD R4, 2368(R3)
-	MOVD $·genTypedArrayFindIndex(SB), R4
+	MOVD $·genTypedArrayFilter(SB), R4
 	MOVD R4, 2376(R3)
-	MOVD $·genTypedArrayFindLast(SB), R4
+	MOVD $·genTypedArrayFind(SB), R4
 	MOVD R4, 2384(R3)
-	MOVD $·genTypedArrayFindLastIndex(SB), R4
+	MOVD $·genTypedArrayFindIndex(SB), R4
 	MOVD R4, 2392(R3)
-	MOVD $·genTypedArrayForEach(SB), R4
+	MOVD $·genTypedArrayFindLast(SB), R4
 	MOVD R4, 2400(R3)
-	MOVD $·genTypedArrayIncludes(SB), R4
+	MOVD $·genTypedArrayFindLastIndex(SB), R4
 	MOVD R4, 2408(R3)
-	MOVD $·genTypedArrayIndexOf(SB), R4
+	MOVD $·genTypedArrayForEach(SB), R4
 	MOVD R4, 2416(R3)
-	MOVD $·genTypedArrayJoin(SB), R4
+	MOVD $·genTypedArrayIncludes(SB), R4
 	MOVD R4, 2424(R3)
-	MOVD $·genTypedArrayKeys(SB), R4
+	MOVD $·genTypedArrayIndexOf(SB), R4
 	MOVD R4, 2432(R3)
-	MOVD $·genTypedArrayLastIndexOf(SB), R4
+	MOVD $·genTypedArrayJoin(SB), R4
 	MOVD R4, 2440(R3)
-	MOVD $·genTypedArrayLength(SB), R4
+	MOVD $·genTypedArrayKeys(SB), R4
 	MOVD R4, 2448(R3)
-	MOVD $·genTypedArrayMap(SB), R4
+	MOVD $·genTypedArrayLastIndexOf(SB), R4
 	MOVD R4, 2456(R3)
-	MOVD $·genTypedArrayOf(SB), R4
+	MOVD $·genTypedArrayLength(SB), R4
 	MOVD R4, 2464(R3)
-	MOVD $·genTypedArrayReduce(SB), R4
+	MOVD $·genTypedArrayMap(SB), R4
 	MOVD R4, 2472(R3)
-	MOVD $·genTypedArrayReduceRight(SB), R4
+	MOVD $·genTypedArrayOf(SB), R4
 	MOVD R4, 2480(R3)
-	MOVD $·genTypedArrayReverse(SB), R4
+	MOVD $·genTypedArrayReduce(SB), R4
 	MOVD R4, 2488(R3)
-	MOVD $·genTypedArraySet(SB), R4
+	MOVD $·genTypedArrayReduceRight(SB), R4
 	MOVD R4, 2496(R3)
-	MOVD $·genTypedArraySlice(SB), R4
+	MOVD $·genTypedArrayReverse(SB), R4
 	MOVD R4, 2504(R3)
-	MOVD $·genTypedArraySome(SB), R4
+	MOVD $·genTypedArraySet(SB), R4
 	MOVD R4, 2512(R3)
-	MOVD $·genTypedArraySort(SB), R4
+	MOVD $·genTypedArraySlice(SB), R4
 	MOVD R4, 2520(R3)
-	MOVD $·genTypedArraySubarray(SB), R4
+	MOVD $·genTypedArraySome(SB), R4
 	MOVD R4, 2528(R3)
-	MOVD $·genTypedArrayToReversed(SB), R4
+	MOVD $·genTypedArraySort(SB), R4
 	MOVD R4, 2536(R3)
-	MOVD $·genTypedArrayToSorted(SB), R4
+	MOVD $·genTypedArraySubarray(SB), R4
 	MOVD R4, 2544(R3)
-	MOVD $·genTypedArrayToStringTag(SB), R4
+	MOVD $·genTypedArrayToReversed(SB), R4
 	MOVD R4, 2552(R3)
-	MOVD $·genTypedArrayValues(SB), R4
+	MOVD $·genTypedArrayToSorted(SB), R4
 	MOVD R4, 2560(R3)
-	MOVD $·genTypedArrayWith(SB), R4
+	MOVD $·genTypedArrayToStringTag(SB), R4
 	MOVD R4, 2568(R3)
-	MOVD $·genUint16ArrayNew(SB), R4
+	MOVD $·genTypedArrayValues(SB), R4
 	MOVD R4, 2576(R3)
-	MOVD $·genUint32ArrayNew(SB), R4
+	MOVD $·genTypedArrayWith(SB), R4
 	MOVD R4, 2584(R3)
-	MOVD $·genUint8ArrayFromBase64(SB), R4
+	MOVD $·genUint16ArrayNew(SB), R4
 	MOVD R4, 2592(R3)
-	MOVD $·genUint8ArrayFromHex(SB), R4
+	MOVD $·genUint32ArrayNew(SB), R4
 	MOVD R4, 2600(R3)
-	MOVD $·genUint8ArrayNew(SB), R4
+	MOVD $·genUint8ArrayFromBase64(SB), R4
 	MOVD R4, 2608(R3)
-	MOVD $·genUint8ArraySetFromBase64(SB), R4
+	MOVD $·genUint8ArrayFromHex(SB), R4
 	MOVD R4, 2616(R3)
-	MOVD $·genUint8ArraySetFromHex(SB), R4
+	MOVD $·genUint8ArrayNew(SB), R4
 	MOVD R4, 2624(R3)
-	MOVD $·genUint8ArrayToBase64(SB), R4
+	MOVD $·genUint8ArraySetFromBase64(SB), R4
 	MOVD R4, 2632(R3)
-	MOVD $·genUint8ArrayToHex(SB), R4
+	MOVD $·genUint8ArraySetFromHex(SB), R4
 	MOVD R4, 2640(R3)
-	MOVD $·genUint8ClampedArrayNew(SB), R4
+	MOVD $·genUint8ArrayToBase64(SB), R4
 	MOVD R4, 2648(R3)
-	MOVD $·genWeakMapDelete(SB), R4
+	MOVD $·genUint8ArrayToHex(SB), R4
 	MOVD R4, 2656(R3)
-	MOVD $·genWeakMapGet(SB), R4
+	MOVD $·genUint8ClampedArrayNew(SB), R4
 	MOVD R4, 2664(R3)
-	MOVD $·genWeakMapGetOrInsert(SB), R4
+	MOVD $·genWeakMapDelete(SB), R4
 	MOVD R4, 2672(R3)
-	MOVD $·genWeakMapHas(SB), R4
+	MOVD $·genWeakMapGet(SB), R4
 	MOVD R4, 2680(R3)
-	MOVD $·genWeakMapSet(SB), R4
+	MOVD $·genWeakMapGetOrInsert(SB), R4
 	MOVD R4, 2688(R3)
-	MOVD $·genWeakSetAdd(SB), R4
+	MOVD $·genWeakMapHas(SB), R4
 	MOVD R4, 2696(R3)
-	MOVD $·genWeakSetDelete(SB), R4
+	MOVD $·genWeakMapSet(SB), R4
 	MOVD R4, 2704(R3)
-	MOVD $·genWeakSetHas(SB), R4
+	MOVD $·genWeakSetAdd(SB), R4
 	MOVD R4, 2712(R3)
-	MOVD $·genPyAbs(SB), R4
+	MOVD $·genWeakSetDelete(SB), R4
 	MOVD R4, 2720(R3)
-	MOVD $·genPyAll(SB), R4
+	MOVD $·genWeakSetHas(SB), R4
 	MOVD R4, 2728(R3)
-	MOVD $·genPyAny(SB), R4
+	MOVD $·genPyAbs(SB), R4
 	MOVD R4, 2736(R3)
-	MOVD $·genPyAttrAppend(SB), R4
+	MOVD $·genPyAll(SB), R4
 	MOVD R4, 2744(R3)
-	MOVD $·genPyBin(SB), R4
+	MOVD $·genPyAny(SB), R4
 	MOVD R4, 2752(R3)
-	MOVD $·genPyBuildDict(SB), R4
+	MOVD $·genPyAttrAppend(SB), R4
 	MOVD R4, 2760(R3)
-	MOVD $·genPyBuildSet(SB), R4
+	MOVD $·genPyBin(SB), R4
 	MOVD R4, 2768(R3)
-	MOVD $·genPyByteArrayAppend(SB), R4
+	MOVD $·genPyBuildDict(SB), R4
 	MOVD R4, 2776(R3)
-	MOVD $·genPyByteArrayClear(SB), R4
+	MOVD $·genPyBuildSet(SB), R4
 	MOVD R4, 2784(R3)
-	MOVD $·genPyByteArrayCopy(SB), R4
+	MOVD $·genPyByteArrayAppend(SB), R4
 	MOVD R4, 2792(R3)
-	MOVD $·genPyByteArrayExtend(SB), R4
+	MOVD $·genPyByteArrayClear(SB), R4
 	MOVD R4, 2800(R3)
-	MOVD $·genPyByteArrayInsert(SB), R4
+	MOVD $·genPyByteArrayCopy(SB), R4
 	MOVD R4, 2808(R3)
-	MOVD $·genPyByteArrayPop(SB), R4
+	MOVD $·genPyByteArrayExtend(SB), R4
 	MOVD R4, 2816(R3)
-	MOVD $·genPyByteArrayRemove(SB), R4
+	MOVD $·genPyByteArrayInsert(SB), R4
 	MOVD R4, 2824(R3)
-	MOVD $·genPyByteArrayReverse(SB), R4
+	MOVD $·genPyByteArrayPop(SB), R4
 	MOVD R4, 2832(R3)
-	MOVD $·genPyBytesCapitalize(SB), R4
+	MOVD $·genPyByteArrayRemove(SB), R4
 	MOVD R4, 2840(R3)
-	MOVD $·genPyBytesCenter(SB), R4
+	MOVD $·genPyByteArrayReverse(SB), R4
 	MOVD R4, 2848(R3)
-	MOVD $·genPyBytesCount(SB), R4
+	MOVD $·genPyBytesCapitalize(SB), R4
 	MOVD R4, 2856(R3)
-	MOVD $·genPyBytesDecode(SB), R4
+	MOVD $·genPyBytesCenter(SB), R4
 	MOVD R4, 2864(R3)
-	MOVD $·genPyBytesEndsWith(SB), R4
+	MOVD $·genPyBytesCount(SB), R4
 	MOVD R4, 2872(R3)
-	MOVD $·genPyBytesExpandTabs(SB), R4
+	MOVD $·genPyBytesDecode(SB), R4
 	MOVD R4, 2880(R3)
-	MOVD $·genPyBytesFind(SB), R4
+	MOVD $·genPyBytesEndsWith(SB), R4
 	MOVD R4, 2888(R3)
-	MOVD $·genPyBytesHex(SB), R4
+	MOVD $·genPyBytesExpandTabs(SB), R4
 	MOVD R4, 2896(R3)
-	MOVD $·genPyBytesIndex(SB), R4
+	MOVD $·genPyBytesFind(SB), R4
 	MOVD R4, 2904(R3)
-	MOVD $·genPyBytesIsASCII(SB), R4
+	MOVD $·genPyBytesHex(SB), R4
 	MOVD R4, 2912(R3)
-	MOVD $·genPyBytesIsAlnum(SB), R4
+	MOVD $·genPyBytesIndex(SB), R4
 	MOVD R4, 2920(R3)
-	MOVD $·genPyBytesIsAlpha(SB), R4
+	MOVD $·genPyBytesIsASCII(SB), R4
 	MOVD R4, 2928(R3)
-	MOVD $·genPyBytesIsDigit(SB), R4
+	MOVD $·genPyBytesIsAlnum(SB), R4
 	MOVD R4, 2936(R3)
-	MOVD $·genPyBytesIsLower(SB), R4
+	MOVD $·genPyBytesIsAlpha(SB), R4
 	MOVD R4, 2944(R3)
-	MOVD $·genPyBytesIsSpace(SB), R4
+	MOVD $·genPyBytesIsDigit(SB), R4
 	MOVD R4, 2952(R3)
-	MOVD $·genPyBytesIsTitle(SB), R4
+	MOVD $·genPyBytesIsLower(SB), R4
 	MOVD R4, 2960(R3)
-	MOVD $·genPyBytesIsUpper(SB), R4
+	MOVD $·genPyBytesIsSpace(SB), R4
 	MOVD R4, 2968(R3)
-	MOVD $·genPyBytesJoin(SB), R4
+	MOVD $·genPyBytesIsTitle(SB), R4
 	MOVD R4, 2976(R3)
-	MOVD $·genPyBytesLJust(SB), R4
+	MOVD $·genPyBytesIsUpper(SB), R4
 	MOVD R4, 2984(R3)
-	MOVD $·genPyBytesLStrip(SB), R4
+	MOVD $·genPyBytesJoin(SB), R4
 	MOVD R4, 2992(R3)
-	MOVD $·genPyBytesLower(SB), R4
+	MOVD $·genPyBytesLJust(SB), R4
 	MOVD R4, 3000(R3)
-	MOVD $·genPyBytesPartition(SB), R4
+	MOVD $·genPyBytesLStrip(SB), R4
 	MOVD R4, 3008(R3)
-	MOVD $·genPyBytesRFind(SB), R4
+	MOVD $·genPyBytesLower(SB), R4
 	MOVD R4, 3016(R3)
-	MOVD $·genPyBytesRIndex(SB), R4
+	MOVD $·genPyBytesPartition(SB), R4
 	MOVD R4, 3024(R3)
-	MOVD $·genPyBytesRJust(SB), R4
+	MOVD $·genPyBytesRFind(SB), R4
 	MOVD R4, 3032(R3)
-	MOVD $·genPyBytesRPartition(SB), R4
+	MOVD $·genPyBytesRIndex(SB), R4
 	MOVD R4, 3040(R3)
-	MOVD $·genPyBytesRSplit(SB), R4
+	MOVD $·genPyBytesRJust(SB), R4
 	MOVD R4, 3048(R3)
-	MOVD $·genPyBytesRStrip(SB), R4
+	MOVD $·genPyBytesRPartition(SB), R4
 	MOVD R4, 3056(R3)
-	MOVD $·genPyBytesRemovePrefix(SB), R4
+	MOVD $·genPyBytesRSplit(SB), R4
 	MOVD R4, 3064(R3)
-	MOVD $·genPyBytesRemoveSuffix(SB), R4
+	MOVD $·genPyBytesRStrip(SB), R4
 	MOVD R4, 3072(R3)
-	MOVD $·genPyBytesReplace(SB), R4
+	MOVD $·genPyBytesRemovePrefix(SB), R4
 	MOVD R4, 3080(R3)
-	MOVD $·genPyBytesSplit(SB), R4
+	MOVD $·genPyBytesRemoveSuffix(SB), R4
 	MOVD R4, 3088(R3)
-	MOVD $·genPyBytesSplitLines(SB), R4
+	MOVD $·genPyBytesReplace(SB), R4
 	MOVD R4, 3096(R3)
-	MOVD $·genPyBytesStartsWith(SB), R4
+	MOVD $·genPyBytesSplit(SB), R4
 	MOVD R4, 3104(R3)
-	MOVD $·genPyBytesStrip(SB), R4
+	MOVD $·genPyBytesSplitLines(SB), R4
 	MOVD R4, 3112(R3)
-	MOVD $·genPyBytesSwapcase(SB), R4
+	MOVD $·genPyBytesStartsWith(SB), R4
 	MOVD R4, 3120(R3)
-	MOVD $·genPyBytesTitle(SB), R4
+	MOVD $·genPyBytesStrip(SB), R4
 	MOVD R4, 3128(R3)
-	MOVD $·genPyBytesTranslate(SB), R4
+	MOVD $·genPyBytesSwapcase(SB), R4
 	MOVD R4, 3136(R3)
-	MOVD $·genPyBytesUpper(SB), R4
+	MOVD $·genPyBytesTitle(SB), R4
 	MOVD R4, 3144(R3)
-	MOVD $·genPyBytesZFill(SB), R4
+	MOVD $·genPyBytesTranslate(SB), R4
 	MOVD R4, 3152(R3)
-	MOVD $·genPyCallable(SB), R4
+	MOVD $·genPyBytesUpper(SB), R4
 	MOVD R4, 3160(R3)
-	MOVD $·genPyChain(SB), R4
+	MOVD $·genPyBytesZFill(SB), R4
 	MOVD R4, 3168(R3)
-	MOVD $·genPyChr(SB), R4
+	MOVD $·genPyCallable(SB), R4
 	MOVD R4, 3176(R3)
-	MOVD $·genPyContextVarGet(SB), R4
+	MOVD $·genPyChain(SB), R4
 	MOVD R4, 3184(R3)
-	MOVD $·genPyDequeAppend(SB), R4
+	MOVD $·genPyChr(SB), R4
 	MOVD R4, 3192(R3)
-	MOVD $·genPyDequeAppendLeft(SB), R4
+	MOVD $·genPyContextVarGet(SB), R4
 	MOVD R4, 3200(R3)
-	MOVD $·genPyDequePop(SB), R4
+	MOVD $·genPyDequeAppend(SB), R4
 	MOVD R4, 3208(R3)
-	MOVD $·genPyDequePopLeft(SB), R4
+	MOVD $·genPyDequeAppendLeft(SB), R4
 	MOVD R4, 3216(R3)
-	MOVD $·genPyDictClear(SB), R4
+	MOVD $·genPyDequePop(SB), R4
 	MOVD R4, 3224(R3)
-	MOVD $·genPyDictCopy(SB), R4
+	MOVD $·genPyDequePopLeft(SB), R4
 	MOVD R4, 3232(R3)
-	MOVD $·genPyDictGet(SB), R4
+	MOVD $·genPyDictClear(SB), R4
 	MOVD R4, 3240(R3)
-	MOVD $·genPyDictHas(SB), R4
+	MOVD $·genPyDictCopy(SB), R4
 	MOVD R4, 3248(R3)
-	MOVD $·genPyDictItems(SB), R4
+	MOVD $·genPyDictGet(SB), R4
 	MOVD R4, 3256(R3)
-	MOVD $·genPyDictKeys(SB), R4
+	MOVD $·genPyDictHas(SB), R4
 	MOVD R4, 3264(R3)
-	MOVD $·genPyDictMerge(SB), R4
+	MOVD $·genPyDictItems(SB), R4
 	MOVD R4, 3272(R3)
-	MOVD $·genPyDictPop(SB), R4
+	MOVD $·genPyDictKeys(SB), R4
 	MOVD R4, 3280(R3)
-	MOVD $·genPyDictPopItem(SB), R4
+	MOVD $·genPyDictMerge(SB), R4
 	MOVD R4, 3288(R3)
-	MOVD $·genPyDictSetdefault(SB), R4
+	MOVD $·genPyDictPop(SB), R4
 	MOVD R4, 3296(R3)
-	MOVD $·genPyDictStore(SB), R4
+	MOVD $·genPyDictPopItem(SB), R4
 	MOVD R4, 3304(R3)
-	MOVD $·genPyDictSubscr(SB), R4
+	MOVD $·genPyDictSetdefault(SB), R4
 	MOVD R4, 3312(R3)
-	MOVD $·genPyDictUpdate(SB), R4
+	MOVD $·genPyDictStore(SB), R4
 	MOVD R4, 3320(R3)
-	MOVD $·genPyDictValues(SB), R4
+	MOVD $·genPyDictSubscr(SB), R4
 	MOVD R4, 3328(R3)
-	MOVD $·genPyDivmod(SB), R4
+	MOVD $·genPyDictUpdate(SB), R4
 	MOVD R4, 3336(R3)
-	MOVD $·genPyDrop(SB), R4
+	MOVD $·genPyDictValues(SB), R4
 	MOVD R4, 3344(R3)
-	MOVD $·genPyEnumerate(SB), R4
+	MOVD $·genPyDivmod(SB), R4
 	MOVD R4, 3352(R3)
-	MOVD $·genPyExcMatch(SB), R4
+	MOVD $·genPyDrop(SB), R4
 	MOVD R4, 3360(R3)
-	MOVD $·genPyFloatAsIntegerRatio(SB), R4
+	MOVD $·genPyEnumerate(SB), R4
 	MOVD R4, 3368(R3)
-	MOVD $·genPyFloatConjugate(SB), R4
+	MOVD $·genPyExcMatch(SB), R4
 	MOVD R4, 3376(R3)
-	MOVD $·genPyFloatHex(SB), R4
+	MOVD $·genPyFloatAsIntegerRatio(SB), R4
 	MOVD R4, 3384(R3)
-	MOVD $·genPyFloatIsInteger(SB), R4
+	MOVD $·genPyFloatConjugate(SB), R4
 	MOVD R4, 3392(R3)
-	MOVD $·genPyFloatceil(SB), R4
+	MOVD $·genPyFloatHex(SB), R4
 	MOVD R4, 3400(R3)
-	MOVD $·genPyFloatfloor(SB), R4
+	MOVD $·genPyFloatIsInteger(SB), R4
 	MOVD R4, 3408(R3)
-	MOVD $·genPyFloattrunc(SB), R4
+	MOVD $·genPyFloatceil(SB), R4
 	MOVD R4, 3416(R3)
-	MOVD $·genPyGetIdent(SB), R4
+	MOVD $·genPyFloatfloor(SB), R4
 	MOVD R4, 3424(R3)
-	MOVD $·genPyGetSlice(SB), R4
+	MOVD $·genPyFloattrunc(SB), R4
 	MOVD R4, 3432(R3)
-	MOVD $·genPyGetattr(SB), R4
+	MOVD $·genPyGetIdent(SB), R4
 	MOVD R4, 3440(R3)
-	MOVD $·genPyHasattr(SB), R4
+	MOVD $·genPyGetSlice(SB), R4
 	MOVD R4, 3448(R3)
-	MOVD $·genPyHex(SB), R4
+	MOVD $·genPyGetattr(SB), R4
 	MOVD R4, 3456(R3)
-	MOVD $·genPyId(SB), R4
+	MOVD $·genPyHasattr(SB), R4
 	MOVD R4, 3464(R3)
-	MOVD $·genPyInt(SB), R4
+	MOVD $·genPyHex(SB), R4
 	MOVD R4, 3472(R3)
-	MOVD $·genPyIntAsIntegerRatio(SB), R4
+	MOVD $·genPyId(SB), R4
 	MOVD R4, 3480(R3)
-	MOVD $·genPyIntBitCount(SB), R4
+	MOVD $·genPyInt(SB), R4
 	MOVD R4, 3488(R3)
-	MOVD $·genPyIntBitLength(SB), R4
+	MOVD $·genPyIntAsIntegerRatio(SB), R4
 	MOVD R4, 3496(R3)
-	MOVD $·genPyIntConjugate(SB), R4
+	MOVD $·genPyIntBitCount(SB), R4
 	MOVD R4, 3504(R3)
-	MOVD $·genPyIntIsInteger(SB), R4
+	MOVD $·genPyIntBitLength(SB), R4
 	MOVD R4, 3512(R3)
-	MOVD $·genPyIntToBytes(SB), R4
+	MOVD $·genPyIntConjugate(SB), R4
 	MOVD R4, 3520(R3)
-	MOVD $·genPyIntceil(SB), R4
+	MOVD $·genPyIntIsInteger(SB), R4
 	MOVD R4, 3528(R3)
-	MOVD $·genPyIntfloor(SB), R4
+	MOVD $·genPyIntToBytes(SB), R4
 	MOVD R4, 3536(R3)
-	MOVD $·genPyInttrunc(SB), R4
+	MOVD $·genPyIntceil(SB), R4
 	MOVD R4, 3544(R3)
-	MOVD $·genPyIsInstance(SB), R4
+	MOVD $·genPyIntfloor(SB), R4
 	MOVD R4, 3552(R3)
-	MOVD $·genPyIsSubclass(SB), R4
+	MOVD $·genPyInttrunc(SB), R4
 	MOVD R4, 3560(R3)
-	MOVD $·genPyIter(SB), R4
+	MOVD $·genPyIsInstance(SB), R4
 	MOVD R4, 3568(R3)
-	MOVD $·genPyIterNext(SB), R4
+	MOVD $·genPyIsSubclass(SB), R4
 	MOVD R4, 3576(R3)
-	MOVD $·genPyLen(SB), R4
+	MOVD $·genPyIter(SB), R4
 	MOVD R4, 3584(R3)
-	MOVD $·genPyListAppend(SB), R4
+	MOVD $·genPyIterNext(SB), R4
 	MOVD R4, 3592(R3)
-	MOVD $·genPyListClear(SB), R4
+	MOVD $·genPyLen(SB), R4
 	MOVD R4, 3600(R3)
-	MOVD $·genPyListCopy(SB), R4
+	MOVD $·genPyListAppend(SB), R4
 	MOVD R4, 3608(R3)
-	MOVD $·genPyListCount(SB), R4
+	MOVD $·genPyListClear(SB), R4
 	MOVD R4, 3616(R3)
-	MOVD $·genPyListExtend(SB), R4
+	MOVD $·genPyListCopy(SB), R4
 	MOVD R4, 3624(R3)
-	MOVD $·genPyListIndex(SB), R4
+	MOVD $·genPyListCount(SB), R4
 	MOVD R4, 3632(R3)
-	MOVD $·genPyListInsert(SB), R4
+	MOVD $·genPyListExtend(SB), R4
 	MOVD R4, 3640(R3)
-	MOVD $·genPyListPop(SB), R4
+	MOVD $·genPyListIndex(SB), R4
 	MOVD R4, 3648(R3)
-	MOVD $·genPyListRemove(SB), R4
+	MOVD $·genPyListInsert(SB), R4
 	MOVD R4, 3656(R3)
-	MOVD $·genPyListReverse(SB), R4
+	MOVD $·genPyListPop(SB), R4
 	MOVD R4, 3664(R3)
-	MOVD $·genPyListSort(SB), R4
+	MOVD $·genPyListRemove(SB), R4
 	MOVD R4, 3672(R3)
-	MOVD $·genPyListSortKw(SB), R4
+	MOVD $·genPyListReverse(SB), R4
 	MOVD R4, 3680(R3)
-	MOVD $·genPyMathComb(SB), R4
+	MOVD $·genPyListSort(SB), R4
 	MOVD R4, 3688(R3)
-	MOVD $·genPyMathDist(SB), R4
+	MOVD $·genPyListSortKw(SB), R4
 	MOVD R4, 3696(R3)
-	MOVD $·genPyMathFactorial(SB), R4
+	MOVD $·genPyMathComb(SB), R4
 	MOVD R4, 3704(R3)
-	MOVD $·genPyMathFsum(SB), R4
+	MOVD $·genPyMathDist(SB), R4
 	MOVD R4, 3712(R3)
-	MOVD $·genPyMathGcd(SB), R4
+	MOVD $·genPyMathFactorial(SB), R4
 	MOVD R4, 3720(R3)
-	MOVD $·genPyMathIscloseKw(SB), R4
+	MOVD $·genPyMathFsum(SB), R4
 	MOVD R4, 3728(R3)
-	MOVD $·genPyMathIsqrt(SB), R4
+	MOVD $·genPyMathGcd(SB), R4
 	MOVD R4, 3736(R3)
-	MOVD $·genPyMathLcm(SB), R4
+	MOVD $·genPyMathIscloseKw(SB), R4
 	MOVD R4, 3744(R3)
-	MOVD $·genPyMathNextafterKw(SB), R4
+	MOVD $·genPyMathIsqrt(SB), R4
 	MOVD R4, 3752(R3)
-	MOVD $·genPyMathPerm(SB), R4
+	MOVD $·genPyMathLcm(SB), R4
 	MOVD R4, 3760(R3)
-	MOVD $·genPyMathProd(SB), R4
+	MOVD $·genPyMathNextafterKw(SB), R4
 	MOVD R4, 3768(R3)
-	MOVD $·genPyMathProdKw(SB), R4
+	MOVD $·genPyMathPerm(SB), R4
 	MOVD R4, 3776(R3)
-	MOVD $·genPyMathSumprod(SB), R4
+	MOVD $·genPyMathProd(SB), R4
 	MOVD R4, 3784(R3)
-	MOVD $·genPyMathacos(SB), R4
+	MOVD $·genPyMathProdKw(SB), R4
 	MOVD R4, 3792(R3)
-	MOVD $·genPyMathacosh(SB), R4
+	MOVD $·genPyMathSumprod(SB), R4
 	MOVD R4, 3800(R3)
-	MOVD $·genPyMathasin(SB), R4
+	MOVD $·genPyMathacos(SB), R4
 	MOVD R4, 3808(R3)
-	MOVD $·genPyMathasinh(SB), R4
+	MOVD $·genPyMathacosh(SB), R4
 	MOVD R4, 3816(R3)
-	MOVD $·genPyMathatan(SB), R4
+	MOVD $·genPyMathasin(SB), R4
 	MOVD R4, 3824(R3)
-	MOVD $·genPyMathatan2(SB), R4
+	MOVD $·genPyMathasinh(SB), R4
 	MOVD R4, 3832(R3)
-	MOVD $·genPyMathatanh(SB), R4
+	MOVD $·genPyMathatan(SB), R4
 	MOVD R4, 3840(R3)
-	MOVD $·genPyMathcbrt(SB), R4
+	MOVD $·genPyMathatan2(SB), R4
 	MOVD R4, 3848(R3)
-	MOVD $·genPyMathceil(SB), R4
+	MOVD $·genPyMathatanh(SB), R4
 	MOVD R4, 3856(R3)
-	MOVD $·genPyMathcopysign(SB), R4
+	MOVD $·genPyMathcbrt(SB), R4
 	MOVD R4, 3864(R3)
-	MOVD $·genPyMathcos(SB), R4
+	MOVD $·genPyMathceil(SB), R4
 	MOVD R4, 3872(R3)
-	MOVD $·genPyMathcosh(SB), R4
+	MOVD $·genPyMathcopysign(SB), R4
 	MOVD R4, 3880(R3)
-	MOVD $·genPyMathdegrees(SB), R4
+	MOVD $·genPyMathcos(SB), R4
 	MOVD R4, 3888(R3)
-	MOVD $·genPyMatherf(SB), R4
+	MOVD $·genPyMathcosh(SB), R4
 	MOVD R4, 3896(R3)
-	MOVD $·genPyMatherfc(SB), R4
+	MOVD $·genPyMathdegrees(SB), R4
 	MOVD R4, 3904(R3)
-	MOVD $·genPyMathexp(SB), R4
+	MOVD $·genPyMatherf(SB), R4
 	MOVD R4, 3912(R3)
-	MOVD $·genPyMathexp2(SB), R4
+	MOVD $·genPyMatherfc(SB), R4
 	MOVD R4, 3920(R3)
-	MOVD $·genPyMathexpm1(SB), R4
+	MOVD $·genPyMathexp(SB), R4
 	MOVD R4, 3928(R3)
-	MOVD $·genPyMathfabs(SB), R4
+	MOVD $·genPyMathexp2(SB), R4
 	MOVD R4, 3936(R3)
-	MOVD $·genPyMathfloor(SB), R4
+	MOVD $·genPyMathexpm1(SB), R4
 	MOVD R4, 3944(R3)
-	MOVD $·genPyMathfmod(SB), R4
+	MOVD $·genPyMathfabs(SB), R4
 	MOVD R4, 3952(R3)
-	MOVD $·genPyMathfrexp(SB), R4
+	MOVD $·genPyMathfloor(SB), R4
 	MOVD R4, 3960(R3)
-	MOVD $·genPyMathgamma(SB), R4
+	MOVD $·genPyMathfmod(SB), R4
 	MOVD R4, 3968(R3)
-	MOVD $·genPyMathhypot(SB), R4
+	MOVD $·genPyMathfrexp(SB), R4
 	MOVD R4, 3976(R3)
-	MOVD $·genPyMathisclose(SB), R4
+	MOVD $·genPyMathgamma(SB), R4
 	MOVD R4, 3984(R3)
-	MOVD $·genPyMathisfinite(SB), R4
+	MOVD $·genPyMathhypot(SB), R4
 	MOVD R4, 3992(R3)
-	MOVD $·genPyMathisinf(SB), R4
+	MOVD $·genPyMathisclose(SB), R4
 	MOVD R4, 4000(R3)
-	MOVD $·genPyMathisnan(SB), R4
+	MOVD $·genPyMathisfinite(SB), R4
 	MOVD R4, 4008(R3)
-	MOVD $·genPyMathldexp(SB), R4
+	MOVD $·genPyMathisinf(SB), R4
 	MOVD R4, 4016(R3)
-	MOVD $·genPyMathlgamma(SB), R4
+	MOVD $·genPyMathisnan(SB), R4
 	MOVD R4, 4024(R3)
-	MOVD $·genPyMathlog(SB), R4
+	MOVD $·genPyMathldexp(SB), R4
 	MOVD R4, 4032(R3)
-	MOVD $·genPyMathlog10(SB), R4
+	MOVD $·genPyMathlgamma(SB), R4
 	MOVD R4, 4040(R3)
-	MOVD $·genPyMathlog1p(SB), R4
+	MOVD $·genPyMathlog(SB), R4
 	MOVD R4, 4048(R3)
-	MOVD $·genPyMathlog2(SB), R4
+	MOVD $·genPyMathlog10(SB), R4
 	MOVD R4, 4056(R3)
-	MOVD $·genPyMathmodf(SB), R4
+	MOVD $·genPyMathlog1p(SB), R4
 	MOVD R4, 4064(R3)
-	MOVD $·genPyMathnextafter(SB), R4
+	MOVD $·genPyMathlog2(SB), R4
 	MOVD R4, 4072(R3)
-	MOVD $·genPyMathpow(SB), R4
+	MOVD $·genPyMathmodf(SB), R4
 	MOVD R4, 4080(R3)
-	MOVD $·genPyMathradians(SB), R4
+	MOVD $·genPyMathnextafter(SB), R4
 	MOVD R4, 4088(R3)
-	MOVD $·genPyMathremainder(SB), R4
+	MOVD $·genPyMathpow(SB), R4
 	MOVD R4, 4096(R3)
-	MOVD $·genPyMathsin(SB), R4
+	MOVD $·genPyMathradians(SB), R4
 	MOVD R4, 4104(R3)
-	MOVD $·genPyMathsinh(SB), R4
+	MOVD $·genPyMathremainder(SB), R4
 	MOVD R4, 4112(R3)
-	MOVD $·genPyMathsqrt(SB), R4
+	MOVD $·genPyMathsin(SB), R4
 	MOVD R4, 4120(R3)
-	MOVD $·genPyMathtan(SB), R4
+	MOVD $·genPyMathsinh(SB), R4
 	MOVD R4, 4128(R3)
-	MOVD $·genPyMathtanh(SB), R4
+	MOVD $·genPyMathsqrt(SB), R4
 	MOVD R4, 4136(R3)
-	MOVD $·genPyMathtrunc(SB), R4
+	MOVD $·genPyMathtan(SB), R4
 	MOVD R4, 4144(R3)
-	MOVD $·genPyMathulp(SB), R4
+	MOVD $·genPyMathtanh(SB), R4
 	MOVD R4, 4152(R3)
-	MOVD $·genPyMax(SB), R4
+	MOVD $·genPyMathtrunc(SB), R4
 	MOVD R4, 4160(R3)
-	MOVD $·genPyMin(SB), R4
+	MOVD $·genPyMathulp(SB), R4
 	MOVD R4, 4168(R3)
-	MOVD $·genPyObjectGetattribute(SB), R4
+	MOVD $·genPyMax(SB), R4
 	MOVD R4, 4176(R3)
-	MOVD $·genPyObjectNew(SB), R4
+	MOVD $·genPyMin(SB), R4
 	MOVD R4, 4184(R3)
-	MOVD $·genPyOct(SB), R4
+	MOVD $·genPyObjectGetattribute(SB), R4
 	MOVD R4, 4192(R3)
-	MOVD $·genPyOpAdd(SB), R4
+	MOVD $·genPyObjectNew(SB), R4
 	MOVD R4, 4200(R3)
-	MOVD $·genPyOpMod(SB), R4
+	MOVD $·genPyOct(SB), R4
 	MOVD R4, 4208(R3)
-	MOVD $·genPyOperatorEq(SB), R4
+	MOVD $·genPyOpAdd(SB), R4
 	MOVD R4, 4216(R3)
-	MOVD $·genPyOperatorGe(SB), R4
+	MOVD $·genPyOpMod(SB), R4
 	MOVD R4, 4224(R3)
-	MOVD $·genPyOperatorGetItem(SB), R4
+	MOVD $·genPyOpPow(SB), R4
 	MOVD R4, 4232(R3)
-	MOVD $·genPyOperatorGt(SB), R4
+	MOVD $·genPyOperatorEq(SB), R4
 	MOVD R4, 4240(R3)
-	MOVD $·genPyOperatorLe(SB), R4
+	MOVD $·genPyOperatorGe(SB), R4
 	MOVD R4, 4248(R3)
-	MOVD $·genPyOperatorLt(SB), R4
+	MOVD $·genPyOperatorGetItem(SB), R4
 	MOVD R4, 4256(R3)
-	MOVD $·genPyOperatorNe(SB), R4
+	MOVD $·genPyOperatorGt(SB), R4
 	MOVD R4, 4264(R3)
-	MOVD $·genPyOperatorNot(SB), R4
+	MOVD $·genPyOperatorLe(SB), R4
 	MOVD R4, 4272(R3)
-	MOVD $·genPyOperatorTruth(SB), R4
+	MOVD $·genPyOperatorLt(SB), R4
 	MOVD R4, 4280(R3)
-	MOVD $·genPyOrd(SB), R4
+	MOVD $·genPyOperatorNe(SB), R4
 	MOVD R4, 4288(R3)
-	MOVD $·genPyPow(SB), R4
+	MOVD $·genPyOperatorNot(SB), R4
 	MOVD R4, 4296(R3)
-	MOVD $·genPyRange(SB), R4
+	MOVD $·genPyOperatorTruth(SB), R4
 	MOVD R4, 4304(R3)
-	MOVD $·genPyReversed(SB), R4
+	MOVD $·genPyOrd(SB), R4
 	MOVD R4, 4312(R3)
-	MOVD $·genPyRound(SB), R4
+	MOVD $·genPyPow(SB), R4
 	MOVD R4, 4320(R3)
-	MOVD $·genPySet(SB), R4
+	MOVD $·genPyRange(SB), R4
 	MOVD R4, 4328(R3)
-	MOVD $·genPySetAdd(SB), R4
+	MOVD $·genPyReversed(SB), R4
 	MOVD R4, 4336(R3)
-	MOVD $·genPySetClear(SB), R4
+	MOVD $·genPyRound(SB), R4
 	MOVD R4, 4344(R3)
-	MOVD $·genPySetDiscard(SB), R4
+	MOVD $·genPySet(SB), R4
 	MOVD R4, 4352(R3)
-	MOVD $·genPySetHas(SB), R4
+	MOVD $·genPySetAdd(SB), R4
 	MOVD R4, 4360(R3)
-	MOVD $·genPySetIsDisjoint(SB), R4
+	MOVD $·genPySetClear(SB), R4
 	MOVD R4, 4368(R3)
-	MOVD $·genPySetIsSubset(SB), R4
+	MOVD $·genPySetDiscard(SB), R4
 	MOVD R4, 4376(R3)
-	MOVD $·genPySetIsSuperset(SB), R4
+	MOVD $·genPySetHas(SB), R4
 	MOVD R4, 4384(R3)
-	MOVD $·genPySetRemove(SB), R4
+	MOVD $·genPySetIsDisjoint(SB), R4
 	MOVD R4, 4392(R3)
-	MOVD $·genPySetSlice(SB), R4
+	MOVD $·genPySetIsSubset(SB), R4
 	MOVD R4, 4400(R3)
-	MOVD $·genPySorted(SB), R4
+	MOVD $·genPySetIsSuperset(SB), R4
 	MOVD R4, 4408(R3)
-	MOVD $·genPySortedKw(SB), R4
+	MOVD $·genPySetRemove(SB), R4
 	MOVD R4, 4416(R3)
-	MOVD $·genPyStr(SB), R4
+	MOVD $·genPySetSlice(SB), R4
 	MOVD R4, 4424(R3)
-	MOVD $·genPyStrCapitalize(SB), R4
+	MOVD $·genPySorted(SB), R4
 	MOVD R4, 4432(R3)
-	MOVD $·genPyStrCasefold(SB), R4
+	MOVD $·genPySortedKw(SB), R4
 	MOVD R4, 4440(R3)
-	MOVD $·genPyStrCenter(SB), R4
+	MOVD $·genPyStr(SB), R4
 	MOVD R4, 4448(R3)
-	MOVD $·genPyStrCount(SB), R4
+	MOVD $·genPyStrCapitalize(SB), R4
 	MOVD R4, 4456(R3)
-	MOVD $·genPyStrEncode(SB), R4
+	MOVD $·genPyStrCasefold(SB), R4
 	MOVD R4, 4464(R3)
-	MOVD $·genPyStrEndswith(SB), R4
+	MOVD $·genPyStrCenter(SB), R4
 	MOVD R4, 4472(R3)
-	MOVD $·genPyStrFind(SB), R4
+	MOVD $·genPyStrCount(SB), R4
 	MOVD R4, 4480(R3)
-	MOVD $·genPyStrIndex(SB), R4
+	MOVD $·genPyStrEncode(SB), R4
 	MOVD R4, 4488(R3)
-	MOVD $·genPyStrIsalnum(SB), R4
+	MOVD $·genPyStrEndswith(SB), R4
 	MOVD R4, 4496(R3)
-	MOVD $·genPyStrIsalpha(SB), R4
+	MOVD $·genPyStrFind(SB), R4
 	MOVD R4, 4504(R3)
-	MOVD $·genPyStrIsascii(SB), R4
+	MOVD $·genPyStrIndex(SB), R4
 	MOVD R4, 4512(R3)
-	MOVD $·genPyStrIsdecimal(SB), R4
+	MOVD $·genPyStrIsalnum(SB), R4
 	MOVD R4, 4520(R3)
-	MOVD $·genPyStrIsdigit(SB), R4
+	MOVD $·genPyStrIsalpha(SB), R4
 	MOVD R4, 4528(R3)
-	MOVD $·genPyStrIsidentifier(SB), R4
+	MOVD $·genPyStrIsascii(SB), R4
 	MOVD R4, 4536(R3)
-	MOVD $·genPyStrIslower(SB), R4
+	MOVD $·genPyStrIsdecimal(SB), R4
 	MOVD R4, 4544(R3)
-	MOVD $·genPyStrIsnumeric(SB), R4
+	MOVD $·genPyStrIsdigit(SB), R4
 	MOVD R4, 4552(R3)
-	MOVD $·genPyStrIsprintable(SB), R4
+	MOVD $·genPyStrIsidentifier(SB), R4
 	MOVD R4, 4560(R3)
-	MOVD $·genPyStrIsspace(SB), R4
+	MOVD $·genPyStrIslower(SB), R4
 	MOVD R4, 4568(R3)
-	MOVD $·genPyStrIstitle(SB), R4
+	MOVD $·genPyStrIsnumeric(SB), R4
 	MOVD R4, 4576(R3)
-	MOVD $·genPyStrIsupper(SB), R4
+	MOVD $·genPyStrIsprintable(SB), R4
 	MOVD R4, 4584(R3)
-	MOVD $·genPyStrJoin(SB), R4
+	MOVD $·genPyStrIsspace(SB), R4
 	MOVD R4, 4592(R3)
-	MOVD $·genPyStrLStrip(SB), R4
+	MOVD $·genPyStrIstitle(SB), R4
 	MOVD R4, 4600(R3)
-	MOVD $·genPyStrLjust(SB), R4
+	MOVD $·genPyStrIsupper(SB), R4
 	MOVD R4, 4608(R3)
-	MOVD $·genPyStrLower(SB), R4
+	MOVD $·genPyStrJoin(SB), R4
 	MOVD R4, 4616(R3)
-	MOVD $·genPyStrPartition(SB), R4
+	MOVD $·genPyStrLStrip(SB), R4
 	MOVD R4, 4624(R3)
-	MOVD $·genPyStrRFind(SB), R4
+	MOVD $·genPyStrLjust(SB), R4
 	MOVD R4, 4632(R3)
-	MOVD $·genPyStrRIndex(SB), R4
+	MOVD $·genPyStrLower(SB), R4
 	MOVD R4, 4640(R3)
-	MOVD $·genPyStrRPartition(SB), R4
+	MOVD $·genPyStrPartition(SB), R4
 	MOVD R4, 4648(R3)
-	MOVD $·genPyStrRSplit(SB), R4
+	MOVD $·genPyStrRFind(SB), R4
 	MOVD R4, 4656(R3)
-	MOVD $·genPyStrRStrip(SB), R4
+	MOVD $·genPyStrRIndex(SB), R4
 	MOVD R4, 4664(R3)
-	MOVD $·genPyStrRemoveprefix(SB), R4
+	MOVD $·genPyStrRPartition(SB), R4
 	MOVD R4, 4672(R3)
-	MOVD $·genPyStrRemovesuffix(SB), R4
+	MOVD $·genPyStrRSplit(SB), R4
 	MOVD R4, 4680(R3)
-	MOVD $·genPyStrReplace(SB), R4
+	MOVD $·genPyStrRStrip(SB), R4
 	MOVD R4, 4688(R3)
-	MOVD $·genPyStrRjust(SB), R4
+	MOVD $·genPyStrRemoveprefix(SB), R4
 	MOVD R4, 4696(R3)
-	MOVD $·genPyStrSplit(SB), R4
+	MOVD $·genPyStrRemovesuffix(SB), R4
 	MOVD R4, 4704(R3)
-	MOVD $·genPyStrStartswith(SB), R4
+	MOVD $·genPyStrReplace(SB), R4
 	MOVD R4, 4712(R3)
-	MOVD $·genPyStrStrip(SB), R4
+	MOVD $·genPyStrRjust(SB), R4
 	MOVD R4, 4720(R3)
-	MOVD $·genPyStrSubscr(SB), R4
+	MOVD $·genPyStrSplit(SB), R4
 	MOVD R4, 4728(R3)
-	MOVD $·genPyStrSwapcase(SB), R4
+	MOVD $·genPyStrStartswith(SB), R4
 	MOVD R4, 4736(R3)
-	MOVD $·genPyStrTitle(SB), R4
+	MOVD $·genPyStrStrip(SB), R4
 	MOVD R4, 4744(R3)
-	MOVD $·genPyStrUpper(SB), R4
+	MOVD $·genPyStrSubscr(SB), R4
 	MOVD R4, 4752(R3)
-	MOVD $·genPyStrZfill(SB), R4
+	MOVD $·genPyStrSwapcase(SB), R4
 	MOVD R4, 4760(R3)
-	MOVD $·genPySum(SB), R4
+	MOVD $·genPyStrTitle(SB), R4
 	MOVD R4, 4768(R3)
-	MOVD $·genPyTruth(SB), R4
+	MOVD $·genPyStrUpper(SB), R4
 	MOVD R4, 4776(R3)
-	MOVD $·genPyTupleCount(SB), R4
+	MOVD $·genPyStrZfill(SB), R4
 	MOVD R4, 4784(R3)
-	MOVD $·genPyTupleIndex(SB), R4
+	MOVD $·genPySum(SB), R4
 	MOVD R4, 4792(R3)
-	MOVD $·genPyType(SB), R4
+	MOVD $·genPyTruth(SB), R4
 	MOVD R4, 4800(R3)
+	MOVD $·genPyTupleCount(SB), R4
+	MOVD R4, 4808(R3)
+	MOVD $·genPyTupleIndex(SB), R4
+	MOVD R4, 4816(R3)
+	MOVD $·genPyType(SB), R4
+	MOVD R4, 4824(R3)
 	RET
 
 // ArrayAt: 1060 bytes.
@@ -1887,7 +1893,7 @@ TEXT ·genArrayBufferResize(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -1938,7 +1944,7 @@ TEXT ·genArrayBufferResize(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -1962,7 +1968,7 @@ TEXT ·genArrayBufferResize(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -2027,7 +2033,7 @@ TEXT ·genArrayBufferResize(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -2155,7 +2161,7 @@ TEXT ·genArrayBufferSlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -2185,7 +2191,7 @@ TEXT ·genArrayBufferSlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -2237,7 +2243,7 @@ TEXT ·genArrayBufferSlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -2270,7 +2276,7 @@ TEXT ·genArrayBufferSlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -2302,7 +2308,7 @@ TEXT ·genArrayBufferSlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -2327,7 +2333,7 @@ TEXT ·genArrayBufferSlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -2459,7 +2465,7 @@ TEXT ·genArrayBufferSlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -2647,7 +2653,7 @@ TEXT ·genArrayBufferSliceToImmutable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -2677,7 +2683,7 @@ TEXT ·genArrayBufferSliceToImmutable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -2729,7 +2735,7 @@ TEXT ·genArrayBufferSliceToImmutable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -2861,7 +2867,7 @@ TEXT ·genArrayBufferSliceToImmutable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -3052,7 +3058,7 @@ TEXT ·genArrayBufferTransfer(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -3104,7 +3110,7 @@ TEXT ·genArrayBufferTransfer(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -3177,7 +3183,7 @@ TEXT ·genArrayBufferTransfer(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -3217,7 +3223,7 @@ TEXT ·genArrayBufferTransfer(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -3417,7 +3423,7 @@ TEXT ·genArrayBufferTransferToFixedLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -3469,7 +3475,7 @@ TEXT ·genArrayBufferTransferToFixedLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -3540,7 +3546,7 @@ TEXT ·genArrayBufferTransferToFixedLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -3731,7 +3737,7 @@ TEXT ·genArrayBufferTransferToImmutable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -3783,7 +3789,7 @@ TEXT ·genArrayBufferTransferToImmutable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -3854,7 +3860,7 @@ TEXT ·genArrayBufferTransferToImmutable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -4696,7 +4702,7 @@ TEXT ·genArrayCopyWithin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -4997,7 +5003,7 @@ TEXT ·genArrayCopyWithin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -5019,7 +5025,7 @@ TEXT ·genArrayCopyWithin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -5215,7 +5221,7 @@ TEXT ·genArrayEntries(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -5722,7 +5728,7 @@ TEXT ·genArrayFill(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// ArrayFlat: 3252 bytes.
+// ArrayFlat: 3352 bytes.
 TEXT ·genArrayFlat(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -5773,7 +5779,7 @@ TEXT ·genArrayFlat(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x54000080
 	WORD $0xf940006c
 	WORD $0xf1001d9f
-	WORD $0x54005ec1
+	WORD $0x540061e1
 	WORD $0xf9408024
 	WORD $0x2a0403e4
 	WORD $0xd29fffef
@@ -5913,7 +5919,7 @@ TEXT ·genArrayFlat(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf9008824
 	WORD $0xd28000af
-	WORD $0xf2c0074f
+	WORD $0xf2c0076f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -5970,7 +5976,7 @@ TEXT ·genArrayFlat(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf9008824
 	WORD $0xd28000af
-	WORD $0xf2c0074f
+	WORD $0xf2c0076f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -6004,7 +6010,7 @@ TEXT ·genArrayFlat(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf9008824
 	WORD $0xd28000af
-	WORD $0xf2c0074f
+	WORD $0xf2c0076f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -6064,11 +6070,11 @@ TEXT ·genArrayFlat(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800007
 	WORD $0x14000002
 	WORD $0xd2800027
-	WORD $0xb40039e7
+	WORD $0xb4003d07
 	WORD $0xf10018df
-	WORD $0x54003941
+	WORD $0x54003c61
 	WORD $0x9e6600ac
-	WORD $0xb40038cc
+	WORD $0xb4003bec
 	WORD $0x2a0803e7
 	WORD $0x8b07002e
 	WORD $0xb94019cc
@@ -6088,7 +6094,7 @@ TEXT ·genArrayFlat(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf940c02c
 	WORD $0x386c6826
 	WORD $0xf10018df
-	WORD $0x54003601
+	WORD $0x54003921
 	WORD $0xf940c02c
 	WORD $0x8b0c002e
 	WORD $0xb94009cc
@@ -6132,7 +6138,7 @@ TEXT ·genArrayFlat(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800006
 	WORD $0xd280002c
 	WORD $0x9e670187
-	WORD $0x1400017c
+	WORD $0x14000195
 	WORD $0xd37ced06
 	WORD $0xf940c02c
 	WORD $0x8b060186
@@ -6143,12 +6149,12 @@ TEXT ·genArrayFlat(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd2800006
 	WORD $0x14000007
 	WORD $0xf10020df
-	WORD $0x54002de1
+	WORD $0x54003101
 	WORD $0x9e66000c
 	WORD $0xeb0a019f
-	WORD $0x54002d20
+	WORD $0x54003040
 	WORD $0xd2800006
-	WORD $0xb5002c66
+	WORD $0xb5002f86
 	WORD $0xaa0603eb
 	WORD $0xb50002cb
 	WORD $0xf9408025
@@ -6166,7 +6172,7 @@ TEXT ·genArrayFlat(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf9008824
 	WORD $0xd28000af
-	WORD $0xf2c0074f
+	WORD $0xf2c0076f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -6190,12 +6196,37 @@ TEXT ·genArrayFlat(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf9008824
 	WORD $0xd28000af
-	WORD $0xf2c0074f
+	WORD $0xf2c0076f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xb940e026
+	WORD $0xd2800007
+	WORD $0x910690e7
+	WORD $0x8b0700c6
+	WORD $0x8b06002e
+	WORD $0xb94009c6
+	WORD $0xb4000226
+	WORD $0xf940046c
+	WORD $0x8b0c002e
+	WORD $0xb94015c6
+	WORD $0xb9407027
+	WORD $0xf940046c
+	WORD $0x8b0c002e
+	WORD $0xb94009c8
+	WORD $0xeb0700df
+	WORD $0x540000c1
+	WORD $0xb5000068
+	WORD $0xd2800026
+	WORD $0x14000004
+	WORD $0xd2800006
+	WORD $0x14000002
+	WORD $0xd2800006
+	WORD $0x14000002
+	WORD $0xd2800006
+	WORD $0xb5000626
 	WORD $0x9e6600cc
 	WORD $0xf100299f
 	WORD $0x540002e0
@@ -6238,7 +6269,7 @@ TEXT ·genArrayFlat(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf9008824
 	WORD $0xd28000af
-	WORD $0xf2c0074f
+	WORD $0xf2c0076f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -6519,7 +6550,7 @@ TEXT ·genArrayFlat(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x910004e6
 	WORD $0xaa0603e7
 	WORD $0x91000508
-	WORD $0x17fffe72
+	WORD $0x17fffe59
 	WORD $0xd2800006
 	WORD $0x14000004
 	WORD $0xd2800006
@@ -6530,13 +6561,1220 @@ TEXT ·genArrayFlat(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf940c82c
 	WORD $0x91000586
 	WORD $0xf900c826
-	WORD $0x17fffe0e
+	WORD $0x17fffdf5
 	WORD $0xd280030f
 	WORD $0xf900842f
 	WORD $0xd280006f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
+
+// ArrayFrom: 4816 bytes.
+TEXT ·genArrayFrom(SB), NOSPLIT|NOFRAME, $0-0
+	WORD $0xd360bd24
+	WORD $0xd29fffef
+	WORD $0xeb0f009f
+	WORD $0x54000101
+	WORD $0xf9408025
+	WORD $0x2a0503e5
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f00bf
+	WORD $0x54000041
+	WORD $0xf940b824
+	WORD $0xb9402825
+	WORD $0xf9408026
+	WORD $0x2a0603e6
+	WORD $0xb4000365
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f00df
+	WORD $0x540002e0
+	WORD $0xf9400c6c
+	WORD $0x2a0c03e5
+	WORD $0x8b05002e
+	WORD $0xb94019c5
+	WORD $0xb4000205
+	WORD $0x38656826
+	WORD $0xf10014df
+	WORD $0x54000161
+	WORD $0x8b05002e
+	WORD $0xb94019c5
+	WORD $0xd34cfca5
+	WORD $0x92401ca5
+	WORD $0x39432026
+	WORD $0x910004c6
+	WORD $0xeb0600bf
+	WORD $0x540000e0
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf9408025
+	WORD $0x2a0503e5
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f00bf
+	WORD $0x54000061
+	WORD $0xf940b025
+	WORD $0x14000002
+	WORD $0xd2800005
+	WORD $0xf10004bf
+	WORD $0x54000121
+	WORD $0xf940a024
+	WORD $0xf940a425
+	WORD $0xf940042e
+	WORD $0x8b0101ce
+	WORD $0x910021ce
+	WORD $0xf90001c4
+	WORD $0xf90005c5
+	WORD $0xd61f0220
+	WORD $0xb946e42c
+	WORD $0x9e670181
+	WORD $0xf1000c9f
+	WORD $0x540000c3
+	WORD $0xf9402065
+	WORD $0xf9402466
+	WORD $0x9e6700c3
+	WORD $0x9e6700a4
+	WORD $0x14000005
+	WORD $0xd280000c
+	WORD $0x9e670183
+	WORD $0xd280006c
+	WORD $0x9e670184
+	WORD $0xb50002e4
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf940146c
+	WORD $0x2a0c03e9
+	WORD $0xf9408025
+	WORD $0x2a0503e5
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f00bf
+	WORD $0x540000a0
+	WORD $0xd29fffcf
+	WORD $0xf2bfffef
+	WORD $0xeb0f00bf
+	WORD $0x54000061
+	WORD $0xf940b025
+	WORD $0x14000002
+	WORD $0xd2800005
+	WORD $0xb4002105
+	WORD $0xd343fca8
+	WORD $0x924008aa
+	WORD $0xf940b426
+	WORD $0xf940a827
+	WORD $0xf940ac25
+	WORD $0x2a0503e4
+	WORD $0x8b04002e
+	WORD $0xb94019c4
+	WORD $0xf100115f
+	WORD $0x54001bc0
+	WORD $0xf100095f
+	WORD $0x540011c1
+	WORD $0x8b04002e
+	WORD $0x39400dca
+	WORD $0x394005cb
+	WORD $0xd28000af
+	WORD $0x8a0f016b
+	WORD $0xf100057f
+	WORD $0x54000981
+	WORD $0xf9408029
+	WORD $0x2a0903e9
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f013f
+	WORD $0x54000881
+	WORD $0xf940a029
+	WORD $0xf940a42b
+	WORD $0x927f054c
+	WORD $0x9e670180
+	WORD $0x9e66000c
+	WORD $0xb400022c
+	WORD $0xf1003d3f
+	WORD $0x540000a1
+	WORD $0xd3607d69
+	WORD $0x9360fd29
+	WORD $0x9e620127
+	WORD $0x9e6600eb
+	WORD $0x927e0149
+	WORD $0xb4000089
+	WORD $0x9e670167
+	WORD $0x9e7800e9
+	WORD $0xaa0903eb
+	WORD $0xd37df109
+	WORD $0x8b090089
+	WORD $0x8b09002e
+	WORD $0xf90011cb
+	WORD $0x14000019
+	WORD $0xf1003d3f
+	WORD $0x54000161
+	WORD $0xf1003d3f
+	WORD $0x540000c1
+	WORD $0xd3607d69
+	WORD $0x9360fd29
+	WORD $0x9e620127
+	WORD $0x9e6600e9
+	WORD $0xaa0903eb
+	WORD $0x9e670160
+	WORD $0xd2800009
+	WORD $0x14000002
+	WORD $0x9e670160
+	WORD $0xd37ced0b
+	WORD $0x8b0b008b
+	WORD $0x8b0b002e
+	WORD $0xf9000dc9
+	WORD $0x9e66000d
+	WORD $0xf90011cd
+	WORD $0xb40000a9
+	WORD $0xb500008a
+	WORD $0xd280002f
+	WORD $0x8b04002e
+	WORD $0x39000dcf
+	WORD $0xd37df108
+	WORD $0xb2400509
+	WORD $0xf9408028
+	WORD $0x2a0803e8
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f011f
+	WORD $0x54000181
+	WORD $0xf900a027
+	WORD $0xf900a425
+	WORD $0xf900a83f
+	WORD $0xf900ac24
+	WORD $0xf9008429
+	WORD $0xf9008826
+	WORD $0xd28000af
+	WORD $0xf2c005cf
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf940a02b
+	WORD $0xf940a42c
+	WORD $0x9e670180
+	WORD $0x927f054c
+	WORD $0x9e670181
+	WORD $0x9e66002c
+	WORD $0xb400028c
+	WORD $0xf1003d7f
+	WORD $0x540000e1
+	WORD $0x9e66000c
+	WORD $0xd3607d8b
+	WORD $0x9360fd6b
+	WORD $0x9e620167
+	WORD $0x9e6600eb
+	WORD $0x14000002
+	WORD $0x9e66000b
+	WORD $0x927e014a
+	WORD $0xb400008a
+	WORD $0x9e670167
+	WORD $0x9e7800ea
+	WORD $0xaa0a03eb
+	WORD $0xd37df10a
+	WORD $0x8b0a0084
+	WORD $0x8b04002e
+	WORD $0xf90011cb
+	WORD $0x14000022
+	WORD $0xf1003d7f
+	WORD $0x540001a1
+	WORD $0xf1003d7f
+	WORD $0x540000e1
+	WORD $0x9e66000c
+	WORD $0xd3607d8b
+	WORD $0x9360fd6b
+	WORD $0x9e620167
+	WORD $0x9e6600eb
+	WORD $0x14000002
+	WORD $0x9e66000b
+	WORD $0x9e670161
+	WORD $0xd280000b
+	WORD $0x14000003
+	WORD $0x9e66000c
+	WORD $0x9e670181
+	WORD $0xd37ced0c
+	WORD $0x9e670180
+	WORD $0x9e66000d
+	WORD $0x8b0d008c
+	WORD $0x9e670180
+	WORD $0x9e66000c
+	WORD $0x8b0c002e
+	WORD $0xf9000dcb
+	WORD $0x9e66000c
+	WORD $0x9e66002d
+	WORD $0x8b0c002e
+	WORD $0xf90011cd
+	WORD $0xb40000ab
+	WORD $0xb500008a
+	WORD $0xd280002f
+	WORD $0x8b04002e
+	WORD $0x39000dcf
+	WORD $0x91000504
+	WORD $0xeb06009f
+	WORD $0x540000e3
+	WORD $0xf940042e
+	WORD $0x8b0101ce
+	WORD $0x910021ce
+	WORD $0xf90001c7
+	WORD $0xf90005c5
+	WORD $0xd61f0220
+	WORD $0x8b09002e
+	WORD $0xb9400dc8
+	WORD $0xd280034f
+	WORD $0x8a0f0108
+	WORD $0xb4000068
+	WORD $0xd2800008
+	WORD $0x1400000a
+	WORD $0x8b09002e
+	WORD $0xb94019c8
+	WORD $0xb4000068
+	WORD $0xd2800008
+	WORD $0x14000005
+	WORD $0x8b09002e
+	WORD $0xb94015c9
+	WORD $0xb5fffe49
+	WORD $0xd2800028
+	WORD $0xb50002c8
+	WORD $0xd37df088
+	WORD $0xb27e0109
+	WORD $0xf9408028
+	WORD $0x2a0803e8
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f011f
+	WORD $0x54000181
+	WORD $0xf900a027
+	WORD $0xf900a425
+	WORD $0xf900a83f
+	WORD $0xf900ac24
+	WORD $0xf9008429
+	WORD $0xf9008826
+	WORD $0xd28000af
+	WORD $0xf2c0074f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd37df088
+	WORD $0xb27f0108
+	WORD $0x9e620087
+	WORD $0x9e6600e9
+	WORD $0xf9400424
+	WORD $0x91002084
+	WORD $0x8b04002e
+	WORD $0xf90009df
+	WORD $0xf9000dc8
+	WORD $0xf90011df
+	WORD $0xf90015c6
+	WORD $0xf90019c7
+	WORD $0xf9001dc5
+	WORD $0x9e66008d
+	WORD $0xf90029cd
+	WORD $0x9e66006d
+	WORD $0xf9002dcd
+	WORD $0xf940186d
+	WORD $0xf90031cd
+	WORD $0xf9401c6d
+	WORD $0xf90035cd
+	WORD $0xd280006f
+	WORD $0xf90039cf
+	WORD $0xf9003ddf
+	WORD $0xf90041df
+	WORD $0xf90045c9
+	WORD $0xd280010f
+	WORD $0xf2c0004f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd37df104
+	WORD $0xb27f0089
+	WORD $0xf940a02a
+	WORD $0xf940a42b
+	WORD $0x9e620107
+	WORD $0x9e6600e8
+	WORD $0xf9400424
+	WORD $0x91002084
+	WORD $0x8b04002e
+	WORD $0xf90009df
+	WORD $0xf9000dc9
+	WORD $0xf90011df
+	WORD $0xf90015c6
+	WORD $0xf90019c7
+	WORD $0xf9001dc5
+	WORD $0x9e66008d
+	WORD $0xf90029cd
+	WORD $0x9e66006d
+	WORD $0xf9002dcd
+	WORD $0xf940186d
+	WORD $0xf90031cd
+	WORD $0xf9401c6d
+	WORD $0xf90035cd
+	WORD $0xf90039ca
+	WORD $0xf9003dcb
+	WORD $0xf90041df
+	WORD $0xf90045c8
+	WORD $0xd280010f
+	WORD $0xf2c0004f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xb940e025
+	WORD $0xd2800006
+	WORD $0x9106a0c6
+	WORD $0x8b0600a5
+	WORD $0x8b05002e
+	WORD $0xb94009c5
+	WORD $0xf940046c
+	WORD $0x2a0c03e6
+	WORD $0xf940006c
+	WORD $0xf1001d9f
+	WORD $0x54000081
+	WORD $0xb4000065
+	WORD $0xeb0500df
+	WORD $0x540002e0
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf940106c
+	WORD $0xf100199f
+	WORD $0x540002e0
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf100089f
+	WORD $0x54000423
+	WORD $0xf940186c
+	WORD $0xf1000d9f
+	WORD $0x54000380
+	WORD $0xf940186c
+	WORD $0xf1001d9f
+	WORD $0x540002e0
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd280002a
+	WORD $0x14000002
+	WORD $0xd280000a
+	WORD $0x14000002
+	WORD $0xd280000a
+	WORD $0x9e66002c
+	WORD $0xb50002ec
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x9e670126
+	WORD $0x9e6600cc
+	WORD $0x8b0c002e
+	WORD $0xb9400dc4
+	WORD $0xd280034f
+	WORD $0x8a0f0084
+	WORD $0xb4000064
+	WORD $0xd2800004
+	WORD $0x14000090
+	WORD $0x9e6600cc
+	WORD $0x8b0c002e
+	WORD $0xb94019c4
+	WORD $0xb4000064
+	WORD $0xd2800004
+	WORD $0x1400008a
+	WORD $0x9e6600cc
+	WORD $0x8b0c002e
+	WORD $0xb94011c4
+	WORD $0xb4000084
+	WORD $0x8b04002e
+	WORD $0xb9400dc8
+	WORD $0x14000002
+	WORD $0xd2800008
+	WORD $0xb4000568
+	WORD $0x8b08002e
+	WORD $0xb94009c4
+	WORD $0xd100048b
+	WORD $0x9e66002c
+	WORD $0xd28f362f
+	WORD $0xf2b3c6ef
+	WORD $0x9b0f7d85
+	WORD $0x8a0b00a6
+	WORD $0xb5000064
+	WORD $0xd2800004
+	WORD $0x1400001b
+	WORD $0xd100048c
+	WORD $0x9e670180
+	WORD $0xd280018f
+	WORD $0x9b0f7cc4
+	WORD $0x91005084
+	WORD $0x8b040105
+	WORD $0xb8656824
+	WORD $0xb5000064
+	WORD $0xd2800004
+	WORD $0x14000011
+	WORD $0x9e66002d
+	WORD $0xeb0d009f
+	WORD $0x540001e1
+	WORD $0x8b05002e
+	WORD $0xb94005c4
+	WORD $0xb94009c5
+	WORD $0x910020a5
+	WORD $0x8b050084
+	WORD $0x8b04002e
+	WORD $0xb94005c7
+	WORD $0xb8646825
+	WORD $0x927c04e7
+	WORD $0x9e66002d
+	WORD $0xeb0d00bf
+	WORD $0x54000061
+	WORD $0xb5000047
+	WORD $0x14000053
+	WORD $0x910004c4
+	WORD $0x8a0b0086
+	WORD $0x9e660004
+	WORD $0x17ffffdf
+	WORD $0x9e6600cc
+	WORD $0x8b0c002e
+	WORD $0xb94009cc
+	WORD $0x9e670180
+	WORD $0x9e6600cc
+	WORD $0x91008185
+	WORD $0x9e6600cc
+	WORD $0x8b0c002e
+	WORD $0xb94005c4
+	WORD $0xf103809f
+	WORD $0x54000061
+	WORD $0xd2800108
+	WORD $0x14000012
+	WORD $0xf101a09f
+	WORD $0x54000061
+	WORD $0xd2800068
+	WORD $0x1400000e
+	WORD $0xf100e09f
+	WORD $0x54000061
+	WORD $0xd2800026
+	WORD $0x14000009
+	WORD $0xf100809f
+	WORD $0x54000063
+	WORD $0xd1008084
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0xd2800006
+	WORD $0xf100609f
+	WORD $0x54004c82
+	WORD $0xaa0603e8
+	WORD $0x9e6600cc
+	WORD $0x8b0c002e
+	WORD $0xb94011c4
+	WORD $0xd2800007
+	WORD $0x9e66000d
+	WORD $0xeb0d00ff
+	WORD $0x54000063
+	WORD $0xd2800005
+	WORD $0x14000027
+	WORD $0x9e66000c
+	WORD $0xcb070186
+	WORD $0xeb06011f
+	WORD $0x54000069
+	WORD $0x9e66000c
+	WORD $0xcb070188
+	WORD $0xd280030f
+	WORD $0x9b0f7d06
+	WORD $0x8b0600a6
+	WORD $0xeb0600bf
+	WORD $0x540001a3
+	WORD $0x8b0800e7
+	WORD $0xb5000064
+	WORD $0xd2800005
+	WORD $0x14000018
+	WORD $0x8b04002e
+	WORD $0xb94009c5
+	WORD $0x91004084
+	WORD $0xd2800108
+	WORD $0xaa0403ed
+	WORD $0xaa0503e4
+	WORD $0xaa0d03e5
+	WORD $0x17ffffe5
+	WORD $0x910060ab
+	WORD $0x8b05002e
+	WORD $0xb94005cc
+	WORD $0x9e670185
+	WORD $0xb865682c
+	WORD $0x9e670182
+	WORD $0x9e6600ac
+	WORD $0x927c058c
+	WORD $0x9e670185
+	WORD $0x9e66004c
+	WORD $0x9e66002d
+	WORD $0xeb0d019f
+	WORD $0x54004681
+	WORD $0x9e6600ac
+	WORD $0xb500464c
+	WORD $0xaa0503e4
+	WORD $0xb4000064
+	WORD $0xd2800004
+	WORD $0x14000006
+	WORD $0x9e6600cc
+	WORD $0x8b0c002e
+	WORD $0xb94015c4
+	WORD $0xb5004504
+	WORD $0xd2800024
+	WORD $0xb4004204
+	WORD $0xb940e424
+	WORD $0xaa0903e6
+	WORD $0x8b06002e
+	WORD $0xb9400dc5
+	WORD $0xd280024f
+	WORD $0x8a0f00a5
+	WORD $0xb40002e5
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x8b06002e
+	WORD $0xb94019c5
+	WORD $0xb4000a45
+	WORD $0x38656827
+	WORD $0xf10014ff
+	WORD $0x540002e0
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x8b05002e
+	WORD $0xb94019c5
+	WORD $0x927e00a7
+	WORD $0xb40002e7
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x927700a5
+	WORD $0xb40003a5
+	WORD $0xb940e425
+	WORD $0xb9438c27
+	WORD $0xeb05009f
+	WORD $0x54000060
+	WORD $0xeb07009f
+	WORD $0x540002e1
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x8b06002e
+	WORD $0xb94011c5
+	WORD $0xb4000085
+	WORD $0x8b05002e
+	WORD $0xb9400dc5
+	WORD $0x14000002
+	WORD $0xd2800005
+	WORD $0xb40005a5
+	WORD $0x8b05002e
+	WORD $0xb94009c7
+	WORD $0xd10004e9
+	WORD $0xd28f362f
+	WORD $0xf2b3c6ef
+	WORD $0x9b0f7c88
+	WORD $0x8a09010b
+	WORD $0xb5000067
+	WORD $0xd2800007
+	WORD $0x1400001d
+	WORD $0xd10004ec
+	WORD $0x9e670181
+	WORD $0xd280018f
+	WORD $0x9b0f7d67
+	WORD $0x910050e7
+	WORD $0x8b0700a8
+	WORD $0xb8686827
+	WORD $0xb5000067
+	WORD $0xd2800007
+	WORD $0x14000013
+	WORD $0xeb0400ff
+	WORD $0x54000261
+	WORD $0x8b08002e
+	WORD $0xb94005c7
+	WORD $0xb94009c8
+	WORD $0x91002108
+	WORD $0x8b0800e7
+	WORD $0x8b07002e
+	WORD $0xb94005cc
+	WORD $0x9e670180
+	WORD $0xb8676828
+	WORD $0x9e66000c
+	WORD $0x927c058c
+	WORD $0x9e670180
+	WORD $0xeb04011f
+	WORD $0x540000a1
+	WORD $0x9e66000c
+	WORD $0xb500006c
+	WORD $0xaa0703e5
+	WORD $0x1400004f
+	WORD $0x91000567
+	WORD $0x8a0900eb
+	WORD $0x9e660027
+	WORD $0x17ffffdc
+	WORD $0x8b06002e
+	WORD $0xb94009c8
+	WORD $0x910080cb
+	WORD $0xb94005c5
+	WORD $0xf10380bf
+	WORD $0x54000061
+	WORD $0xd2800105
+	WORD $0x14000012
+	WORD $0xf101a0bf
+	WORD $0x54000061
+	WORD $0xd2800065
+	WORD $0x1400000e
+	WORD $0xf100e0bf
+	WORD $0x54000061
+	WORD $0xd2800027
+	WORD $0x14000009
+	WORD $0xf10080bf
+	WORD $0x54000063
+	WORD $0xd10080a5
+	WORD $0x14000002
+	WORD $0xd2800005
+	WORD $0xd2800007
+	WORD $0xf10060bf
+	WORD $0x54002a02
+	WORD $0xaa0703e5
+	WORD $0x8b06002e
+	WORD $0xb94011c9
+	WORD $0xd2800007
+	WORD $0xeb0800ff
+	WORD $0x54000063
+	WORD $0xd2800005
+	WORD $0x1400002b
+	WORD $0xcb07010c
+	WORD $0x9e670180
+	WORD $0x9e66000d
+	WORD $0xeb0d00bf
+	WORD $0x54000089
+	WORD $0xcb070105
+	WORD $0x9e6700a0
+	WORD $0x14000002
+	WORD $0x9e6700a0
+	WORD $0x9e66000c
+	WORD $0xd280030f
+	WORD $0x9b0f7d85
+	WORD $0x8b05016c
+	WORD $0x9e670181
+	WORD $0xaa0b03e5
+	WORD $0x9e66002d
+	WORD $0xeb0d00bf
+	WORD $0x54000183
+	WORD $0x9e66000d
+	WORD $0x8b0d00e7
+	WORD $0xb5000069
+	WORD $0xd2800005
+	WORD $0x14000014
+	WORD $0x8b09002e
+	WORD $0xb94009c5
+	WORD $0x9100412b
+	WORD $0xaa0503e9
+	WORD $0xd2800105
+	WORD $0x17ffffe0
+	WORD $0x910060ac
+	WORD $0x9e670185
+	WORD $0x8b05002e
+	WORD $0xb94005cc
+	WORD $0x9e670182
+	WORD $0xb865682b
+	WORD $0x9e66004c
+	WORD $0x927c058c
+	WORD $0x9e670182
+	WORD $0xeb04017f
+	WORD $0x540023c1
+	WORD $0x9e66004c
+	WORD $0xb500238c
+	WORD $0xb4000765
+	WORD $0x8b05002e
+	WORD $0xb94005c4
+	WORD $0x927d0084
+	WORD $0xb40002e4
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x8b05002e
+	WORD $0xf94005c4
+	WORD $0xf100309f
+	WORD $0x540002e1
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x8b05002e
+	WORD $0xf94009c5
+	WORD $0xaa0403ed
+	WORD $0xaa0503e4
+	WORD $0xaa0d03e5
+	WORD $0x14000006
+	WORD $0x8b06002e
+	WORD $0xb94015c6
+	WORD $0xb5ffdac6
+	WORD $0xd2800004
+	WORD $0xd2800065
+	WORD $0xf1003cbf
+	WORD $0x540000e1
+	WORD $0xd3607c84
+	WORD $0x9360fc84
+	WORD $0xf100009f
+	WORD $0x5400004c
+	WORD $0xd2800004
+	WORD $0x14000040
+	WORD $0xb40002e5
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd2800005
+	WORD $0x9e66002e
+	WORD $0x9e6700a7
+	WORD $0x9e670081
+	WORD $0x1e6120e0
+	WORD $0x9e6701c1
+	WORD $0x54000425
+	WORD $0xd2e82e05
+	WORD $0x9e66002e
+	WORD $0x9e670087
+	WORD $0x9e6700a1
+	WORD $0x1e6120e0
+	WORD $0x9e6701c1
+	WORD $0x54000088
+	WORD $0x9e670087
+	WORD $0x9e7800e4
+	WORD $0x14000018
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd2800004
+	WORD $0xd2a0200f
+	WORD $0xeb0f009f
+	WORD $0x540002e9
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd37cec85
+	WORD $0x910060a7
+	WORD $0xf9402c25
+	WORD $0x9100e0e6
+	WORD $0x8b0600a8
+	WORD $0xf9403029
+	WORD $0xeb09011f
+	WORD $0x54000de8
+	WORD $0x9100e0a6
+	WORD $0x8b0700c8
+	WORD $0xf9002c28
+	WORD $0xd3607ce7
+	WORD $0xb27f04e7
+	WORD $0xf8266827
+	WORD $0xd3607c87
+	WORD $0xaa0400e7
+	WORD $0x8b06002e
+	WORD $0xf90005c7
+	WORD $0xf90009df
+	WORD $0xd280004f
+	WORD $0xf2c0070f
+	WORD $0xf825682f
+	WORD $0x8b05002e
+	WORD $0xf90005df
+	WORD $0xf90009df
+	WORD $0xf9000ddf
+	WORD $0xf90011df
+	WORD $0xb9407027
+	WORD $0xb90015c7
+	WORD $0xb90019c6
+	WORD $0xd100e0c7
+	WORD $0xb50003ca
+	WORD $0xd2800005
+	WORD $0xeb0400bf
+	WORD $0x54000183
+	WORD $0xb4000084
+	WORD $0xd280002f
+	WORD $0x8b06002e
+	WORD $0x39000dcf
+	WORD $0xf940042e
+	WORD $0x8b0101ce
+	WORD $0x910021ce
+	WORD $0xd28000cf
+	WORD $0xf90001cf
+	WORD $0xf90005c7
+	WORD $0xd61f0220
+	WORD $0xd37ceca8
+	WORD $0x8b0800c8
+	WORD $0xd280006f
+	WORD $0x8b08002e
+	WORD $0xf9000dcf
+	WORD $0xf90011df
+	WORD $0x910004a8
+	WORD $0xb940a025
+	WORD $0xb5000065
+	WORD $0xaa0803e5
+	WORD $0x17ffffe9
+	WORD $0xd28000ef
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd2800005
+	WORD $0xeb0400bf
+	WORD $0x54000503
+	WORD $0xb5000104
+	WORD $0xf940042e
+	WORD $0x8b0101ce
+	WORD $0x910021ce
+	WORD $0xd28000cf
+	WORD $0xf90001cf
+	WORD $0xf90005c7
+	WORD $0xd61f0220
+	WORD $0xd2800005
+	WORD $0xb27f00a6
+	WORD $0xd2800008
+	WORD $0xf9400425
+	WORD $0x910020a5
+	WORD $0x8b05002e
+	WORD $0xf90009df
+	WORD $0xf9000dc6
+	WORD $0xf90011df
+	WORD $0xf90015c4
+	WORD $0xd28000cf
+	WORD $0xf90019cf
+	WORD $0xf9001dc7
+	WORD $0x9e66008d
+	WORD $0xf90029cd
+	WORD $0x9e66006d
+	WORD $0xf9002dcd
+	WORD $0xf940186d
+	WORD $0xf90031cd
+	WORD $0xf9401c6d
+	WORD $0xf90035cd
+	WORD $0xd280006f
+	WORD $0xf90039cf
+	WORD $0xf9003ddf
+	WORD $0xf90041df
+	WORD $0xf90045c8
+	WORD $0xd280010f
+	WORD $0xf2c0004f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd37ceca8
+	WORD $0x8b0800c8
+	WORD $0xd280010f
+	WORD $0x8b08002e
+	WORD $0xf9000dcf
+	WORD $0xf90011df
+	WORD $0x910004a8
+	WORD $0xb940a025
+	WORD $0xb5000065
+	WORD $0xaa0803e5
+	WORD $0x17ffffcd
+	WORD $0xd28000ef
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf9008426
+	WORD $0xd280004f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x9e6600a5
+	WORD $0x17fffec9
+	WORD $0xd10060a5
+	WORD $0x910004e7
+	WORD $0x17fffead
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e0f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x9e670086
+	WORD $0x17fffd42
+	WORD $0xaa0b03e5
+	WORD $0x17fffdb1
+	WORD $0xd1006084
+	WORD $0x910004c6
+	WORD $0x17fffd99
 
 // ArrayIncludes: 3648 bytes.
 TEXT ·genArrayIncludes(SB), NOSPLIT|NOFRAME, $0-0
@@ -8498,7 +9736,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -8527,7 +9765,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -8553,7 +9791,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -8580,7 +9818,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -8607,7 +9845,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -8633,7 +9871,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -8664,7 +9902,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -8691,7 +9929,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -8717,7 +9955,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -8748,7 +9986,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -8775,7 +10013,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -8801,7 +10039,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -8906,7 +10144,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -8931,7 +10169,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -8956,7 +10194,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -9007,7 +10245,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -9183,7 +10421,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -9364,7 +10602,7 @@ TEXT ·genArrayIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -10893,7 +12131,7 @@ TEXT ·genArrayKeys(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -13645,7 +14883,7 @@ TEXT ·genArrayShift(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
-// ArraySlice: 2060 bytes.
+// ArraySlice: 2168 bytes.
 TEXT ·genArraySlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
 	WORD $0xd29fffef
@@ -13693,7 +14931,7 @@ TEXT ·genArraySlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x54000080
 	WORD $0xf940006c
 	WORD $0xf1001d9f
-	WORD $0x540039e1
+	WORD $0x54003d41
 	WORD $0xf9408025
 	WORD $0x2a0503e5
 	WORD $0xd29fffef
@@ -13982,6 +15220,33 @@ TEXT ·genArraySlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0xb940e024
+	WORD $0xd2800005
+	WORD $0x910690a5
+	WORD $0x8b050084
+	WORD $0x8b04002e
+	WORD $0xb94009c4
+	WORD $0xb4000264
+	WORD $0xf940046c
+	WORD $0x8b0c002e
+	WORD $0xb94015c4
+	WORD $0xb9407025
+	WORD $0xf940046c
+	WORD $0x8b0c002e
+	WORD $0xb94009cc
+	WORD $0x9e670181
+	WORD $0xeb05009f
+	WORD $0x540000e1
+	WORD $0x9e66002c
+	WORD $0xb500006c
+	WORD $0xd2800024
+	WORD $0x14000004
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0xb5000624
 	WORD $0x9e66000c
 	WORD $0xf100299f
 	WORD $0x540002e0
@@ -14163,6 +15428,1193 @@ TEXT ·genArraySlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x91001231
 	WORD $0xd61f0220
 
+// ArraySplice: 4736 bytes.
+TEXT ·genArraySplice(SB), NOSPLIT|NOFRAME, $0-0
+	WORD $0xd360bd27
+	WORD $0xd29fffef
+	WORD $0xeb0f00ff
+	WORD $0x54000121
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x54000061
+	WORD $0xf940b824
+	WORD $0xaa0403e7
+	WORD $0xb9402824
+	WORD $0xf9408025
+	WORD $0x2a0503e5
+	WORD $0xb4000364
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f00bf
+	WORD $0x540002e0
+	WORD $0xf9400c6c
+	WORD $0x2a0c03e4
+	WORD $0x8b04002e
+	WORD $0xb94019c4
+	WORD $0xb4000204
+	WORD $0x38646825
+	WORD $0xf10014bf
+	WORD $0x54000161
+	WORD $0x8b04002e
+	WORD $0xb94019c4
+	WORD $0xd34cfc84
+	WORD $0x92401c84
+	WORD $0x39432025
+	WORD $0x910004a5
+	WORD $0xeb05009f
+	WORD $0x540000e0
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x54000061
+	WORD $0xf940b024
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0xf100049f
+	WORD $0x54000121
+	WORD $0xf940a024
+	WORD $0xf940a425
+	WORD $0xf940042e
+	WORD $0x8b0101ce
+	WORD $0x910021ce
+	WORD $0xf90001c4
+	WORD $0xf90005c5
+	WORD $0xd61f0220
+	WORD $0xf940006c
+	WORD $0xf100199f
+	WORD $0x54000080
+	WORD $0xf940006c
+	WORD $0xf1001d9f
+	WORD $0x54008901
+	WORD $0xf10000ff
+	WORD $0x54000389
+	WORD $0xf940106c
+	WORD $0xf1000d9f
+	WORD $0x54000320
+	WORD $0xf940106c
+	WORD $0xb40002ec
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e2f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf10004ff
+	WORD $0x54000389
+	WORD $0xf940186c
+	WORD $0xf1000d9f
+	WORD $0x54000320
+	WORD $0xf940186c
+	WORD $0xb40002ec
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e2f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf940046c
+	WORD $0x8b0c002e
+	WORD $0xb94019c4
+	WORD $0xb40000e4
+	WORD $0x38646825
+	WORD $0xf10018bf
+	WORD $0x54000040
+	WORD $0xd2800004
+	WORD $0xaa0403e8
+	WORD $0x14000002
+	WORD $0xd2800008
+	WORD $0xf940046c
+	WORD $0x8b0c002e
+	WORD $0xb94015c4
+	WORD $0xf940046c
+	WORD $0x8b0c002e
+	WORD $0xb94009c5
+	WORD $0xb940c026
+	WORD $0xb5000085
+	WORD $0xeb06009f
+	WORD $0x54000041
+	WORD $0xb4000024
+	WORD $0x8b08002e
+	WORD $0x39400dca
+	WORD $0xb50002e8
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e2f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x8b08002e
+	WORD $0xb94009c5
+	WORD $0xb9400dc4
+	WORD $0xeb0400bf
+	WORD $0x54000088
+	WORD $0xd2a0002f
+	WORD $0xeb0f00bf
+	WORD $0x540002e9
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e2f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x8b08002e
+	WORD $0xb94011c4
+	WORD $0x92400084
+	WORD $0xb40074e8
+	WORD $0xb50074c4
+	WORD $0xf940046c
+	WORD $0x8b0c002e
+	WORD $0xb9400dc4
+	WORD $0x92400084
+	WORD $0xb40002e4
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e2f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xb940e024
+	WORD $0xd2800006
+	WORD $0x910690c6
+	WORD $0x8b060084
+	WORD $0x8b04002e
+	WORD $0xb94009c4
+	WORD $0xb4000224
+	WORD $0xf940046c
+	WORD $0x8b0c002e
+	WORD $0xb94015c4
+	WORD $0xb9407026
+	WORD $0xf940046c
+	WORD $0x8b0c002e
+	WORD $0xb94009c9
+	WORD $0xeb06009f
+	WORD $0x540000c1
+	WORD $0xb5000069
+	WORD $0xd2800024
+	WORD $0x14000004
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0xb4006b84
+	WORD $0xb9407024
+	WORD $0xb9406826
+	WORD $0xf940046c
+	WORD $0x8b0c002e
+	WORD $0xb94015c9
+	WORD $0xb4000424
+	WORD $0xeb04013f
+	WORD $0x540003a1
+	WORD $0x8b04002e
+	WORD $0xb94019c9
+	WORD $0xb4000309
+	WORD $0x8b09002e
+	WORD $0xb94009c9
+	WORD $0xb5000269
+	WORD $0x8b04002e
+	WORD $0xb94015c4
+	WORD $0xeb06009f
+	WORD $0x540001a1
+	WORD $0x8b06002e
+	WORD $0xb94015c4
+	WORD $0xb9400dc6
+	WORD $0x927d00c6
+	WORD $0xb50000c4
+	WORD $0xb5000066
+	WORD $0xd2800024
+	WORD $0x14000004
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0x14000004
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0xb50002e4
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e2f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x92400144
+	WORD $0xb4000244
+	WORD $0xd2800004
+	WORD $0xeb05009f
+	WORD $0x54000063
+	WORD $0xd2800024
+	WORD $0x1400000a
+	WORD $0xd37cec86
+	WORD $0x8b060106
+	WORD $0x8b06002e
+	WORD $0xf9400dc6
+	WORD $0xf10020df
+	WORD $0x54000060
+	WORD $0xf10034df
+	WORD $0x54000061
+	WORD $0xd2800004
+	WORD $0x14000004
+	WORD $0x91000484
+	WORD $0x17fffff1
+	WORD $0xd2800024
+	WORD $0xb50002e4
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e2f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x927f0544
+	WORD $0xb4000524
+	WORD $0xd2800046
+	WORD $0xeb0700df
+	WORD $0x54000063
+	WORD $0xd2800024
+	WORD $0x14000023
+	WORD $0x8b06106e
+	WORD $0xf94011c4
+	WORD $0x8b06106e
+	WORD $0xf94015c9
+	WORD $0xb4000064
+	WORD $0xf1003c9f
+	WORD $0x54000361
+	WORD $0x927e014b
+	WORD $0xb40002eb
+	WORD $0xf1003c9f
+	WORD $0x540000a1
+	WORD $0xd3607d24
+	WORD $0x9360fc84
+	WORD $0x9e620086
+	WORD $0x9e6600c9
+	WORD $0x9e670126
+	WORD $0x9e7800c4
+	WORD $0x9e620086
+	WORD $0x9e6600cb
+	WORD $0xd3607c8c
+	WORD $0x9e670180
+	WORD $0x9e66000c
+	WORD $0x9360fd8c
+	WORD $0x9e670180
+	WORD $0xeb09017f
+	WORD $0x54000081
+	WORD $0x9e66000c
+	WORD $0xeb04019f
+	WORD $0x54000060
+	WORD $0xd2800004
+	WORD $0x14000004
+	WORD $0x910004c6
+	WORD $0x17ffffdc
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0xd2800024
+	WORD $0xb50002e4
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e2f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf10000ff
+	WORD $0x54000509
+	WORD $0xf940106c
+	WORD $0xf1000d9f
+	WORD $0x54000460
+	WORD $0xf940106c
+	WORD $0xb500032c
+	WORD $0xf940146c
+	WORD $0x9240f984
+	WORD $0xd374fc84
+	WORD $0xf110f49f
+	WORD $0x540000a2
+	WORD $0xf940146c
+	WORD $0x9e670186
+	WORD $0x9e7800c4
+	WORD $0x1400000f
+	WORD $0xf940146c
+	WORD $0x9240f984
+	WORD $0xd2effe0f
+	WORD $0xeb0f009f
+	WORD $0x54000069
+	WORD $0xd2800004
+	WORD $0x14000008
+	WORD $0xd2e80006
+	WORD $0xf940146c
+	WORD $0x92410184
+	WORD $0xb4000064
+	WORD $0xd2f80004
+	WORD $0xaa0403e6
+	WORD $0xaa0603e4
+	WORD $0x1400000a
+	WORD $0xd280024f
+	WORD $0xf900842f
+	WORD $0xd2800024
+	WORD $0xd3607c84
+	WORD $0xb2400484
+	WORD $0xf9008024
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0xf100009f
+	WORD $0x540000aa
+	WORD $0x8b0400a4
+	WORD $0xf100009f
+	WORD $0x5400004a
+	WORD $0xd2800004
+	WORD $0xeb05009f
+	WORD $0x5400006d
+	WORD $0x9e6700a2
+	WORD $0x14000002
+	WORD $0x9e670082
+	WORD $0xf10004ff
+	WORD $0x54000081
+	WORD $0x9e66004d
+	WORD $0xcb0d00a4
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0xf10004ff
+	WORD $0x540006a9
+	WORD $0xf10004ff
+	WORD $0x54000509
+	WORD $0xf940186c
+	WORD $0xf1000d9f
+	WORD $0x54000460
+	WORD $0xf940186c
+	WORD $0xb500032c
+	WORD $0xf9401c6c
+	WORD $0x9240f984
+	WORD $0xd374fc84
+	WORD $0xf110f49f
+	WORD $0x540000a2
+	WORD $0xf9401c6c
+	WORD $0x9e670186
+	WORD $0x9e7800c4
+	WORD $0x1400000f
+	WORD $0xf9401c6c
+	WORD $0x9240f984
+	WORD $0xd2effe0f
+	WORD $0xeb0f009f
+	WORD $0x54000069
+	WORD $0xd2800004
+	WORD $0x14000008
+	WORD $0xd2e80006
+	WORD $0xf9401c6c
+	WORD $0x92410184
+	WORD $0xb4000064
+	WORD $0xd2f80004
+	WORD $0xaa0403e6
+	WORD $0xaa0603e4
+	WORD $0x1400000a
+	WORD $0xd280024f
+	WORD $0xf900842f
+	WORD $0xd2800044
+	WORD $0xd3607c84
+	WORD $0xb2400484
+	WORD $0xf9008024
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0xf100009f
+	WORD $0x5400004a
+	WORD $0xd2800004
+	WORD $0x9e66004d
+	WORD $0xcb0d00a6
+	WORD $0xeb06009f
+	WORD $0x5400004d
+	WORD $0xaa0603e4
+	WORD $0x9e670085
+	WORD $0x14000002
+	WORD $0x9e670085
+	WORD $0xf10008ff
+	WORD $0x54000069
+	WORD $0xd10008eb
+	WORD $0x14000002
+	WORD $0xd280000b
+	WORD $0x8b0b00a4
+	WORD $0x9e6600ad
+	WORD $0xcb0d0089
+	WORD $0xd2a0200f
+	WORD $0xeb0f013f
+	WORD $0x540002e9
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e2f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xb4001b6b
+	WORD $0xb40003c8
+	WORD $0x8b08002e
+	WORD $0x394005c4
+	WORD $0xd28000af
+	WORD $0x8a0f0084
+	WORD $0xf100049f
+	WORD $0x54000301
+	WORD $0xd2800004
+	WORD $0xd280016f
+	WORD $0xaa0f0086
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001a1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xf900ac28
+	WORD $0xf9008426
+	WORD $0xf9008825
+	WORD $0xd28000af
+	WORD $0xf2c005cf
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x8b08002e
+	WORD $0xb9400dc4
+	WORD $0xeb04013f
+	WORD $0x540016e9
+	WORD $0xf940046c
+	WORD $0x8b0c002e
+	WORD $0x394005c4
+	WORD $0xd28000af
+	WORD $0x8a0f0084
+	WORD $0xf100049f
+	WORD $0x54000321
+	WORD $0xd2800004
+	WORD $0xd280016f
+	WORD $0xaa0f0086
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001c1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xf940046d
+	WORD $0xf900ac2d
+	WORD $0xf9008426
+	WORD $0xf9008825
+	WORD $0xd28000af
+	WORD $0xf2c005cf
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x8b08002e
+	WORD $0xb9400dc4
+	WORD $0xd37ff886
+	WORD $0xf10010df
+	WORD $0x54000042
+	WORD $0xd2800086
+	WORD $0xeb0900df
+	WORD $0x54000042
+	WORD $0xaa0903e6
+	WORD $0xd2a0200f
+	WORD $0xeb0f00df
+	WORD $0x54000069
+	WORD $0xd2a02007
+	WORD $0x14000002
+	WORD $0xaa0603e7
+	WORD $0xd37cece6
+	WORD $0x910060cc
+	WORD $0x9e670180
+	WORD $0xf9402c26
+	WORD $0x9e66000d
+	WORD $0x8b0d00cc
+	WORD $0x9e670181
+	WORD $0xf940302c
+	WORD $0x9e670183
+	WORD $0x9e66002c
+	WORD $0x9e66006d
+	WORD $0xeb0d019f
+	WORD $0x54000ec8
+	WORD $0x9e66000d
+	WORD $0x8b0d00cc
+	WORD $0x9e670181
+	WORD $0x9e66002d
+	WORD $0xf9002c2d
+	WORD $0x9e66000c
+	WORD $0xd3607d8c
+	WORD $0x9e670180
+	WORD $0x9e66000c
+	WORD $0xb27f058c
+	WORD $0x9e670180
+	WORD $0xd3689d4c
+	WORD $0x9e670181
+	WORD $0x9e66000c
+	WORD $0x9e66002d
+	WORD $0xaa0d018c
+	WORD $0x9e670180
+	WORD $0x9e66000d
+	WORD $0xf826682d
+	WORD $0xd3607cec
+	WORD $0x9e670180
+	WORD $0x9e66000c
+	WORD $0xaa05018c
+	WORD $0x9e670180
+	WORD $0x9e66000d
+	WORD $0x8b06002e
+	WORD $0xf90005cd
+	WORD $0x8b08002e
+	WORD $0xb94011cc
+	WORD $0x9e670180
+	WORD $0x9e66000d
+	WORD $0x8b06002e
+	WORD $0xf90009cd
+	WORD $0x927f054c
+	WORD $0x9e670180
+	WORD $0x9e66000c
+	WORD $0xb40003ac
+	WORD $0x910080cc
+	WORD $0x9e670180
+	WORD $0x91008108
+	WORD $0xd37df084
+	WORD $0x8b040107
+	WORD $0xaa0803e4
+	WORD $0x9e660008
+	WORD $0xcb0400ec
+	WORD $0x9e670180
+	WORD $0x9e66000c
+	WORD $0xf100219f
+	WORD $0x54000142
+	WORD $0xeb07009f
+	WORD $0x54000440
+	WORD $0x3864682c
+	WORD $0x9e670180
+	WORD $0x9e66000d
+	WORD $0x3828682d
+	WORD $0x91000508
+	WORD $0x91000484
+	WORD $0x17fffff8
+	WORD $0xf864682c
+	WORD $0x9e670180
+	WORD $0x9e66000d
+	WORD $0xf828682d
+	WORD $0x91002108
+	WORD $0x91002084
+	WORD $0x17ffffec
+	WORD $0x910060cc
+	WORD $0x9e670181
+	WORD $0x91006108
+	WORD $0xd37cec8c
+	WORD $0x9e670180
+	WORD $0x9e66000d
+	WORD $0x8b0d010c
+	WORD $0x9e670180
+	WORD $0x9e66000c
+	WORD $0xcb08018c
+	WORD $0x9e670183
+	WORD $0x9e66006c
+	WORD $0xf100219f
+	WORD $0x540003a2
+	WORD $0x9e66000d
+	WORD $0xeb0d011f
+	WORD $0x54000201
+	WORD $0xeb07009f
+	WORD $0x540000c3
+	WORD $0xf940046c
+	WORD $0x8b0c002e
+	WORD $0xb90019c6
+	WORD $0xaa0603e8
+	WORD $0x14000023
+	WORD $0xd37cec88
+	WORD $0x8b0800c8
+	WORD $0xd280010f
+	WORD $0x8b08002e
+	WORD $0xf9000dcf
+	WORD $0xf90011df
+	WORD $0x91000484
+	WORD $0x17fffff2
+	WORD $0x3868682c
+	WORD $0x9e670183
+	WORD $0x9e66002c
+	WORD $0x9e66006d
+	WORD $0x382c682d
+	WORD $0x9e66002c
+	WORD $0x9100058c
+	WORD $0x9e670181
+	WORD $0x91000508
+	WORD $0x17ffffe5
+	WORD $0xf868682c
+	WORD $0x9e670183
+	WORD $0x9e66002c
+	WORD $0x9e66006d
+	WORD $0xf82c682d
+	WORD $0x9e66002c
+	WORD $0x9100218c
+	WORD $0x9e670181
+	WORD $0x91002108
+	WORD $0x17ffffd5
+	WORD $0x9e66000d
+	WORD $0xf900842d
+	WORD $0xd280004f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xaa0803e6
+	WORD $0x14000002
+	WORD $0xaa0803e6
+	WORD $0x9e6600ac
+	WORD $0xd37ced84
+	WORD $0x91006087
+	WORD $0xf9402c24
+	WORD $0x9100e0e8
+	WORD $0x8b08008c
+	WORD $0x9e670180
+	WORD $0xf940302c
+	WORD $0x9e670181
+	WORD $0x9e66000c
+	WORD $0x9e66002d
+	WORD $0xeb0d019f
+	WORD $0x54002608
+	WORD $0x9100e08c
+	WORD $0x9e670183
+	WORD $0x9e66006c
+	WORD $0x8b070188
+	WORD $0xf9002c28
+	WORD $0xd3607ce7
+	WORD $0xb27f04e7
+	WORD $0x9e66006c
+	WORD $0xf82c6827
+	WORD $0x9e6600ac
+	WORD $0xd3607d87
+	WORD $0x9e6600ad
+	WORD $0xaa0d00e7
+	WORD $0x9e66006c
+	WORD $0x8b0c002e
+	WORD $0xf90005c7
+	WORD $0x9e66006c
+	WORD $0x8b0c002e
+	WORD $0xf90009df
+	WORD $0xd280004f
+	WORD $0xf2c0070f
+	WORD $0xf824682f
+	WORD $0x8b04002e
+	WORD $0xf90005df
+	WORD $0xf90009df
+	WORD $0xf9000ddf
+	WORD $0xf90011df
+	WORD $0xb9407027
+	WORD $0xb90015c7
+	WORD $0x9e66006d
+	WORD $0xb90019cd
+	WORD $0xd2800007
+	WORD $0xd2800004
+	WORD $0x9e6600ad
+	WORD $0xeb0d009f
+	WORD $0x54001903
+	WORD $0xb40000a7
+	WORD $0x9e66006c
+	WORD $0xd280002f
+	WORD $0x8b0c002e
+	WORD $0x39000dcf
+	WORD $0x9e66004c
+	WORD $0x9e6600ad
+	WORD $0x8b0d0188
+	WORD $0x9e66004c
+	WORD $0x8b0b018c
+	WORD $0x9e670180
+	WORD $0x9e6600ad
+	WORD $0xeb0d017f
+	WORD $0x540007c2
+	WORD $0xaa0803e4
+	WORD $0xeb05009f
+	WORD $0x540001c3
+	WORD $0x927f0544
+	WORD $0xb5000724
+	WORD $0xaa0903e4
+	WORD $0xeb05009f
+	WORD $0x540006c2
+	WORD $0xd37cec87
+	WORD $0x8b0700c7
+	WORD $0xd280010f
+	WORD $0x8b07002e
+	WORD $0xf9000dcf
+	WORD $0xf90011df
+	WORD $0x91000484
+	WORD $0x17fffff7
+	WORD $0x9e66000d
+	WORD $0x8b0d0087
+	WORD $0xcb0800e7
+	WORD $0x927f054c
+	WORD $0x9e670181
+	WORD $0x9e66002c
+	WORD $0xb400020c
+	WORD $0xd37df0e7
+	WORD $0x8b0700c7
+	WORD $0xd37df08c
+	WORD $0x9e670181
+	WORD $0x9e66002d
+	WORD $0x8b0d00cc
+	WORD $0x9e670181
+	WORD $0x9e66002c
+	WORD $0x8b0c002e
+	WORD $0xf94011cc
+	WORD $0x9e670181
+	WORD $0x9e66002d
+	WORD $0x8b07002e
+	WORD $0xf90011cd
+	WORD $0x14000016
+	WORD $0xd37cec8c
+	WORD $0x9e670181
+	WORD $0x9e66002d
+	WORD $0x8b0d00cc
+	WORD $0x9e670181
+	WORD $0xd37cece7
+	WORD $0x8b0700c7
+	WORD $0x9e66002c
+	WORD $0x8b0c002e
+	WORD $0xf9400dcc
+	WORD $0x9e670184
+	WORD $0x9e66008d
+	WORD $0x8b07002e
+	WORD $0xf9000dcd
+	WORD $0x9e66002c
+	WORD $0x8b0c002e
+	WORD $0xf94011cc
+	WORD $0x9e670181
+	WORD $0x9e66002d
+	WORD $0x8b07002e
+	WORD $0xf90011cd
+	WORD $0x91000484
+	WORD $0x17ffffc5
+	WORD $0x9e6600ad
+	WORD $0xeb0d017f
+	WORD $0x54000629
+	WORD $0xaa0503e4
+	WORD $0xeb08009f
+	WORD $0x540005c9
+	WORD $0xd1000484
+	WORD $0x9e66000d
+	WORD $0x8b0d0087
+	WORD $0xcb0800e7
+	WORD $0x927f054c
+	WORD $0x9e670181
+	WORD $0x9e66002c
+	WORD $0xb400020c
+	WORD $0xd37df0e7
+	WORD $0x8b0700c7
+	WORD $0xd37df08c
+	WORD $0x9e670181
+	WORD $0x9e66002d
+	WORD $0x8b0d00cc
+	WORD $0x9e670181
+	WORD $0x9e66002c
+	WORD $0x8b0c002e
+	WORD $0xf94011cc
+	WORD $0x9e670181
+	WORD $0x9e66002d
+	WORD $0x8b07002e
+	WORD $0xf90011cd
+	WORD $0x17ffffe8
+	WORD $0xd37cec8c
+	WORD $0x9e670181
+	WORD $0x9e66002d
+	WORD $0x8b0d00cc
+	WORD $0x9e670181
+	WORD $0xd37cece7
+	WORD $0x8b0700c7
+	WORD $0x9e66002c
+	WORD $0x8b0c002e
+	WORD $0xf9400dcc
+	WORD $0x9e670184
+	WORD $0x9e66008d
+	WORD $0x8b07002e
+	WORD $0xf9000dcd
+	WORD $0x9e66002c
+	WORD $0x8b0c002e
+	WORD $0xf94011cc
+	WORD $0x9e670181
+	WORD $0x9e66002d
+	WORD $0x8b07002e
+	WORD $0xf90011cd
+	WORD $0x17ffffd2
+	WORD $0xd2800007
+	WORD $0xeb0b00ff
+	WORD $0x540001e3
+	WORD $0x8b06002e
+	WORD $0xb90009c9
+	WORD $0xb5000065
+	WORD $0xb4000049
+	WORD $0xf900603f
+	WORD $0x9e66006c
+	WORD $0xd100e184
+	WORD $0xf940042e
+	WORD $0x8b0101ce
+	WORD $0x910021ce
+	WORD $0xd28000cf
+	WORD $0xf90001cf
+	WORD $0xf90005c4
+	WORD $0xd61f0220
+	WORD $0x9e66004c
+	WORD $0x8b07018c
+	WORD $0x9e670180
+	WORD $0x910008e8
+	WORD $0x8b08106e
+	WORD $0xf94011c4
+	WORD $0x8b08106e
+	WORD $0xf94015c8
+	WORD $0x927f054c
+	WORD $0x9e670181
+	WORD $0x9e66002c
+	WORD $0xb400024c
+	WORD $0xf1003c9f
+	WORD $0x540000a1
+	WORD $0xd3607d04
+	WORD $0x9360fc84
+	WORD $0x9e620086
+	WORD $0x9e6600c8
+	WORD $0x927e0144
+	WORD $0xb4000084
+	WORD $0x9e670106
+	WORD $0x9e7800c4
+	WORD $0xaa0403e8
+	WORD $0x9e66000c
+	WORD $0xd37df184
+	WORD $0x8b0400c4
+	WORD $0x8b04002e
+	WORD $0xf90011c8
+	WORD $0x1400001a
+	WORD $0xf1003c9f
+	WORD $0x54000161
+	WORD $0xf1003c9f
+	WORD $0x540000c1
+	WORD $0xd3607d04
+	WORD $0x9360fc84
+	WORD $0x9e620086
+	WORD $0x9e6600c4
+	WORD $0xaa0403e8
+	WORD $0x9e670101
+	WORD $0xd2800004
+	WORD $0x14000002
+	WORD $0x9e670101
+	WORD $0x9e66000c
+	WORD $0xd37ced88
+	WORD $0x8b0800c8
+	WORD $0x8b08002e
+	WORD $0xf9000dc4
+	WORD $0x9e66002d
+	WORD $0xf90011cd
+	WORD $0xb40000a4
+	WORD $0xb500008a
+	WORD $0xd280002f
+	WORD $0x8b06002e
+	WORD $0x39000dcf
+	WORD $0x910004e7
+	WORD $0x17ffffb9
+	WORD $0x9e66004c
+	WORD $0x8b040188
+	WORD $0x927f054c
+	WORD $0x9e670180
+	WORD $0x9e66000c
+	WORD $0xb400020c
+	WORD $0xd37df108
+	WORD $0x8b0800c8
+	WORD $0x8b08002e
+	WORD $0xf94011c8
+	WORD $0x927e014c
+	WORD $0x9e670180
+	WORD $0x9e66000c
+	WORD $0xb400006c
+	WORD $0x9e620106
+	WORD $0x9e6600c8
+	WORD $0x9e670101
+	WORD $0xd2800008
+	WORD $0xd280000c
+	WORD $0x9e670184
+	WORD $0x1400001e
+	WORD $0xd37ced08
+	WORD $0x8b0800cc
+	WORD $0x9e670180
+	WORD $0x9e66000c
+	WORD $0x8b0c002e
+	WORD $0xf9400dc8
+	WORD $0x9e66000c
+	WORD $0x8b0c002e
+	WORD $0xf94011cc
+	WORD $0x9e670180
+	WORD $0xf1003d1f
+	WORD $0x54000101
+	WORD $0x9e66000c
+	WORD $0xd3607d88
+	WORD $0x9360fd08
+	WORD $0x9e620106
+	WORD $0x9e6600c8
+	WORD $0x9e670100
+	WORD $0xd2800008
+	WORD $0xb4000088
+	WORD $0xd280002c
+	WORD $0x9e670181
+	WORD $0x14000003
+	WORD $0xd280000c
+	WORD $0x9e670181
+	WORD $0x9e670104
+	WORD $0x9e660028
+	WORD $0x9e66000c
+	WORD $0x9e670181
+	WORD $0xd37cec8c
+	WORD $0x9e670180
+	WORD $0x9e66006c
+	WORD $0x9e66000d
+	WORD $0x8b0d018c
+	WORD $0x9e670180
+	WORD $0x9e66000c
+	WORD $0x9e66008d
+	WORD $0x8b0c002e
+	WORD $0xf9000dcd
+	WORD $0x9e66000c
+	WORD $0x9e66002d
+	WORD $0x8b0c002e
+	WORD $0xf90011cd
+	WORD $0xb4000048
+	WORD $0xd2800027
+	WORD $0x91000484
+	WORD $0x17fffef3
+	WORD $0xf9008428
+	WORD $0xd280004f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e2f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e2f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf9408024
+	WORD $0x2a0403e4
+	WORD $0xd29fffef
+	WORD $0xf2bfffef
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xd280006f
+	WORD $0xf900a02f
+	WORD $0xf900a43f
+	WORD $0xf900a83f
+	WORD $0xd2800e2f
+	WORD $0xf900ac2f
+	WORD $0xd280002f
+	WORD $0xf900842f
+	WORD $0xf900883f
+	WORD $0xd28000af
+	WORD $0xf2c0078f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+
 // ArrayToReversed: 1104 bytes.
 TEXT ·genArrayToReversed(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd360bd24
@@ -14308,7 +16760,7 @@ TEXT ·genArrayToReversed(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -14435,7 +16887,7 @@ TEXT ·genArrayToReversed(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -14618,7 +17070,7 @@ TEXT ·genArrayToSpliced(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -14763,7 +17215,7 @@ TEXT ·genArrayToSpliced(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -15016,7 +17468,7 @@ TEXT ·genArrayToSpliced(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -15038,7 +17490,7 @@ TEXT ·genArrayToSpliced(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -16125,7 +18577,7 @@ TEXT ·genArrayValues(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -16220,7 +18672,7 @@ TEXT ·genArrayWith(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -16316,7 +18768,7 @@ TEXT ·genArrayWith(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -16388,7 +18840,7 @@ TEXT ·genArrayWith(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -16568,7 +19020,7 @@ TEXT ·genArrayWith(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -16631,7 +19083,7 @@ TEXT ·genAtomicsAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -16700,7 +19152,7 @@ TEXT ·genAtomicsAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -16762,7 +19214,7 @@ TEXT ·genAtomicsAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -16845,7 +19297,7 @@ TEXT ·genAtomicsAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -16873,7 +19325,7 @@ TEXT ·genAtomicsAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -17339,7 +19791,7 @@ TEXT ·genAtomicsAdd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -17435,7 +19887,7 @@ TEXT ·genAtomicsAnd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -17504,7 +19956,7 @@ TEXT ·genAtomicsAnd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -17566,7 +20018,7 @@ TEXT ·genAtomicsAnd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -17649,7 +20101,7 @@ TEXT ·genAtomicsAnd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -17677,7 +20129,7 @@ TEXT ·genAtomicsAnd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -18143,7 +20595,7 @@ TEXT ·genAtomicsAnd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -18242,7 +20694,7 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -18315,7 +20767,7 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -18382,7 +20834,7 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -18473,7 +20925,7 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -18501,7 +20953,7 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -18647,7 +21099,7 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -18675,7 +21127,7 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -19145,7 +21597,7 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -19167,7 +21619,7 @@ TEXT ·genAtomicsCompareExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -19263,7 +21715,7 @@ TEXT ·genAtomicsExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -19332,7 +21784,7 @@ TEXT ·genAtomicsExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -19394,7 +21846,7 @@ TEXT ·genAtomicsExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -19477,7 +21929,7 @@ TEXT ·genAtomicsExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -19505,7 +21957,7 @@ TEXT ·genAtomicsExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -19963,7 +22415,7 @@ TEXT ·genAtomicsExchange(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -20059,7 +22511,7 @@ TEXT ·genAtomicsIsLockFree(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -20220,7 +22672,7 @@ TEXT ·genAtomicsLoad(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -20289,7 +22741,7 @@ TEXT ·genAtomicsLoad(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -20351,7 +22803,7 @@ TEXT ·genAtomicsLoad(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -20785,7 +23237,7 @@ TEXT ·genAtomicsOr(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -20854,7 +23306,7 @@ TEXT ·genAtomicsOr(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -20916,7 +23368,7 @@ TEXT ·genAtomicsOr(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -20999,7 +23451,7 @@ TEXT ·genAtomicsOr(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -21027,7 +23479,7 @@ TEXT ·genAtomicsOr(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -21493,7 +23945,7 @@ TEXT ·genAtomicsOr(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -21682,7 +24134,7 @@ TEXT ·genAtomicsStore(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -21751,7 +24203,7 @@ TEXT ·genAtomicsStore(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -21813,7 +24265,7 @@ TEXT ·genAtomicsStore(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -21896,7 +24348,7 @@ TEXT ·genAtomicsStore(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -21924,7 +24376,7 @@ TEXT ·genAtomicsStore(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -22172,7 +24624,7 @@ TEXT ·genAtomicsStore(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -22268,7 +24720,7 @@ TEXT ·genAtomicsSub(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -22337,7 +24789,7 @@ TEXT ·genAtomicsSub(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -22399,7 +24851,7 @@ TEXT ·genAtomicsSub(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -22482,7 +24934,7 @@ TEXT ·genAtomicsSub(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -22510,7 +24962,7 @@ TEXT ·genAtomicsSub(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -22976,7 +25428,7 @@ TEXT ·genAtomicsSub(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -23072,7 +25524,7 @@ TEXT ·genAtomicsXor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -23141,7 +25593,7 @@ TEXT ·genAtomicsXor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -23203,7 +25655,7 @@ TEXT ·genAtomicsXor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -23286,7 +25738,7 @@ TEXT ·genAtomicsXor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -23314,7 +25766,7 @@ TEXT ·genAtomicsXor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -23780,7 +26232,7 @@ TEXT ·genAtomicsXor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24036,7 +26488,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24068,7 +26520,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24098,7 +26550,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24126,7 +26578,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24250,7 +26702,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24278,7 +26730,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24408,7 +26860,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24438,7 +26890,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24591,7 +27043,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24620,7 +27072,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24750,7 +27202,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24803,7 +27255,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24836,7 +27288,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24863,7 +27315,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -24936,7 +27388,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -25017,7 +27469,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -25044,7 +27496,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -25076,7 +27528,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -25176,7 +27628,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -25230,7 +27682,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -25302,7 +27754,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -25325,7 +27777,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -25349,7 +27801,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -25374,7 +27826,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -25403,7 +27855,7 @@ TEXT ·genBigInt64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -25833,7 +28285,7 @@ TEXT ·genBigIntAsIntN(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -26408,7 +28860,7 @@ TEXT ·genBigIntAsUintN(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -26923,7 +29375,7 @@ TEXT ·genBigIntToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c008ef
+	WORD $0xf2c0090f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -27469,7 +29921,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -27501,7 +29953,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -27531,7 +29983,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -27559,7 +30011,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -27683,7 +30135,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -27711,7 +30163,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -27841,7 +30293,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -27871,7 +30323,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28024,7 +30476,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28053,7 +30505,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28183,7 +30635,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28236,7 +30688,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28269,7 +30721,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28296,7 +30748,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28369,7 +30821,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28450,7 +30902,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28477,7 +30929,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28509,7 +30961,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28609,7 +31061,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28663,7 +31115,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28735,7 +31187,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28758,7 +31210,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28782,7 +31234,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28807,7 +31259,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -28836,7 +31288,7 @@ TEXT ·genBigUint64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -29446,7 +31898,7 @@ TEXT ·genDataViewByteLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -29582,7 +32034,7 @@ TEXT ·genDataViewByteOffset(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -29719,7 +32171,7 @@ TEXT ·genDataViewGetBigInt64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -30110,7 +32562,7 @@ TEXT ·genDataViewGetBigUint64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -30493,7 +32945,7 @@ TEXT ·genDataViewGetFloat16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -30794,7 +33246,7 @@ TEXT ·genDataViewGetFloat32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -31103,7 +33555,7 @@ TEXT ·genDataViewGetFloat64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -31402,7 +33854,7 @@ TEXT ·genDataViewGetInt16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -31681,7 +34133,7 @@ TEXT ·genDataViewGetInt32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -31966,7 +34418,7 @@ TEXT ·genDataViewGetInt8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -32171,7 +34623,7 @@ TEXT ·genDataViewGetUint16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -32448,7 +34900,7 @@ TEXT ·genDataViewGetUint32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -32731,7 +35183,7 @@ TEXT ·genDataViewGetUint8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -32941,7 +35393,7 @@ TEXT ·genDataViewSetBigInt64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -33307,7 +35759,7 @@ TEXT ·genDataViewSetBigUint64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -33671,7 +36123,7 @@ TEXT ·genDataViewSetFloat16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -34233,7 +36685,7 @@ TEXT ·genDataViewSetFloat32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -34753,7 +37205,7 @@ TEXT ·genDataViewSetFloat64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -35090,7 +37542,7 @@ TEXT ·genDataViewSetInt16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -35456,7 +37908,7 @@ TEXT ·genDataViewSetInt32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -35827,7 +38279,7 @@ TEXT ·genDataViewSetInt8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -36102,7 +38554,7 @@ TEXT ·genDataViewSetUint16(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -36468,7 +38920,7 @@ TEXT ·genDataViewSetUint32(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -36839,7 +39291,7 @@ TEXT ·genDataViewSetUint8(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -37932,7 +40384,7 @@ TEXT ·genDateSetTime(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -38204,7 +40656,7 @@ TEXT ·genDateSetUTCDate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -38666,7 +41118,7 @@ TEXT ·genDateSetUTCFullYear(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -38731,7 +41183,7 @@ TEXT ·genDateSetUTCFullYear(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -38794,7 +41246,7 @@ TEXT ·genDateSetUTCFullYear(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -39201,7 +41653,7 @@ TEXT ·genDateSetUTCHours(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -39269,7 +41721,7 @@ TEXT ·genDateSetUTCHours(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -39337,7 +41789,7 @@ TEXT ·genDateSetUTCHours(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -39402,7 +41854,7 @@ TEXT ·genDateSetUTCHours(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -39844,7 +42296,7 @@ TEXT ·genDateSetUTCMilliseconds(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -40285,7 +42737,7 @@ TEXT ·genDateSetUTCMinutes(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -40353,7 +42805,7 @@ TEXT ·genDateSetUTCMinutes(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -40418,7 +42870,7 @@ TEXT ·genDateSetUTCMinutes(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -40922,7 +43374,7 @@ TEXT ·genDateSetUTCMonth(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -40987,7 +43439,7 @@ TEXT ·genDateSetUTCMonth(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -41410,7 +43862,7 @@ TEXT ·genDateSetUTCSeconds(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -41475,7 +43927,7 @@ TEXT ·genDateSetUTCSeconds(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -42832,7 +45284,7 @@ TEXT ·genDateUTC(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -42897,7 +45349,7 @@ TEXT ·genDateUTC(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -42964,7 +45416,7 @@ TEXT ·genDateUTC(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -43029,7 +45481,7 @@ TEXT ·genDateUTC(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -43095,7 +45547,7 @@ TEXT ·genDateUTC(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -43161,7 +45613,7 @@ TEXT ·genDateUTC(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -43225,7 +45677,7 @@ TEXT ·genDateUTC(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44093,7 +46545,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44122,7 +46574,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44148,7 +46600,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44180,7 +46632,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44331,7 +46783,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44357,7 +46809,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44432,7 +46884,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44461,7 +46913,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44489,7 +46941,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44519,7 +46971,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44547,7 +46999,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44573,7 +47025,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44603,7 +47055,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44756,7 +47208,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44782,7 +47234,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44823,7 +47275,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44852,7 +47304,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -44880,7 +47332,7 @@ TEXT ·genErrorPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -45236,7 +47688,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -45268,7 +47720,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -45298,7 +47750,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -45326,7 +47778,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -45450,7 +47902,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -45478,7 +47930,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -45608,7 +48060,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -45638,7 +48090,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -45793,7 +48245,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -45822,7 +48274,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -45952,7 +48404,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -46005,7 +48457,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -46038,7 +48490,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -46065,7 +48517,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -46140,7 +48592,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -46223,7 +48675,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -46250,7 +48702,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -46282,7 +48734,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -46382,7 +48834,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -46436,7 +48888,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -46509,7 +48961,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -46532,7 +48984,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -46556,7 +49008,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -46582,7 +49034,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -46612,7 +49064,7 @@ TEXT ·genFloat16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -47368,7 +49820,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -47400,7 +49852,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -47430,7 +49882,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -47458,7 +49910,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -47582,7 +50034,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -47610,7 +50062,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -47740,7 +50192,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -47770,7 +50222,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -47923,7 +50375,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -47952,7 +50404,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48082,7 +50534,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48135,7 +50587,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48168,7 +50620,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48195,7 +50647,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48268,7 +50720,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48349,7 +50801,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48376,7 +50828,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48408,7 +50860,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48508,7 +50960,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48562,7 +51014,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48635,7 +51087,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48658,7 +51110,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48682,7 +51134,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48708,7 +51160,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -48738,7 +51190,7 @@ TEXT ·genFloat32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -49376,7 +51828,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -49408,7 +51860,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -49438,7 +51890,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -49466,7 +51918,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -49590,7 +52042,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -49618,7 +52070,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -49748,7 +52200,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -49778,7 +52230,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -49931,7 +52383,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -49960,7 +52412,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50090,7 +52542,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50143,7 +52595,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50176,7 +52628,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50203,7 +52655,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50276,7 +52728,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50357,7 +52809,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50384,7 +52836,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50416,7 +52868,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50516,7 +52968,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50570,7 +53022,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50642,7 +53094,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50665,7 +53117,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50689,7 +53141,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50714,7 +53166,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -50743,7 +53195,7 @@ TEXT ·genFloat64ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51076,7 +53528,7 @@ TEXT ·genFunctionPrototypeBind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51124,7 +53576,7 @@ TEXT ·genFunctionPrototypeBind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51153,7 +53605,7 @@ TEXT ·genFunctionPrototypeBind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51183,7 +53635,7 @@ TEXT ·genFunctionPrototypeBind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51211,7 +53663,7 @@ TEXT ·genFunctionPrototypeBind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51237,7 +53689,7 @@ TEXT ·genFunctionPrototypeBind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51287,7 +53739,7 @@ TEXT ·genFunctionPrototypeBind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51313,7 +53765,7 @@ TEXT ·genFunctionPrototypeBind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51340,7 +53792,7 @@ TEXT ·genFunctionPrototypeBind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51370,7 +53822,7 @@ TEXT ·genFunctionPrototypeBind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51617,7 +54069,7 @@ TEXT ·genFunctionPrototypeBind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51639,7 +54091,7 @@ TEXT ·genFunctionPrototypeBind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51714,7 +54166,7 @@ TEXT ·genFunctionPrototypeHasInstance(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51859,7 +54311,7 @@ TEXT ·genFunctionPrototypeHasInstance(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51908,7 +54360,7 @@ TEXT ·genFunctionPrototypeHasInstance(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -51950,7 +54402,7 @@ TEXT ·genFunctionPrototypeHasInstance(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -55268,7 +57720,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -55300,7 +57752,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -55330,7 +57782,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -55358,7 +57810,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -55482,7 +57934,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -55510,7 +57962,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -55640,7 +58092,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -55670,7 +58122,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -55823,7 +58275,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -55852,7 +58304,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -55982,7 +58434,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -56035,7 +58487,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -56068,7 +58520,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -56095,7 +58547,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -56168,7 +58620,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -56249,7 +58701,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -56276,7 +58728,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -56308,7 +58760,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -56408,7 +58860,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -56462,7 +58914,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -56534,7 +58986,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -56557,7 +59009,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -56581,7 +59033,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -56606,7 +59058,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -56635,7 +59087,7 @@ TEXT ·genInt16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -57189,7 +59641,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -57221,7 +59673,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -57251,7 +59703,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -57279,7 +59731,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -57403,7 +59855,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -57431,7 +59883,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -57561,7 +60013,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -57591,7 +60043,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -57744,7 +60196,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -57773,7 +60225,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -57903,7 +60355,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -57956,7 +60408,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -57989,7 +60441,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -58016,7 +60468,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -58089,7 +60541,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -58170,7 +60622,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -58197,7 +60649,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -58229,7 +60681,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -58329,7 +60781,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -58383,7 +60835,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -58455,7 +60907,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -58478,7 +60930,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -58502,7 +60954,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -58527,7 +60979,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -58556,7 +61008,7 @@ TEXT ·genInt32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59099,7 +61551,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59131,7 +61583,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59161,7 +61613,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59189,7 +61641,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59312,7 +61764,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59340,7 +61792,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59469,7 +61921,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59499,7 +61951,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59651,7 +62103,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59680,7 +62132,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59809,7 +62261,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59862,7 +62314,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59895,7 +62347,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59922,7 +62374,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -59995,7 +62447,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -60076,7 +62528,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -60103,7 +62555,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -60135,7 +62587,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -60234,7 +62686,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -60288,7 +62740,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -60360,7 +62812,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -60383,7 +62835,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -60407,7 +62859,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -60432,7 +62884,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -60461,7 +62913,7 @@ TEXT ·genInt8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -62899,7 +65351,7 @@ TEXT ·genMapIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -62927,7 +65379,7 @@ TEXT ·genMapIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -62954,7 +65406,7 @@ TEXT ·genMapIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -62981,7 +65433,7 @@ TEXT ·genMapIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -63007,7 +65459,7 @@ TEXT ·genMapIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -63036,7 +65488,7 @@ TEXT ·genMapIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -63063,7 +65515,7 @@ TEXT ·genMapIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -63089,7 +65541,7 @@ TEXT ·genMapIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -63118,7 +65570,7 @@ TEXT ·genMapIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -63145,7 +65597,7 @@ TEXT ·genMapIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -63171,7 +65623,7 @@ TEXT ·genMapIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -63199,7 +65651,7 @@ TEXT ·genMapIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -63224,7 +65676,7 @@ TEXT ·genMapIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -121259,7 +123711,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -121284,7 +123736,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -121315,7 +123767,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -121342,7 +123794,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -121424,7 +123876,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -121458,7 +123910,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -121486,7 +123938,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -121513,7 +123965,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -121638,7 +124090,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -121795,7 +124247,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -121825,7 +124277,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -121853,7 +124305,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -121879,7 +124331,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -121909,7 +124361,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -122190,7 +124642,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -122246,7 +124698,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -122274,7 +124726,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -122311,7 +124763,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -122464,7 +124916,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -122536,7 +124988,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -122692,7 +125144,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -122722,7 +125174,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -122750,7 +125202,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -122776,7 +125228,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -122806,7 +125258,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123087,7 +125539,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123143,7 +125595,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123171,7 +125623,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123208,7 +125660,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123361,7 +125813,7 @@ TEXT ·genObjectAssign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123475,7 +125927,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123508,7 +125960,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123549,7 +126001,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123624,7 +126076,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123659,7 +126111,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123684,7 +126136,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123712,7 +126164,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123739,7 +126191,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123893,7 +126345,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123924,7 +126376,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123947,7 +126399,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -123973,7 +126425,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124000,7 +126452,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124027,7 +126479,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124061,7 +126513,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124094,7 +126546,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124121,7 +126573,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124148,7 +126600,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124179,7 +126631,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124210,7 +126662,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124269,7 +126721,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124300,7 +126752,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124354,7 +126806,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124385,7 +126837,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124437,7 +126889,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124603,7 +127055,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124628,7 +127080,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124657,7 +127109,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124894,7 +127346,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124950,7 +127402,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -124978,7 +127430,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125020,7 +127472,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125199,7 +127651,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125227,7 +127679,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125253,7 +127705,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125283,7 +127735,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125475,7 +127927,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125501,7 +127953,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125584,7 +128036,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125614,7 +128066,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125636,7 +128088,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125663,7 +128115,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125689,7 +128141,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125716,7 +128168,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125750,7 +128202,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125785,7 +128237,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125812,7 +128264,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125839,7 +128291,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125870,7 +128322,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125901,7 +128353,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125960,7 +128412,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -125991,7 +128443,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -126045,7 +128497,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -126076,7 +128528,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -126128,7 +128580,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -126294,7 +128746,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -126319,7 +128771,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -126348,7 +128800,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -126585,7 +129037,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -126641,7 +129093,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -126669,7 +129121,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -126711,7 +129163,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -126893,7 +129345,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -126921,7 +129373,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -126947,7 +129399,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -126977,7 +129429,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127150,7 +129602,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127176,7 +129628,7 @@ TEXT ·genObjectCreate(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127314,7 +129766,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127339,7 +129791,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127370,7 +129822,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127397,7 +129849,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127424,7 +129876,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127459,7 +129911,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127484,7 +129936,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127512,7 +129964,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127539,7 +129991,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127701,7 +130153,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127732,7 +130184,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127755,7 +130207,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127781,7 +130233,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127808,7 +130260,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127835,7 +130287,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127869,7 +130321,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127902,7 +130354,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127929,7 +130381,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127956,7 +130408,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -127987,7 +130439,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -128018,7 +130470,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -128077,7 +130529,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -128108,7 +130560,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -128162,7 +130614,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -128193,7 +130645,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -128245,7 +130697,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -128411,7 +130863,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -128436,7 +130888,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -128465,7 +130917,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -128702,7 +131154,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -128758,7 +131210,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -128786,7 +131238,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -128828,7 +131280,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129007,7 +131459,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129035,7 +131487,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129061,7 +131513,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129091,7 +131543,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129283,7 +131735,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129309,7 +131761,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129392,7 +131844,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129422,7 +131874,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129444,7 +131896,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129471,7 +131923,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129497,7 +131949,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129524,7 +131976,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129558,7 +132010,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129593,7 +132045,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129620,7 +132072,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129647,7 +132099,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129678,7 +132130,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129709,7 +132161,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129768,7 +132220,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129799,7 +132251,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129853,7 +132305,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129884,7 +132336,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -129936,7 +132388,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -130102,7 +132554,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -130127,7 +132579,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -130156,7 +132608,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -130393,7 +132845,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -130449,7 +132901,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -130477,7 +132929,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -130519,7 +132971,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -130701,7 +133153,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -130729,7 +133181,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -130755,7 +133207,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -130785,7 +133237,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -130958,7 +133410,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -130984,7 +133436,7 @@ TEXT ·genObjectDefineProperties(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131113,7 +133565,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131138,7 +133590,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131169,7 +133621,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131196,7 +133648,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131230,7 +133682,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131255,7 +133707,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131284,7 +133736,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131313,7 +133765,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131338,7 +133790,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131373,7 +133825,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131408,7 +133860,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131435,7 +133887,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131462,7 +133914,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131493,7 +133945,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131524,7 +133976,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131582,7 +134034,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131613,7 +134065,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131666,7 +134118,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131697,7 +134149,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131896,7 +134348,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131921,7 +134373,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -131950,7 +134402,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132161,7 +134613,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132217,7 +134669,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132245,7 +134697,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132285,7 +134737,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132472,7 +134924,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132501,7 +134953,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132527,7 +134979,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132557,7 +135009,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132725,7 +135177,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132751,7 +135203,7 @@ TEXT ·genObjectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132868,7 +135320,7 @@ TEXT ·genObjectEntries(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132893,7 +135345,7 @@ TEXT ·genObjectEntries(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132924,7 +135376,7 @@ TEXT ·genObjectEntries(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132951,7 +135403,7 @@ TEXT ·genObjectEntries(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -132979,7 +135431,7 @@ TEXT ·genObjectEntries(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -133143,7 +135595,7 @@ TEXT ·genObjectEntries(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -133270,7 +135722,7 @@ TEXT ·genObjectEntries(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -133354,7 +135806,7 @@ TEXT ·genObjectFreeze(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -133386,7 +135838,7 @@ TEXT ·genObjectFreeze(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -133413,7 +135865,7 @@ TEXT ·genObjectFreeze(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -133544,7 +135996,7 @@ TEXT ·genObjectFreeze(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -133648,7 +136100,7 @@ TEXT ·genObjectGetOwnPropertyDescriptor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -133674,7 +136126,7 @@ TEXT ·genObjectGetOwnPropertyDescriptor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -133706,7 +136158,7 @@ TEXT ·genObjectGetOwnPropertyDescriptor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -133742,7 +136194,7 @@ TEXT ·genObjectGetOwnPropertyDescriptor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -133766,7 +136218,7 @@ TEXT ·genObjectGetOwnPropertyDescriptor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -133794,7 +136246,7 @@ TEXT ·genObjectGetOwnPropertyDescriptor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -133961,7 +136413,7 @@ TEXT ·genObjectGetOwnPropertyDescriptor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -134257,7 +136709,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -134282,7 +136734,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -134317,7 +136769,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -134344,7 +136796,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -134371,7 +136823,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -134569,7 +137021,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -134924,7 +137376,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -134980,7 +137432,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -135008,7 +137460,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -135045,7 +137497,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -135264,7 +137716,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -135609,7 +138061,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -135665,7 +138117,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -135693,7 +138145,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -135730,7 +138182,7 @@ TEXT ·genObjectGetOwnPropertyDescriptors(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -135968,7 +138420,7 @@ TEXT ·genObjectGetOwnPropertyNames(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -135994,7 +138446,7 @@ TEXT ·genObjectGetOwnPropertyNames(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -136026,7 +138478,7 @@ TEXT ·genObjectGetOwnPropertyNames(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -136053,7 +138505,7 @@ TEXT ·genObjectGetOwnPropertyNames(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -136081,7 +138533,7 @@ TEXT ·genObjectGetOwnPropertyNames(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -136328,7 +138780,7 @@ TEXT ·genObjectGetOwnPropertySymbols(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -136354,7 +138806,7 @@ TEXT ·genObjectGetOwnPropertySymbols(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -136386,7 +138838,7 @@ TEXT ·genObjectGetOwnPropertySymbols(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -136413,7 +138865,7 @@ TEXT ·genObjectGetOwnPropertySymbols(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -136441,7 +138893,7 @@ TEXT ·genObjectGetOwnPropertySymbols(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -136955,7 +139407,7 @@ TEXT ·genObjectIsExtensible(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137046,7 +139498,7 @@ TEXT ·genObjectIsFrozen(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137078,7 +139530,7 @@ TEXT ·genObjectIsFrozen(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137105,7 +139557,7 @@ TEXT ·genObjectIsFrozen(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137279,7 +139731,7 @@ TEXT ·genObjectIsSealed(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137311,7 +139763,7 @@ TEXT ·genObjectIsSealed(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137338,7 +139790,7 @@ TEXT ·genObjectIsSealed(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137499,7 +139951,7 @@ TEXT ·genObjectPreventExtensions(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137531,7 +139983,7 @@ TEXT ·genObjectPreventExtensions(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137605,7 +140057,7 @@ TEXT ·genObjectPrototypeDefineGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137630,7 +140082,7 @@ TEXT ·genObjectPrototypeDefineGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137661,7 +140113,7 @@ TEXT ·genObjectPrototypeDefineGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137688,7 +140140,7 @@ TEXT ·genObjectPrototypeDefineGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137713,7 +140165,7 @@ TEXT ·genObjectPrototypeDefineGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137750,7 +140202,7 @@ TEXT ·genObjectPrototypeDefineGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137775,7 +140227,7 @@ TEXT ·genObjectPrototypeDefineGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137805,7 +140257,7 @@ TEXT ·genObjectPrototypeDefineGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -137835,7 +140287,7 @@ TEXT ·genObjectPrototypeDefineGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138003,7 +140455,7 @@ TEXT ·genObjectPrototypeDefineGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138185,7 +140637,7 @@ TEXT ·genObjectPrototypeDefineGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138241,7 +140693,7 @@ TEXT ·genObjectPrototypeDefineGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138269,7 +140721,7 @@ TEXT ·genObjectPrototypeDefineGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138306,7 +140758,7 @@ TEXT ·genObjectPrototypeDefineGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138509,7 +140961,7 @@ TEXT ·genObjectPrototypeDefineSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138534,7 +140986,7 @@ TEXT ·genObjectPrototypeDefineSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138565,7 +141017,7 @@ TEXT ·genObjectPrototypeDefineSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138592,7 +141044,7 @@ TEXT ·genObjectPrototypeDefineSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138617,7 +141069,7 @@ TEXT ·genObjectPrototypeDefineSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138654,7 +141106,7 @@ TEXT ·genObjectPrototypeDefineSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138679,7 +141131,7 @@ TEXT ·genObjectPrototypeDefineSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138709,7 +141161,7 @@ TEXT ·genObjectPrototypeDefineSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138739,7 +141191,7 @@ TEXT ·genObjectPrototypeDefineSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -138907,7 +141359,7 @@ TEXT ·genObjectPrototypeDefineSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139089,7 +141541,7 @@ TEXT ·genObjectPrototypeDefineSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139145,7 +141597,7 @@ TEXT ·genObjectPrototypeDefineSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139173,7 +141625,7 @@ TEXT ·genObjectPrototypeDefineSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139210,7 +141662,7 @@ TEXT ·genObjectPrototypeDefineSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139431,7 +141883,7 @@ TEXT ·genObjectPrototypeGetProto(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139478,7 +141930,7 @@ TEXT ·genObjectPrototypeGetProto(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139507,7 +141959,7 @@ TEXT ·genObjectPrototypeGetProto(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139600,7 +142052,7 @@ TEXT ·genObjectPrototypeIsPrototypeOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139642,7 +142094,7 @@ TEXT ·genObjectPrototypeIsPrototypeOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139707,7 +142159,7 @@ TEXT ·genObjectPrototypeLookupGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139730,7 +142182,7 @@ TEXT ·genObjectPrototypeLookupGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139765,7 +142217,7 @@ TEXT ·genObjectPrototypeLookupGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139797,7 +142249,7 @@ TEXT ·genObjectPrototypeLookupGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139898,7 +142350,7 @@ TEXT ·genObjectPrototypeLookupGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -139927,7 +142379,7 @@ TEXT ·genObjectPrototypeLookupGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140103,7 +142555,7 @@ TEXT ·genObjectPrototypeLookupGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140149,7 +142601,7 @@ TEXT ·genObjectPrototypeLookupGetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140207,7 +142659,7 @@ TEXT ·genObjectPrototypeLookupSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140230,7 +142682,7 @@ TEXT ·genObjectPrototypeLookupSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140265,7 +142717,7 @@ TEXT ·genObjectPrototypeLookupSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140297,7 +142749,7 @@ TEXT ·genObjectPrototypeLookupSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140398,7 +142850,7 @@ TEXT ·genObjectPrototypeLookupSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140427,7 +142879,7 @@ TEXT ·genObjectPrototypeLookupSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140603,7 +143055,7 @@ TEXT ·genObjectPrototypeLookupSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140652,7 +143104,7 @@ TEXT ·genObjectPrototypeLookupSetter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140708,7 +143160,7 @@ TEXT ·genObjectPrototypePropertyIsEnumerable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140744,7 +143196,7 @@ TEXT ·genObjectPrototypePropertyIsEnumerable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140768,7 +143220,7 @@ TEXT ·genObjectPrototypePropertyIsEnumerable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140794,7 +143246,7 @@ TEXT ·genObjectPrototypePropertyIsEnumerable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -140826,7 +143278,7 @@ TEXT ·genObjectPrototypePropertyIsEnumerable(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -141383,7 +143835,7 @@ TEXT ·genObjectPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -141534,7 +143986,7 @@ TEXT ·genObjectPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -141576,7 +144028,7 @@ TEXT ·genObjectPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -141605,7 +144057,7 @@ TEXT ·genObjectPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -141633,7 +144085,7 @@ TEXT ·genObjectPrototypeToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -142286,7 +144738,7 @@ TEXT ·genObjectPrototypeValueOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -142357,7 +144809,7 @@ TEXT ·genObjectSeal(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -142389,7 +144841,7 @@ TEXT ·genObjectSeal(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -142416,7 +144868,7 @@ TEXT ·genObjectSeal(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -142576,7 +145028,7 @@ TEXT ·genObjectValues(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -142602,7 +145054,7 @@ TEXT ·genObjectValues(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -142634,7 +145086,7 @@ TEXT ·genObjectValues(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -142661,7 +145113,7 @@ TEXT ·genObjectValues(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -142689,7 +145141,7 @@ TEXT ·genObjectValues(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -142835,7 +145287,7 @@ TEXT ·genObjectValues(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -142896,7 +145348,7 @@ TEXT ·genObjectValues(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -142996,7 +145448,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143021,7 +145473,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143052,7 +145504,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143079,7 +145531,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143113,7 +145565,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143138,7 +145590,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143167,7 +145619,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143196,7 +145648,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143221,7 +145673,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143256,7 +145708,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143291,7 +145743,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143318,7 +145770,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143345,7 +145797,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143376,7 +145828,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143407,7 +145859,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143465,7 +145917,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143496,7 +145948,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143549,7 +146001,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143580,7 +146032,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143779,7 +146231,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143804,7 +146256,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -143833,7 +146285,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144044,7 +146496,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144100,7 +146552,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144128,7 +146580,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144168,7 +146620,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144355,7 +146807,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144384,7 +146836,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144410,7 +146862,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144440,7 +146892,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144608,7 +147060,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144634,7 +147086,7 @@ TEXT ·genReflectDefineProperty(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144726,7 +147178,7 @@ TEXT ·genReflectGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144761,7 +147213,7 @@ TEXT ·genReflectGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144793,7 +147245,7 @@ TEXT ·genReflectGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144894,7 +147346,7 @@ TEXT ·genReflectGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144923,7 +147375,7 @@ TEXT ·genReflectGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144954,7 +147406,7 @@ TEXT ·genReflectGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -144983,7 +147435,7 @@ TEXT ·genReflectGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -145009,7 +147461,7 @@ TEXT ·genReflectGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -145039,7 +147491,7 @@ TEXT ·genReflectGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -145186,7 +147638,7 @@ TEXT ·genReflectGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -145212,7 +147664,7 @@ TEXT ·genReflectGet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -145337,7 +147789,7 @@ TEXT ·genReflectGetOwnPropertyDescriptor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -145363,7 +147815,7 @@ TEXT ·genReflectGetOwnPropertyDescriptor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -145395,7 +147847,7 @@ TEXT ·genReflectGetOwnPropertyDescriptor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -145431,7 +147883,7 @@ TEXT ·genReflectGetOwnPropertyDescriptor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -145455,7 +147907,7 @@ TEXT ·genReflectGetOwnPropertyDescriptor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -145483,7 +147935,7 @@ TEXT ·genReflectGetOwnPropertyDescriptor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -145650,7 +148102,7 @@ TEXT ·genReflectGetOwnPropertyDescriptor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -145942,7 +148394,7 @@ TEXT ·genReflectGetPrototypeOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -145989,7 +148441,7 @@ TEXT ·genReflectGetPrototypeOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146068,7 +148520,7 @@ TEXT ·genReflectHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146103,7 +148555,7 @@ TEXT ·genReflectHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146135,7 +148587,7 @@ TEXT ·genReflectHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146236,7 +148688,7 @@ TEXT ·genReflectHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146265,7 +148717,7 @@ TEXT ·genReflectHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146296,7 +148748,7 @@ TEXT ·genReflectHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146325,7 +148777,7 @@ TEXT ·genReflectHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146351,7 +148803,7 @@ TEXT ·genReflectHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146381,7 +148833,7 @@ TEXT ·genReflectHas(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146613,7 +149065,7 @@ TEXT ·genReflectIsExtensible(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146720,7 +149172,7 @@ TEXT ·genReflectOwnKeys(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146746,7 +149198,7 @@ TEXT ·genReflectOwnKeys(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146778,7 +149230,7 @@ TEXT ·genReflectOwnKeys(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146805,7 +149257,7 @@ TEXT ·genReflectOwnKeys(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -146833,7 +149285,7 @@ TEXT ·genReflectOwnKeys(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -147165,7 +149617,7 @@ TEXT ·genReflectPreventExtensions(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -147197,7 +149649,7 @@ TEXT ·genReflectPreventExtensions(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -147293,7 +149745,7 @@ TEXT ·genRegExpDotAll(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -148116,7 +150568,7 @@ TEXT ·genRegExpGlobal(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -148202,7 +150654,7 @@ TEXT ·genRegExpHasIndices(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -148288,7 +150740,7 @@ TEXT ·genRegExpIgnoreCase(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -148374,7 +150826,7 @@ TEXT ·genRegExpMultiline(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -148460,7 +150912,7 @@ TEXT ·genRegExpSource(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -148487,7 +150939,7 @@ TEXT ·genRegExpSource(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -148530,7 +150982,7 @@ TEXT ·genRegExpSource(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -148612,7 +151064,7 @@ TEXT ·genRegExpSticky(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -148712,7 +151164,7 @@ TEXT ·genRegExpTest(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -148842,7 +151294,7 @@ TEXT ·genRegExpTest(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -148947,7 +151399,7 @@ TEXT ·genRegExpTest(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -149446,7 +151898,7 @@ TEXT ·genRegExpUnicode(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -149532,7 +151984,7 @@ TEXT ·genRegExpUnicodeSets(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -150829,7 +153281,7 @@ TEXT ·genSetIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -150858,7 +153310,7 @@ TEXT ·genSetIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -150885,7 +153337,7 @@ TEXT ·genSetIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -150912,7 +153364,7 @@ TEXT ·genSetIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -150938,7 +153390,7 @@ TEXT ·genSetIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -150969,7 +153421,7 @@ TEXT ·genSetIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -150996,7 +153448,7 @@ TEXT ·genSetIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -151022,7 +153474,7 @@ TEXT ·genSetIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -151053,7 +153505,7 @@ TEXT ·genSetIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -151080,7 +153532,7 @@ TEXT ·genSetIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -151106,7 +153558,7 @@ TEXT ·genSetIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -151136,7 +153588,7 @@ TEXT ·genSetIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -151161,7 +153613,7 @@ TEXT ·genSetIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -151926,7 +154378,7 @@ TEXT ·genSharedArrayBufferMaxByteLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -161879,7 +164331,7 @@ TEXT ·genStringIterator(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -162066,7 +164518,7 @@ TEXT ·genStringIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -162095,7 +164547,7 @@ TEXT ·genStringIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -162122,7 +164574,7 @@ TEXT ·genStringIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -162149,7 +164601,7 @@ TEXT ·genStringIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -162175,7 +164627,7 @@ TEXT ·genStringIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -162206,7 +164658,7 @@ TEXT ·genStringIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -162233,7 +164685,7 @@ TEXT ·genStringIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -162259,7 +164711,7 @@ TEXT ·genStringIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -162297,7 +164749,7 @@ TEXT ·genStringIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -162487,7 +164939,7 @@ TEXT ·genStringIteratorNext(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -217147,7 +219599,7 @@ TEXT ·genSymbolFor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -217172,7 +219624,7 @@ TEXT ·genSymbolFor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -217202,7 +219654,7 @@ TEXT ·genSymbolFor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -217234,7 +219686,7 @@ TEXT ·genSymbolFor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -217277,7 +219729,7 @@ TEXT ·genSymbolFor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -217309,7 +219761,7 @@ TEXT ·genSymbolFor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -217514,7 +219966,7 @@ TEXT ·genSymbolFor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -217570,7 +220022,7 @@ TEXT ·genSymbolKeyFor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -217596,7 +220048,7 @@ TEXT ·genSymbolKeyFor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -217758,7 +220210,7 @@ TEXT ·genSymbolToString(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00784
+	WORD $0xf2c007a4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -217975,7 +220427,7 @@ TEXT ·genTypedArrayAt(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -218043,7 +220495,7 @@ TEXT ·genTypedArrayAt(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -218105,7 +220557,7 @@ TEXT ·genTypedArrayAt(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -218703,7 +221155,7 @@ TEXT ·genTypedArrayByteLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -218843,7 +221295,7 @@ TEXT ·genTypedArrayByteOffset(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -218954,7 +221406,7 @@ TEXT ·genTypedArrayCopyWithin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -218984,7 +221436,7 @@ TEXT ·genTypedArrayCopyWithin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -219014,7 +221466,7 @@ TEXT ·genTypedArrayCopyWithin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -219082,7 +221534,7 @@ TEXT ·genTypedArrayCopyWithin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -219144,7 +221596,7 @@ TEXT ·genTypedArrayCopyWithin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -219511,7 +221963,7 @@ TEXT ·genTypedArrayEntries(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -219567,7 +222019,7 @@ TEXT ·genTypedArrayEntries(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -219804,7 +222256,7 @@ TEXT ·genTypedArrayEvery(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -219881,7 +222333,7 @@ TEXT ·genTypedArrayEvery(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -219916,7 +222368,7 @@ TEXT ·genTypedArrayEvery(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -219940,7 +222392,7 @@ TEXT ·genTypedArrayEvery(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -220175,7 +222627,7 @@ TEXT ·genTypedArrayEvery(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008427
 	WORD $0xf9008828
 	WORD $0xd28000af
-	WORD $0xf2c0080f
+	WORD $0xf2c0082f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -220250,7 +222702,7 @@ TEXT ·genTypedArrayFill(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -220283,7 +222735,7 @@ TEXT ·genTypedArrayFill(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -220352,7 +222804,7 @@ TEXT ·genTypedArrayFill(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -220417,7 +222869,7 @@ TEXT ·genTypedArrayFill(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -220449,7 +222901,7 @@ TEXT ·genTypedArrayFill(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -220477,7 +222929,7 @@ TEXT ·genTypedArrayFill(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -222196,7 +224648,7 @@ TEXT ·genTypedArrayFill(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -222371,7 +224823,7 @@ TEXT ·genTypedArrayFilter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -222444,7 +224896,7 @@ TEXT ·genTypedArrayFilter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -222479,7 +224931,7 @@ TEXT ·genTypedArrayFilter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -222503,7 +224955,7 @@ TEXT ·genTypedArrayFilter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -222600,7 +225052,7 @@ TEXT ·genTypedArrayFilter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -222731,7 +225183,7 @@ TEXT ·genTypedArrayFilter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -224141,7 +226593,7 @@ TEXT ·genTypedArrayFilter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf9008825
 	WORD $0xd28000af
-	WORD $0xf2c0088f
+	WORD $0xf2c008af
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -224171,7 +226623,7 @@ TEXT ·genTypedArrayFilter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf9008826
 	WORD $0xd28000af
-	WORD $0xf2c0088f
+	WORD $0xf2c008af
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -224528,7 +226980,7 @@ TEXT ·genTypedArrayFilter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008425
 	WORD $0xf9008827
 	WORD $0xd28000af
-	WORD $0xf2c0082f
+	WORD $0xf2c0084f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -224655,7 +227107,7 @@ TEXT ·genTypedArrayFind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -224732,7 +227184,7 @@ TEXT ·genTypedArrayFind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -224767,7 +227219,7 @@ TEXT ·genTypedArrayFind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -224791,7 +227243,7 @@ TEXT ·genTypedArrayFind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -225028,7 +227480,7 @@ TEXT ·genTypedArrayFind(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008427
 	WORD $0xf9008828
 	WORD $0xd28000af
-	WORD $0xf2c0080f
+	WORD $0xf2c0082f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -225155,7 +227607,7 @@ TEXT ·genTypedArrayFindIndex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -225232,7 +227684,7 @@ TEXT ·genTypedArrayFindIndex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -225267,7 +227719,7 @@ TEXT ·genTypedArrayFindIndex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -225291,7 +227743,7 @@ TEXT ·genTypedArrayFindIndex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -225526,7 +227978,7 @@ TEXT ·genTypedArrayFindIndex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008427
 	WORD $0xf9008828
 	WORD $0xd28000af
-	WORD $0xf2c0080f
+	WORD $0xf2c0082f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -225653,7 +228105,7 @@ TEXT ·genTypedArrayFindLast(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -225730,7 +228182,7 @@ TEXT ·genTypedArrayFindLast(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -225765,7 +228217,7 @@ TEXT ·genTypedArrayFindLast(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -225789,7 +228241,7 @@ TEXT ·genTypedArrayFindLast(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -226029,7 +228481,7 @@ TEXT ·genTypedArrayFindLast(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008427
 	WORD $0xf9008828
 	WORD $0xd28000af
-	WORD $0xf2c0080f
+	WORD $0xf2c0082f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -226156,7 +228608,7 @@ TEXT ·genTypedArrayFindLastIndex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -226233,7 +228685,7 @@ TEXT ·genTypedArrayFindLastIndex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -226268,7 +228720,7 @@ TEXT ·genTypedArrayFindLastIndex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -226292,7 +228744,7 @@ TEXT ·genTypedArrayFindLastIndex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -226526,7 +228978,7 @@ TEXT ·genTypedArrayFindLastIndex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008427
 	WORD $0xf9008828
 	WORD $0xd28000af
-	WORD $0xf2c0080f
+	WORD $0xf2c0082f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -226653,7 +229105,7 @@ TEXT ·genTypedArrayForEach(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -226730,7 +229182,7 @@ TEXT ·genTypedArrayForEach(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -226765,7 +229217,7 @@ TEXT ·genTypedArrayForEach(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -226789,7 +229241,7 @@ TEXT ·genTypedArrayForEach(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -227013,7 +229465,7 @@ TEXT ·genTypedArrayForEach(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008427
 	WORD $0xf9008828
 	WORD $0xd28000af
-	WORD $0xf2c007ef
+	WORD $0xf2c0080f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -227085,7 +229537,7 @@ TEXT ·genTypedArrayIncludes(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -227154,7 +229606,7 @@ TEXT ·genTypedArrayIncludes(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -227216,7 +229668,7 @@ TEXT ·genTypedArrayIncludes(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -228077,7 +230529,7 @@ TEXT ·genTypedArrayIndexOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -228146,7 +230598,7 @@ TEXT ·genTypedArrayIndexOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -228208,7 +230660,7 @@ TEXT ·genTypedArrayIndexOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -229052,7 +231504,7 @@ TEXT ·genTypedArrayJoin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -229121,7 +231573,7 @@ TEXT ·genTypedArrayJoin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -229151,7 +231603,7 @@ TEXT ·genTypedArrayJoin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -229181,7 +231633,7 @@ TEXT ·genTypedArrayJoin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -231199,7 +233651,7 @@ TEXT ·genTypedArrayJoin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -231403,7 +233855,7 @@ TEXT ·genTypedArrayJoin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -231640,7 +234092,7 @@ TEXT ·genTypedArrayJoin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -231803,7 +234255,7 @@ TEXT ·genTypedArrayJoin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -232110,7 +234562,7 @@ TEXT ·genTypedArrayJoin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -232314,7 +234766,7 @@ TEXT ·genTypedArrayJoin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -233063,7 +235515,7 @@ TEXT ·genTypedArrayJoin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -233205,7 +235657,7 @@ TEXT ·genTypedArrayKeys(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -233261,7 +235713,7 @@ TEXT ·genTypedArrayKeys(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -233443,7 +235895,7 @@ TEXT ·genTypedArrayLastIndexOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -233510,7 +235962,7 @@ TEXT ·genTypedArrayLastIndexOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -233572,7 +236024,7 @@ TEXT ·genTypedArrayLastIndexOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -234401,7 +236853,7 @@ TEXT ·genTypedArrayLength(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -234593,7 +237045,7 @@ TEXT ·genTypedArrayMap(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -234666,7 +237118,7 @@ TEXT ·genTypedArrayMap(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -234701,7 +237153,7 @@ TEXT ·genTypedArrayMap(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -234725,7 +237177,7 @@ TEXT ·genTypedArrayMap(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -234822,7 +237274,7 @@ TEXT ·genTypedArrayMap(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -234953,7 +237405,7 @@ TEXT ·genTypedArrayMap(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -235021,7 +237473,7 @@ TEXT ·genTypedArrayMap(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x9e66000d
 	WORD $0xf900882d
 	WORD $0xd28000af
-	WORD $0xf2c0086f
+	WORD $0xf2c0088f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -236399,7 +238851,7 @@ TEXT ·genTypedArrayMap(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008425
 	WORD $0xf9008827
 	WORD $0xd28000af
-	WORD $0xf2c007ef
+	WORD $0xf2c0080f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -236635,7 +239087,7 @@ TEXT ·genTypedArrayOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -236661,7 +239113,7 @@ TEXT ·genTypedArrayOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -236714,7 +239166,7 @@ TEXT ·genTypedArrayOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -236853,7 +239305,7 @@ TEXT ·genTypedArrayOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -237680,7 +240132,7 @@ TEXT ·genTypedArrayOf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -237810,7 +240262,7 @@ TEXT ·genTypedArrayReduce(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -237887,7 +240339,7 @@ TEXT ·genTypedArrayReduce(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -237922,7 +240374,7 @@ TEXT ·genTypedArrayReduce(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -237946,7 +240398,7 @@ TEXT ·genTypedArrayReduce(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -238390,7 +240842,7 @@ TEXT ·genTypedArrayReduce(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008426
 	WORD $0xf9008827
 	WORD $0xd28000af
-	WORD $0xf2c0084f
+	WORD $0xf2c0086f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -238517,7 +240969,7 @@ TEXT ·genTypedArrayReduceRight(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -238594,7 +241046,7 @@ TEXT ·genTypedArrayReduceRight(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -238629,7 +241081,7 @@ TEXT ·genTypedArrayReduceRight(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -238653,7 +241105,7 @@ TEXT ·genTypedArrayReduceRight(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -239163,7 +241615,7 @@ TEXT ·genTypedArrayReduceRight(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008426
 	WORD $0xf9008827
 	WORD $0xd28000af
-	WORD $0xf2c0084f
+	WORD $0xf2c0086f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -239268,7 +241720,7 @@ TEXT ·genTypedArrayReverse(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -239333,7 +241785,7 @@ TEXT ·genTypedArrayReverse(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -240133,7 +242585,7 @@ TEXT ·genTypedArraySet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -240208,7 +242660,7 @@ TEXT ·genTypedArraySet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -240278,7 +242730,7 @@ TEXT ·genTypedArraySet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -240356,7 +242808,7 @@ TEXT ·genTypedArraySet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -240401,7 +242853,7 @@ TEXT ·genTypedArraySet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -240457,7 +242909,7 @@ TEXT ·genTypedArraySet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -240540,7 +242992,7 @@ TEXT ·genTypedArraySet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -240577,7 +243029,7 @@ TEXT ·genTypedArraySet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -240742,7 +243194,7 @@ TEXT ·genTypedArraySet(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -244957,7 +247409,7 @@ TEXT ·genTypedArraySlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -244989,7 +247441,7 @@ TEXT ·genTypedArraySlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -245058,7 +247510,7 @@ TEXT ·genTypedArraySlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -245120,7 +247572,7 @@ TEXT ·genTypedArraySlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -245324,7 +247776,7 @@ TEXT ·genTypedArraySlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -245473,7 +247925,7 @@ TEXT ·genTypedArraySlice(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -245604,7 +248056,7 @@ TEXT ·genTypedArraySome(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -245681,7 +248133,7 @@ TEXT ·genTypedArraySome(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -245716,7 +248168,7 @@ TEXT ·genTypedArraySome(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -245740,7 +248192,7 @@ TEXT ·genTypedArraySome(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -245975,7 +248427,7 @@ TEXT ·genTypedArraySome(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf9008427
 	WORD $0xf9008828
 	WORD $0xd28000af
-	WORD $0xf2c0080f
+	WORD $0xf2c0082f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -246040,7 +248492,7 @@ TEXT ·genTypedArraySort(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -246115,7 +248567,7 @@ TEXT ·genTypedArraySort(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -246177,7 +248629,7 @@ TEXT ·genTypedArraySort(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -254754,7 +257206,7 @@ TEXT ·genTypedArraySubarray(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -254786,7 +257238,7 @@ TEXT ·genTypedArraySubarray(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -254856,7 +257308,7 @@ TEXT ·genTypedArraySubarray(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -255218,7 +257670,7 @@ TEXT ·genTypedArraySubarray(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -255355,7 +257807,7 @@ TEXT ·genTypedArrayToReversed(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -255420,7 +257872,7 @@ TEXT ·genTypedArrayToReversed(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -255458,7 +257910,7 @@ TEXT ·genTypedArrayToReversed(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -255738,7 +258190,7 @@ TEXT ·genTypedArrayToSorted(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -255812,7 +258264,7 @@ TEXT ·genTypedArrayToSorted(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -255877,7 +258329,7 @@ TEXT ·genTypedArrayToSorted(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -255903,7 +258355,7 @@ TEXT ·genTypedArrayToSorted(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -255937,7 +258389,7 @@ TEXT ·genTypedArrayToSorted(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -264244,7 +266696,7 @@ TEXT ·genTypedArrayValues(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -264300,7 +266752,7 @@ TEXT ·genTypedArrayValues(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -264511,7 +266963,7 @@ TEXT ·genTypedArrayWith(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -264582,7 +267034,7 @@ TEXT ·genTypedArrayWith(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -264652,7 +267104,7 @@ TEXT ·genTypedArrayWith(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -264729,7 +267181,7 @@ TEXT ·genTypedArrayWith(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -264757,7 +267209,7 @@ TEXT ·genTypedArrayWith(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -264845,7 +267297,7 @@ TEXT ·genTypedArrayWith(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -265846,7 +268298,7 @@ TEXT ·genTypedArrayWith(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266078,7 +268530,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266110,7 +268562,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266140,7 +268592,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266168,7 +268620,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266292,7 +268744,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266320,7 +268772,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266450,7 +268902,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266480,7 +268932,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266633,7 +269085,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266662,7 +269114,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266792,7 +269244,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266845,7 +269297,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266878,7 +269330,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266905,7 +269357,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -266978,7 +269430,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -267059,7 +269511,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -267086,7 +269538,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -267118,7 +269570,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -267218,7 +269670,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -267272,7 +269724,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -267344,7 +269796,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -267367,7 +269819,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -267391,7 +269843,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -267416,7 +269868,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -267445,7 +269897,7 @@ TEXT ·genUint16ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -267999,7 +270451,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268031,7 +270483,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268061,7 +270513,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268089,7 +270541,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268213,7 +270665,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268241,7 +270693,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268371,7 +270823,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268401,7 +270853,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268554,7 +271006,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268583,7 +271035,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268713,7 +271165,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268766,7 +271218,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268799,7 +271251,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268826,7 +271278,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268899,7 +271351,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -268980,7 +271432,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -269007,7 +271459,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -269039,7 +271491,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -269139,7 +271591,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -269193,7 +271645,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -269265,7 +271717,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -269288,7 +271740,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -269312,7 +271764,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -269337,7 +271789,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -269366,7 +271818,7 @@ TEXT ·genUint32ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -269857,7 +272309,7 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c007af
+	WORD $0xf2c007cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -270396,7 +272848,7 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c007cf
+	WORD $0xf2c007ef
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -271178,7 +273630,7 @@ TEXT ·genUint8ArrayFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -271364,7 +273816,7 @@ TEXT ·genUint8ArrayFromHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -271596,7 +274048,7 @@ TEXT ·genUint8ArrayFromHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -271843,7 +274295,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -271875,7 +274327,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -271905,7 +274357,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -271933,7 +274385,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272057,7 +274509,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272085,7 +274537,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272215,7 +274667,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272245,7 +274697,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272398,7 +274850,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272427,7 +274879,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272557,7 +275009,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272610,7 +275062,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272643,7 +275095,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272670,7 +275122,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272743,7 +275195,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272824,7 +275276,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272851,7 +275303,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272883,7 +275335,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -272983,7 +275435,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -273037,7 +275489,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -273109,7 +275561,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -273132,7 +275584,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -273156,7 +275608,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -273181,7 +275633,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -273210,7 +275662,7 @@ TEXT ·genUint8ArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -273670,7 +276122,7 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -273735,7 +276187,7 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -273835,7 +276287,7 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c007af
+	WORD $0xf2c007cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -274581,7 +277033,7 @@ TEXT ·genUint8ArraySetFromBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -274755,7 +277207,7 @@ TEXT ·genUint8ArraySetFromHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -274819,7 +277271,7 @@ TEXT ·genUint8ArraySetFromHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -275095,7 +277547,7 @@ TEXT ·genUint8ArraySetFromHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -275240,7 +277692,7 @@ TEXT ·genUint8ArrayToBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -275304,7 +277756,7 @@ TEXT ·genUint8ArrayToBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -275360,7 +277812,7 @@ TEXT ·genUint8ArrayToBase64(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c007af
+	WORD $0xf2c007cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -275790,7 +278242,7 @@ TEXT ·genUint8ArrayToHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -275852,7 +278304,7 @@ TEXT ·genUint8ArrayToHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -275891,7 +278343,7 @@ TEXT ·genUint8ArrayToHex(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c00764
+	WORD $0xf2c00784
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -276193,7 +278645,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -276225,7 +278677,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -276255,7 +278707,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -276283,7 +278735,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -276407,7 +278859,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -276435,7 +278887,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -276565,7 +279017,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -276595,7 +279047,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -276748,7 +279200,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -276777,7 +279229,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -276907,7 +279359,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -276960,7 +279412,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -276993,7 +279445,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -277020,7 +279472,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -277093,7 +279545,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -277174,7 +279626,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -277201,7 +279653,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -277233,7 +279685,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -277333,7 +279785,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -277387,7 +279839,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -277459,7 +279911,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -277482,7 +279934,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -277506,7 +279958,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -277531,7 +279983,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -277560,7 +280012,7 @@ TEXT ·genUint8ClampedArrayNew(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000af
-	WORD $0xf2c0076f
+	WORD $0xf2c0078f
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -336582,7 +339034,7 @@ TEXT ·genPyDictSetdefault(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0x9e66004d
 	WORD $0xf900882d
 	WORD $0xd28000af
-	WORD $0xf2c008cf
+	WORD $0xf2c008ef
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -375715,7 +378167,7 @@ TEXT ·genPyMathComb(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28004ef
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -375752,7 +378204,7 @@ TEXT ·genPyMathComb(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28004ef
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -375872,7 +378324,7 @@ TEXT ·genPyMathDist(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280054f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -376135,7 +378587,7 @@ TEXT ·genPyMathDist(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280054f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -376174,7 +378626,7 @@ TEXT ·genPyMathDist(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280054f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -376303,7 +378755,7 @@ TEXT ·genPyMathDist(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280054f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -376342,7 +378794,7 @@ TEXT ·genPyMathDist(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280054f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -376387,7 +378839,7 @@ TEXT ·genPyMathDist(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280054f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -376466,7 +378918,7 @@ TEXT ·genPyMathFactorial(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28004cf
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -376660,7 +379112,7 @@ TEXT ·genPyMathFactorial(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28004cf
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -376735,7 +379187,7 @@ TEXT ·genPyMathFsum(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280072f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -376930,7 +379382,7 @@ TEXT ·genPyMathFsum(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280072f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -376997,7 +379449,7 @@ TEXT ·genPyMathFsum(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280072f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -377331,7 +379783,7 @@ TEXT ·genPyMathGcd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280046f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -377380,7 +379832,7 @@ TEXT ·genPyMathIscloseKw(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280066f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -377442,7 +379894,7 @@ TEXT ·genPyMathIscloseKw(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280066f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -377479,7 +379931,7 @@ TEXT ·genPyMathIscloseKw(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280066f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -377584,7 +380036,7 @@ TEXT ·genPyMathIscloseKw(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280066f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -377607,7 +380059,7 @@ TEXT ·genPyMathIscloseKw(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280066f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -377856,7 +380308,7 @@ TEXT ·genPyMathIsqrt(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28004af
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -378119,7 +380571,7 @@ TEXT ·genPyMathLcm(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280048f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -378151,7 +380603,7 @@ TEXT ·genPyMathLcm(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280048f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -378200,7 +380652,7 @@ TEXT ·genPyMathNextafterKw(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28005ef
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -378437,7 +380889,7 @@ TEXT ·genPyMathNextafterKw(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28005ef
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -378460,7 +380912,7 @@ TEXT ·genPyMathNextafterKw(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28005ef
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -378483,7 +380935,7 @@ TEXT ·genPyMathNextafterKw(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28005ef
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -378563,7 +381015,7 @@ TEXT ·genPyMathPerm(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280050f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -378757,7 +381209,7 @@ TEXT ·genPyMathPerm(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280050f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -378973,7 +381425,7 @@ TEXT ·genPyMathPerm(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280050f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -379009,7 +381461,7 @@ TEXT ·genPyMathPerm(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280050f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -379084,7 +381536,7 @@ TEXT ·genPyMathProd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280052f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -379147,7 +381599,7 @@ TEXT ·genPyMathProd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280052f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -379375,7 +381827,7 @@ TEXT ·genPyMathProd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280052f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -379425,7 +381877,7 @@ TEXT ·genPyMathProd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280052f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -379465,7 +381917,7 @@ TEXT ·genPyMathProd(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280052f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -379536,7 +381988,7 @@ TEXT ·genPyMathProdKw(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280052f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -379599,7 +382051,7 @@ TEXT ·genPyMathProdKw(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280052f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -379827,7 +382279,7 @@ TEXT ·genPyMathProdKw(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280052f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -379877,7 +382329,7 @@ TEXT ·genPyMathProdKw(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280052f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -379917,7 +382369,7 @@ TEXT ·genPyMathProdKw(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280052f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -380041,7 +382493,7 @@ TEXT ·genPyMathSumprod(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280056f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -380109,7 +382561,7 @@ TEXT ·genPyMathSumprod(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280056f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -380146,7 +382598,7 @@ TEXT ·genPyMathSumprod(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280056f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -380634,7 +383086,7 @@ TEXT ·genPyMathSumprod(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280056f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -380670,7 +383122,7 @@ TEXT ·genPyMathSumprod(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280056f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -380693,7 +383145,7 @@ TEXT ·genPyMathSumprod(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280056f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -380716,7 +383168,7 @@ TEXT ·genPyMathSumprod(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280056f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -380783,7 +383235,7 @@ TEXT ·genPyMathacos(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280016f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -381396,7 +383848,7 @@ TEXT ·genPyMathacos(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280016f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -381453,7 +383905,7 @@ TEXT ·genPyMathacosh(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280022f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -382845,7 +385297,7 @@ TEXT ·genPyMathacosh(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280022f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -382902,7 +385354,7 @@ TEXT ·genPyMathasin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280014f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -383415,7 +385867,7 @@ TEXT ·genPyMathasin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280014f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -383472,7 +385924,7 @@ TEXT ·genPyMathasinh(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280020f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -384893,7 +387345,7 @@ TEXT ·genPyMathasinh(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280020f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -384950,7 +387402,7 @@ TEXT ·genPyMathatan(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280018f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -385374,7 +387826,7 @@ TEXT ·genPyMathatan(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280018f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -385431,7 +387883,7 @@ TEXT ·genPyMathatan2(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28002ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -386504,7 +388956,7 @@ TEXT ·genPyMathatan2(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28002ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -386527,7 +388979,7 @@ TEXT ·genPyMathatan2(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28002ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -386584,7 +389036,7 @@ TEXT ·genPyMathatanh(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280024f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -387649,7 +390101,7 @@ TEXT ·genPyMathatanh(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280024f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -387706,7 +390158,7 @@ TEXT ·genPyMathcbrt(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280026f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -387943,7 +390395,7 @@ TEXT ·genPyMathcbrt(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280026f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -388000,7 +390452,7 @@ TEXT ·genPyMathceil(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28003cf
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -388038,7 +390490,7 @@ TEXT ·genPyMathceil(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28003cf
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -388066,7 +390518,7 @@ TEXT ·genPyMathceil(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28003cf
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -388295,7 +390747,7 @@ TEXT ·genPyMathcopysign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280032f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -388350,7 +390802,7 @@ TEXT ·genPyMathcopysign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280032f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -388373,7 +390825,7 @@ TEXT ·genPyMathcopysign(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280032f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -388430,7 +390882,7 @@ TEXT ·genPyMathcos(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280010f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -388936,7 +391388,7 @@ TEXT ·genPyMathcos(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280010f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -389275,7 +391727,7 @@ TEXT ·genPyMathcos(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280010f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -389332,7 +391784,7 @@ TEXT ·genPyMathcosh(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28001cf
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -391032,7 +393484,7 @@ TEXT ·genPyMathcosh(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28001cf
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -391089,7 +393541,7 @@ TEXT ·genPyMathdegrees(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28002af
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -391137,7 +393589,7 @@ TEXT ·genPyMathdegrees(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28002af
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -391194,7 +393646,7 @@ TEXT ·genPyMatherf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006af
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -392611,7 +395063,7 @@ TEXT ·genPyMatherf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006af
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -392668,7 +395120,7 @@ TEXT ·genPyMatherfc(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006cf
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -394091,7 +396543,7 @@ TEXT ·genPyMatherfc(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006cf
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -394148,7 +396600,7 @@ TEXT ·genPyMathexp(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280002f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -394477,7 +396929,7 @@ TEXT ·genPyMathexp(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280002f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -394534,7 +396986,7 @@ TEXT ·genPyMathexp2(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280068f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -394850,7 +397302,7 @@ TEXT ·genPyMathexp2(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280068f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -394907,7 +397359,7 @@ TEXT ·genPyMathexpm1(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280004f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -395467,7 +397919,7 @@ TEXT ·genPyMathexpm1(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280004f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -395524,7 +397976,7 @@ TEXT ·genPyMathfabs(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280028f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -395566,7 +398018,7 @@ TEXT ·genPyMathfabs(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280028f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -395623,7 +398075,7 @@ TEXT ·genPyMathfloor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28003af
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -395661,7 +398113,7 @@ TEXT ·genPyMathfloor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28003af
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -395689,7 +398141,7 @@ TEXT ·genPyMathfloor(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28003af
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -395918,7 +398370,7 @@ TEXT ·genPyMathfmod(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280058f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -396194,7 +398646,7 @@ TEXT ·genPyMathfmod(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280058f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -396217,7 +398669,7 @@ TEXT ·genPyMathfmod(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280058f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -396274,7 +398726,7 @@ TEXT ·genPyMathfrexp(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280062f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -396464,7 +398916,7 @@ TEXT ·genPyMathfrexp(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280062f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -396521,7 +398973,7 @@ TEXT ·genPyMathgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -397337,7 +399789,7 @@ TEXT ·genPyMathgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -398139,7 +400591,7 @@ TEXT ·genPyMathgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -398943,7 +401395,7 @@ TEXT ·genPyMathgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -399745,7 +402197,7 @@ TEXT ·genPyMathgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -400548,7 +403000,7 @@ TEXT ·genPyMathgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -401622,7 +404074,7 @@ TEXT ·genPyMathgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -402467,7 +404919,7 @@ TEXT ·genPyMathgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -403314,7 +405766,7 @@ TEXT ·genPyMathgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -404159,7 +406611,7 @@ TEXT ·genPyMathgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -405005,7 +407457,7 @@ TEXT ·genPyMathgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -410339,7 +412791,7 @@ TEXT ·genPyMathgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28006ef
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -410637,7 +413089,7 @@ TEXT ·genPyMathhypot(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280040f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -410683,7 +413135,7 @@ TEXT ·genPyMathhypot(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280040f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -410740,7 +413192,7 @@ TEXT ·genPyMathisclose(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280064f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -410854,7 +413306,7 @@ TEXT ·genPyMathisclose(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280064f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -410877,7 +413329,7 @@ TEXT ·genPyMathisclose(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280064f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -410934,7 +413386,7 @@ TEXT ·genPyMathisfinite(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280038f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -410982,7 +413434,7 @@ TEXT ·genPyMathisfinite(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280038f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -411039,7 +413491,7 @@ TEXT ·genPyMathisinf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280036f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -411087,7 +413539,7 @@ TEXT ·genPyMathisinf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280036f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -411144,7 +413596,7 @@ TEXT ·genPyMathisnan(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280034f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -411192,7 +413644,7 @@ TEXT ·genPyMathisnan(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280034f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -411249,7 +413701,7 @@ TEXT ·genPyMathldexp(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280044f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -411369,7 +413821,7 @@ TEXT ·genPyMathldexp(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280044f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -411392,7 +413844,7 @@ TEXT ·genPyMathldexp(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280044f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -411449,7 +413901,7 @@ TEXT ·genPyMathlgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280070f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -413800,7 +416252,7 @@ TEXT ·genPyMathlgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280070f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -414602,7 +417054,7 @@ TEXT ·genPyMathlgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280070f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -415406,7 +417858,7 @@ TEXT ·genPyMathlgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280070f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -416208,7 +418660,7 @@ TEXT ·genPyMathlgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280070f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -417011,7 +419463,7 @@ TEXT ·genPyMathlgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280070f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -418005,7 +420457,7 @@ TEXT ·genPyMathlgamma(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280070f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -418063,7 +420515,7 @@ TEXT ·genPyMathlog(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280006f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -418797,7 +421249,7 @@ TEXT ·genPyMathlog(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280006f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -418825,7 +421277,7 @@ TEXT ·genPyMathlog(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280006f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -418882,7 +421334,7 @@ TEXT ·genPyMathlog10(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28000af
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -419357,7 +421809,7 @@ TEXT ·genPyMathlog10(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28000af
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -419414,7 +421866,7 @@ TEXT ·genPyMathlog1p(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28000cf
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -419886,7 +422338,7 @@ TEXT ·genPyMathlog1p(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28000cf
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -419943,7 +422395,7 @@ TEXT ·genPyMathlog2(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280008f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -420281,7 +422733,7 @@ TEXT ·genPyMathlog2(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280008f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -420338,7 +422790,7 @@ TEXT ·genPyMathmodf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280060f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -420550,7 +423002,7 @@ TEXT ·genPyMathmodf(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280060f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -420607,7 +423059,7 @@ TEXT ·genPyMathnextafter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28005cf
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -420707,7 +423159,7 @@ TEXT ·genPyMathnextafter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28005cf
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -420730,7 +423182,7 @@ TEXT ·genPyMathnextafter(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28005cf
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -420787,7 +423239,7 @@ TEXT ·genPyMathpow(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280030f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -421632,7 +424084,7 @@ TEXT ·genPyMathpow(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280030f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -421655,7 +424107,7 @@ TEXT ·genPyMathpow(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280030f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -421712,7 +424164,7 @@ TEXT ·genPyMathradians(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28002cf
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -421760,7 +424212,7 @@ TEXT ·genPyMathradians(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28002cf
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -421817,7 +424269,7 @@ TEXT ·genPyMathremainder(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28005af
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -422333,7 +424785,7 @@ TEXT ·genPyMathremainder(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28005af
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -422356,7 +424808,7 @@ TEXT ·genPyMathremainder(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28005af
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -422413,7 +424865,7 @@ TEXT ·genPyMathsin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28000ef
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -422919,7 +425371,7 @@ TEXT ·genPyMathsin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28000ef
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -423257,7 +425709,7 @@ TEXT ·genPyMathsin(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28000ef
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -423314,7 +425766,7 @@ TEXT ·genPyMathsinh(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28001af
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -424788,7 +427240,7 @@ TEXT ·genPyMathsinh(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28001af
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -424844,7 +427296,7 @@ TEXT ·genPyMathsqrt(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -424910,7 +427362,7 @@ TEXT ·genPyMathsqrt(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xf900842f
 	WORD $0xf900883f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -424967,7 +427419,7 @@ TEXT ·genPyMathtan(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280012f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -425484,7 +427936,7 @@ TEXT ·genPyMathtan(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280012f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -425971,7 +428423,7 @@ TEXT ·genPyMathtan(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280012f
 	WORD $0xf900882f
 	WORD $0xd28000af
-	WORD $0xf2c008af
+	WORD $0xf2c008cf
 	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -426028,7 +428480,7 @@ TEXT ·genPyMathtanh(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28001ef
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -427188,7 +429640,7 @@ TEXT ·genPyMathtanh(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28001ef
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -427245,7 +429697,7 @@ TEXT ·genPyMathtrunc(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28003ef
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -427283,7 +429735,7 @@ TEXT ·genPyMathtrunc(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28003ef
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -427311,7 +429763,7 @@ TEXT ·genPyMathtrunc(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd28003ef
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -427533,7 +429985,7 @@ TEXT ·genPyMathulp(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280042f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -427615,7 +430067,7 @@ TEXT ·genPyMathulp(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd280042f
 	WORD $0xf900882f
 	WORD $0xd28000a4
-	WORD $0xf2c008a4
+	WORD $0xf2c008c4
 	WORD $0xf9008024
 	WORD $0x91001231
 	WORD $0xd61f0220
@@ -433147,6 +435599,902 @@ TEXT ·genPyOpMod(SB), NOSPLIT|NOFRAME, $0-0
 	WORD $0xd61f0220
 	WORD $0x91001231
 	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0x91001231
+	WORD $0xd61f0220
+
+// PyOpPow: 3572 bytes.
+TEXT ·genPyOpPow(SB), NOSPLIT|NOFRAME, $0-0
+	WORD $0xd360bd24
+	WORD $0xf100089f
+	WORD $0x54006f21
+	WORD $0xf9401464
+	WORD $0xf940106c
+	WORD $0xf100459f
+	WORD $0x54006e61
+	WORD $0xf940186c
+	WORD $0xf100459f
+	WORD $0x54006dc1
+	WORD $0x9240f886
+	WORD $0xf9401c6c
+	WORD $0x9240f987
+	WORD $0xb5000127
+	WORD $0xf940042e
+	WORD $0x8b0101ce
+	WORD $0x910021ce
+	WORD $0xd280022f
+	WORD $0xf90001cf
+	WORD $0xd2e7fe0f
+	WORD $0xf90005cf
+	WORD $0xd61f0220
+	WORD $0xd2effe0f
+	WORD $0xeb0f00df
+	WORD $0x54000109
+	WORD $0xf940042e
+	WORD $0x8b0101ce
+	WORD $0x910021ce
+	WORD $0xd280022f
+	WORD $0xf90001cf
+	WORD $0xf90005c4
+	WORD $0xd61f0220
+	WORD $0xd2effe0f
+	WORD $0xeb0f00ff
+	WORD $0x54000289
+	WORD $0xd2e7fe0f
+	WORD $0xeb0f009f
+	WORD $0x54000121
+	WORD $0xf940042e
+	WORD $0x8b0101ce
+	WORD $0x910021ce
+	WORD $0xd280022f
+	WORD $0xf90001cf
+	WORD $0xd2e7fe0f
+	WORD $0xf90005cf
+	WORD $0xd61f0220
+	WORD $0xf9401c6d
+	WORD $0xf940042e
+	WORD $0x8b0101ce
+	WORD $0x910021ce
+	WORD $0xd280022f
+	WORD $0xf90001cf
+	WORD $0xf90005cd
+	WORD $0xd61f0220
+	WORD $0xb50000c6
+	WORD $0xf9401c6c
+	WORD $0xd37ffd85
+	WORD $0xb4000065
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd37ffc85
+	WORD $0xb4000086
+	WORD $0xb4000065
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd374fc8a
+	WORD $0xf9401c6c
+	WORD $0xd374fd88
+	WORD $0x9240290b
+	WORD $0xd10ef969
+	WORD $0xd1000545
+	WORD $0xf11ff8bf
+	WORD $0x54000062
+	WORD $0xf102013f
+	WORD $0x54002643
+	WORD $0xf9401c6c
+	WORD $0xd37ff985
+	WORD $0xd10004a5
+	WORD $0x92e0040f
+	WORD $0xeb0f00bf
+	WORD $0x540009a3
+	WORD $0xf9401c6c
+	WORD $0xd37ff985
+	WORD $0xb50001c5
+	WORD $0xd24d0085
+	WORD $0xd37ff8a5
+	WORD $0xd2fffe0f
+	WORD $0xeb0f00bf
+	WORD $0x540000e9
+	WORD $0xf9401c6d
+	WORD $0x9e670086
+	WORD $0x9e6701a7
+	WORD $0x1e6728c6
+	WORD $0x9e6600c4
+	WORD $0x140002fc
+	WORD $0xd2e7fe04
+	WORD $0x140002fa
+	WORD $0xd2e7fe0f
+	WORD $0xeb0f009f
+	WORD $0x540001e1
+	WORD $0xf9401c6c
+	WORD $0xd24d0185
+	WORD $0xd37ff8a5
+	WORD $0xd2fffe0f
+	WORD $0xeb0f00bf
+	WORD $0x540000e9
+	WORD $0xf9401c6d
+	WORD $0x9e670086
+	WORD $0x9e6701a7
+	WORD $0x1e6728c6
+	WORD $0x9e6600c4
+	WORD $0x140002eb
+	WORD $0xd2e7fe04
+	WORD $0x140002e9
+	WORD $0xd37ff885
+	WORD $0xf9401c6c
+	WORD $0xd37ff988
+	WORD $0xd2fffc0f
+	WORD $0xeb0f00bf
+	WORD $0x54000088
+	WORD $0xd2fffc0f
+	WORD $0xeb0f011f
+	WORD $0x540000e9
+	WORD $0xf9401c6d
+	WORD $0x9e670086
+	WORD $0x9e6701a7
+	WORD $0x1e6728c6
+	WORD $0x9e6600c4
+	WORD $0x140002da
+	WORD $0xd37ff885
+	WORD $0xd2effc0f
+	WORD $0xeb0f00bf
+	WORD $0x54000061
+	WORD $0xd2e7fe04
+	WORD $0x140002d4
+	WORD $0xd37ff884
+	WORD $0xf9401c6c
+	WORD $0xd37ffd85
+	WORD $0xf9401c6c
+	WORD $0xd37ffd88
+	WORD $0xd2effc0f
+	WORD $0xeb0f009f
+	WORD $0x54000042
+	WORD $0xb40000a5
+	WORD $0xd2effc0f
+	WORD $0xeb0f009f
+	WORD $0x54000083
+	WORD $0xb4000068
+	WORD $0xd2800004
+	WORD $0x140002c5
+	WORD $0xf9401c6c
+	WORD $0xf9401c6d
+	WORD $0x9e670186
+	WORD $0x9e6701a7
+	WORD $0x1e6708c6
+	WORD $0x9e6600c4
+	WORD $0x140002be
+	WORD $0xd37ff885
+	WORD $0xd10004a5
+	WORD $0x92e0040f
+	WORD $0xeb0f00bf
+	WORD $0x54000863
+	WORD $0x9e670086
+	WORD $0x9e670087
+	WORD $0x1e6708c6
+	WORD $0x9e6600c5
+	WORD $0xd37ffc84
+	WORD $0xb4000644
+	WORD $0xf9401c6c
+	WORD $0xd374fd84
+	WORD $0x92402884
+	WORD $0xf10ffc9f
+	WORD $0x54000062
+	WORD $0xd2800004
+	WORD $0x14000027
+	WORD $0xf110cc9f
+	WORD $0x54000069
+	WORD $0xd2800044
+	WORD $0x14000023
+	WORD $0xd280866e
+	WORD $0xcb0401c4
+	WORD $0x92400088
+	WORD $0xb4000068
+	WORD $0xd2800048
+	WORD $0x14000002
+	WORD $0xd2800028
+	WORD $0x927f0089
+	WORD $0xb4000049
+	WORD $0xd37ef508
+	WORD $0x927e0089
+	WORD $0xb4000049
+	WORD $0xd37ced08
+	WORD $0x927d0089
+	WORD $0xb4000049
+	WORD $0xd378dd08
+	WORD $0x927c0089
+	WORD $0xb4000049
+	WORD $0xd370bd08
+	WORD $0x927b0084
+	WORD $0xb4000044
+	WORD $0xd3607d08
+	WORD $0xd1000504
+	WORD $0xf9401c6c
+	WORD $0x8a040184
+	WORD $0xb4000064
+	WORD $0xd2800004
+	WORD $0x14000007
+	WORD $0xf9401c6c
+	WORD $0x8a080184
+	WORD $0xb4000064
+	WORD $0xd2800024
+	WORD $0x14000002
+	WORD $0xd2800044
+	WORD $0xf100049f
+	WORD $0x54000061
+	WORD $0xd24100a4
+	WORD $0xaa0403e5
+	WORD $0xf9401c6c
+	WORD $0xd37ffd84
+	WORD $0xb40000e4
+	WORD $0xd2e7fe04
+	WORD $0x9e670086
+	WORD $0x9e6700a7
+	WORD $0x1e6718c6
+	WORD $0x9e6600c4
+	WORD $0x14000279
+	WORD $0xaa0503e4
+	WORD $0x14000277
+	WORD $0xd37ffc85
+	WORD $0xb4000be5
+	WORD $0xf9401c6c
+	WORD $0xd374fd85
+	WORD $0x924028a5
+	WORD $0xf10ffcbf
+	WORD $0x54000062
+	WORD $0xd2800005
+	WORD $0x14000042
+	WORD $0xf110ccbf
+	WORD $0x54000069
+	WORD $0xd2800045
+	WORD $0x1400003e
+	WORD $0xd280866e
+	WORD $0xcb0501c5
+	WORD $0x924000ac
+	WORD $0x9e670180
+	WORD $0x9e66000c
+	WORD $0xb400008c
+	WORD $0xd280004c
+	WORD $0x9e670180
+	WORD $0x14000003
+	WORD $0xd280002c
+	WORD $0x9e670180
+	WORD $0x927f00ac
+	WORD $0x9e670181
+	WORD $0x9e66002c
+	WORD $0xb400008c
+	WORD $0x9e66000c
+	WORD $0xd37ef58c
+	WORD $0x9e670180
+	WORD $0x927e00ac
+	WORD $0x9e670181
+	WORD $0x9e66002c
+	WORD $0xb400008c
+	WORD $0x9e66000c
+	WORD $0xd37ced8c
+	WORD $0x9e670180
+	WORD $0x927d00ac
+	WORD $0x9e670181
+	WORD $0x9e66002c
+	WORD $0xb400008c
+	WORD $0x9e66000c
+	WORD $0xd378dd8c
+	WORD $0x9e670180
+	WORD $0x927c00ac
+	WORD $0x9e670181
+	WORD $0x9e66002c
+	WORD $0xb400008c
+	WORD $0x9e66000c
+	WORD $0xd370bd8c
+	WORD $0x9e670180
+	WORD $0x927b00a5
+	WORD $0xb4000085
+	WORD $0x9e66000c
+	WORD $0xd3607d85
+	WORD $0x14000002
+	WORD $0x9e660005
+	WORD $0xd10004ac
+	WORD $0x9e670180
+	WORD $0xf9401c6c
+	WORD $0x9e66000d
+	WORD $0x8a0d018c
+	WORD $0x9e670180
+	WORD $0x9e66000c
+	WORD $0xb400006c
+	WORD $0xd2800005
+	WORD $0x14000007
+	WORD $0xf9401c6c
+	WORD $0x8a050185
+	WORD $0xb4000065
+	WORD $0xd2800025
+	WORD $0x14000002
+	WORD $0xd2800045
+	WORD $0xb5000145
+	WORD $0x9e670086
+	WORD $0x9e670087
+	WORD $0x1e6738c6
+	WORD $0x9e6600c4
+	WORD $0x9e670086
+	WORD $0x9e670087
+	WORD $0x1e6718c6
+	WORD $0x9e6600c4
+	WORD $0x14000223
+	WORD $0xf10004bf
+	WORD $0x54000061
+	WORD $0xd2a00085
+	WORD $0x14000002
+	WORD $0xd2800005
+	WORD $0x9240f88c
+	WORD $0x9e670180
+	WORD $0x9240294a
+	WORD $0x9e66000d
+	WORD $0x9e6700a0
+	WORD $0xaa0d03e5
+	WORD $0x14000004
+	WORD $0xd280000c
+	WORD $0x9e670180
+	WORD $0xaa0403e5
+	WORD $0xf102013f
+	WORD $0x540004e3
+	WORD $0xd2e7fe0f
+	WORD $0xeb0f00bf
+	WORD $0x54000061
+	WORD $0xd2e7fe04
+	WORD $0x1400020d
+	WORD $0xf10ef97f
+	WORD $0x54000242
+	WORD $0xd2e7fe0f
+	WORD $0xeb0f00bf
+	WORD $0x54000109
+	WORD $0xd2e7fe04
+	WORD $0xf9401c6d
+	WORD $0x9e670086
+	WORD $0x9e6701a7
+	WORD $0x1e6728c6
+	WORD $0x9e6600c4
+	WORD $0x14000201
+	WORD $0xd2e7fe04
+	WORD $0xf9401c6d
+	WORD $0x9e670086
+	WORD $0x9e6701a7
+	WORD $0x1e6738c6
+	WORD $0x9e6600c4
+	WORD $0x140001fa
+	WORD $0xd2e7fe0f
+	WORD $0xeb0f00bf
+	WORD $0x54000069
+	WORD $0xf120011f
+	WORD $0x54000103
+	WORD $0xd2e7fe0f
+	WORD $0xeb0f00bf
+	WORD $0x54000068
+	WORD $0xf120011f
+	WORD $0x54000062
+	WORD $0xd2800004
+	WORD $0x140001ee
+	WORD $0xd2effe04
+	WORD $0x140001ec
+	WORD $0xb500014a
+	WORD $0xd2e86605
+	WORD $0x9e670086
+	WORD $0x9e6700a7
+	WORD $0x1e6708c6
+	WORD $0x9e6600c4
+	WORD $0x9240f884
+	WORD $0xd2e0680f
+	WORD $0xcb0f0084
+	WORD $0xaa0403e5
+	WORD $0xaa0503e9
+	WORD $0x9e660005
+	WORD $0x14000003
+	WORD $0xd2800005
+	WORD $0xaa0403e9
+	WORD $0xd2d2aaaf
+	WORD $0xf2e7fccf
+	WORD $0xcb0f0124
+	WORD $0xf941c028
+	WORD $0xb4003e08
+	WORD $0xd36dfc8a
+	WORD $0x9240194a
+	WORD $0xd37be94a
+	WORD $0x8b0a0108
+	WORD $0x9374fc8a
+	WORD $0x9e620146
+	WORD $0x9e6600ca
+	WORD $0x924c2c84
+	WORD $0xcb040124
+	WORD $0xf8686829
+	WORD $0x8b08002e
+	WORD $0xf94009cb
+	WORD $0xf9400dcc
+	WORD $0x9e670180
+	WORD $0xd2f7fe08
+	WORD $0x9e66000f
+	WORD $0x9e670100
+	WORD $0x9e670086
+	WORD $0x9e670127
+	WORD $0x1f4700c6
+	WORD $0x9e6600c4
+	WORD $0x9e6701e0
+	WORD $0xd2870008
+	WORD $0xf2bfdf48
+	WORD $0xf2c5c848
+	WORD $0xf2e7fcc8
+	WORD $0x9e66000f
+	WORD $0x9e670160
+	WORD $0x9e670146
+	WORD $0x9e670107
+	WORD $0x1f4700c6
+	WORD $0x9e6600c8
+	WORD $0x9e6701e0
+	WORD $0x9e670106
+	WORD $0x9e670087
+	WORD $0x1e6728c6
+	WORD $0x9e6600c9
+	WORD $0xd28ce60b
+	WORD $0xf2b278eb
+	WORD $0xf2de6aeb
+	WORD $0xf2e7a5cb
+	WORD $0x9e66000e
+	WORD $0x9e66000f
+	WORD $0x9e6701c0
+	WORD $0x9e670146
+	WORD $0x9e670167
+	WORD $0x1f4700c6
+	WORD $0x9e6600cc
+	WORD $0x9e6701e0
+	WORD $0x9e670180
+	WORD $0x9e670106
+	WORD $0x9e670127
+	WORD $0x1e6738c6
+	WORD $0x9e6600c8
+	WORD $0x9e670106
+	WORD $0x9e670087
+	WORD $0x1e6728c6
+	WORD $0x9e6600cc
+	WORD $0x9e670181
+	WORD $0xd2f7fc08
+	WORD $0x9e670106
+	WORD $0x9e670087
+	WORD $0x1e6708c6
+	WORD $0x9e6600cb
+	WORD $0x9e670086
+	WORD $0x9e670167
+	WORD $0x1e6708c6
+	WORD $0x9e6600c8
+	WORD $0x9e670086
+	WORD $0x9e670107
+	WORD $0x1e6708c6
+	WORD $0x9e6600cc
+	WORD $0x9e670182
+	WORD $0x9e670126
+	WORD $0x9e670107
+	WORD $0x1e6728c6
+	WORD $0x9e6600ca
+	WORD $0xd241010c
+	WORD $0x9e670183
+	WORD $0x9e66006e
+	WORD $0x9e66000f
+	WORD $0x9e6701c0
+	WORD $0x9e670166
+	WORD $0x9e670087
+	WORD $0x1f4700c6
+	WORD $0x9e6600cb
+	WORD $0x9e6701e0
+	WORD $0x9e670126
+	WORD $0x9e670147
+	WORD $0x1e6738c6
+	WORD $0x9e6600c9
+	WORD $0x9e670126
+	WORD $0x9e670107
+	WORD $0x1e6728c6
+	WORD $0x9e6600c9
+	WORD $0xd287f86c
+	WORD $0xf2b164cc
+	WORD $0xf2c0056c
+	WORD $0xf2e7fe0c
+	WORD $0x9e670183
+	WORD $0xd288bd2c
+	WORD $0xf2b3690c
+	WORD $0xf2c92b6c
+	WORD $0xf2f7fe4c
+	WORD $0x9e670184
+	WORD $0x9e66006d
+	WORD $0x9e66008e
+	WORD $0x9e66000f
+	WORD $0x9e6701c0
+	WORD $0x9e670086
+	WORD $0x9e6701a7
+	WORD $0x1f4700c6
+	WORD $0x9e6600cc
+	WORD $0x9e6701e0
+	WORD $0x9e670183
+	WORD $0xd2948f4c
+	WORD $0xf2aaa52c
+	WORD $0xf2caaaac
+	WORD $0xf2f7fcac
+	WORD $0x9e670184
+	WORD $0xd28aa9cc
+	WORD $0xf2b32b2c
+	WORD $0xf2d3332c
+	WORD $0xf2e7fd2c
+	WORD $0x9e670185
+	WORD $0x9e66008d
+	WORD $0x9e6600ae
+	WORD $0x9e66000f
+	WORD $0x9e6701c0
+	WORD $0x9e670086
+	WORD $0x9e6701a7
+	WORD $0x1f4700c6
+	WORD $0x9e6600cc
+	WORD $0x9e6701e0
+	WORD $0x9e670184
+	WORD $0x9e66006d
+	WORD $0x9e66008e
+	WORD $0x9e66000f
+	WORD $0x9e6701c0
+	WORD $0x9e670106
+	WORD $0x9e6701a7
+	WORD $0x1f4700c6
+	WORD $0x9e6600cc
+	WORD $0x9e6701e0
+	WORD $0x9e670183
+	WORD $0xd28000cc
+	WORD $0xf2e7fc0c
+	WORD $0x9e670184
+	WORD $0xd28aac0c
+	WORD $0xf2aaaaac
+	WORD $0xf2caaaac
+	WORD $0xf2f7fcac
+	WORD $0x9e670185
+	WORD $0x9e66008d
+	WORD $0x9e6600ae
+	WORD $0x9e66000f
+	WORD $0x9e6701c0
+	WORD $0x9e670086
+	WORD $0x9e6701a7
+	WORD $0x1f4700c6
+	WORD $0x9e6600c4
+	WORD $0x9e6701e0
+	WORD $0x9e66006d
+	WORD $0x9e66000f
+	WORD $0x9e670080
+	WORD $0x9e670106
+	WORD $0x9e6701a7
+	WORD $0x1f4700c6
+	WORD $0x9e6600c4
+	WORD $0x9e6701e0
+	WORD $0x9e66004c
+	WORD $0x9e670186
+	WORD $0x9e670087
+	WORD $0x1e6708c6
+	WORD $0x9e6600c4
+	WORD $0x9e66000c
+	WORD $0x9e66002d
+	WORD $0x9e670186
+	WORD $0x9e6701a7
+	WORD $0x1e6728c6
+	WORD $0x9e6600c8
+	WORD $0x9e670106
+	WORD $0x9e670167
+	WORD $0x1e6728c6
+	WORD $0x9e6600c8
+	WORD $0x9e670106
+	WORD $0x9e670127
+	WORD $0x1e6728c6
+	WORD $0x9e6600c8
+	WORD $0x9e670106
+	WORD $0x9e670087
+	WORD $0x1e6728c6
+	WORD $0x9e6600c4
+	WORD $0x9e670146
+	WORD $0x9e670087
+	WORD $0x1e6728c6
+	WORD $0x9e6600c8
+	WORD $0x9e670146
+	WORD $0x9e670107
+	WORD $0x1e6738c6
+	WORD $0x9e6600c9
+	WORD $0x9e670126
+	WORD $0x9e670087
+	WORD $0x1e6728c6
+	WORD $0x9e6600c9
+	WORD $0xf9401c6c
+	WORD $0x9e670186
+	WORD $0x9e670107
+	WORD $0x1e6708c6
+	WORD $0x9e6600c4
+	WORD $0xd241008a
+	WORD $0xf9401c6c
+	WORD $0x9e66000f
+	WORD $0x9e670140
+	WORD $0x9e670186
+	WORD $0x9e670107
+	WORD $0x1f4700c6
+	WORD $0x9e6600c8
+	WORD $0x9e6701e0
+	WORD $0xf9401c6c
+	WORD $0x9e66000f
+	WORD $0x9e670100
+	WORD $0x9e670186
+	WORD $0x9e670127
+	WORD $0x1f4700c6
+	WORD $0x9e6600cb
+	WORD $0x9e6701e0
+	WORD $0xd374fc88
+	WORD $0x92402908
+	WORD $0xd10f2509
+	WORD $0xf100fd3f
+	WORD $0x54000283
+	WORD $0xf10f251f
+	WORD $0x540000a2
+	WORD $0xd2e7fe04
+	WORD $0xb4000045
+	WORD $0xd2410084
+	WORD $0x140000ea
+	WORD $0xf110251f
+	WORD $0x54000183
+	WORD $0xd37ffc84
+	WORD $0xb40000c4
+	WORD $0xb4000065
+	WORD $0xd2f00004
+	WORD $0x14000002
+	WORD $0xd2800004
+	WORD $0x140000e1
+	WORD $0xd2effe04
+	WORD $0xb4000045
+	WORD $0xd2410084
+	WORD $0x140000dd
+	WORD $0xd2905fc8
+	WORD $0xf2aca568
+	WORD $0xf2c2a8e8
+	WORD $0xf2e80ce8
+	WORD $0xd2e8670a
+	WORD $0x9e66000f
+	WORD $0x9e670140
+	WORD $0x9e670106
+	WORD $0x9e670087
+	WORD $0x1f4700c6
+	WORD $0x9e6600c8
+	WORD $0x9e6701e0
+	WORD $0xd2e8670a
+	WORD $0x9e670106
+	WORD $0x9e670147
+	WORD $0x1e6738c6
+	WORD $0x9e6600ca
+	WORD $0xd2bfdf4c
+	WORD $0xf2c5c84c
+	WORD $0xf2f7eecc
+	WORD $0x9e670180
+	WORD $0x9e66000d
+	WORD $0x9e66000f
+	WORD $0x9e670080
+	WORD $0x9e670146
+	WORD $0x9e6701a7
+	WORD $0x1f4700c6
+	WORD $0x9e6600c4
+	WORD $0x9e6701e0
+	WORD $0xd287674c
+	WORD $0xf2b793cc
+	WORD $0xf2def34c
+	WORD $0xf2f7a18c
+	WORD $0x9e670180
+	WORD $0x9e66000d
+	WORD $0x9e66000f
+	WORD $0x9e670080
+	WORD $0x9e670146
+	WORD $0x9e6701a7
+	WORD $0x1f4700c6
+	WORD $0x9e6600c4
+	WORD $0x9e6701e0
+	WORD $0x9e670086
+	WORD $0x9e670167
+	WORD $0x1e6728c6
+	WORD $0x9e6600c4
+	WORD $0xf941c02a
+	WORD $0xb400180a
+	WORD $0x9240190b
+	WORD $0xd37ced6b
+	WORD $0x8b0b014a
+	WORD $0x8b050105
+	WORD $0xd35348a5
+	WORD $0x8b0a002e
+	WORD $0xf94801cb
+	WORD $0xf94805ca
+	WORD $0x8b050145
+	WORD $0x9e670086
+	WORD $0x9e670087
+	WORD $0x1e6708c6
+	WORD $0x9e6600ca
+	WORD $0x9e670146
+	WORD $0x9e670147
+	WORD $0x1e6708c6
+	WORD $0x9e6600cc
+	WORD $0x9e670180
+	WORD $0xd29a02ec
+	WORD $0xf2acf48c
+	WORD $0xf2c2222c
+	WORD $0xf2e7f02c
+	WORD $0x9e670181
+	WORD $0xd285722c
+	WORD $0xf2b9e2ec
+	WORD $0xf2caaaac
+	WORD $0xf2e7f4ac
+	WORD $0x9e670182
+	WORD $0x9e66002d
+	WORD $0x9e66004e
+	WORD $0x9e66000f
+	WORD $0x9e6701c0
+	WORD $0x9e670086
+	WORD $0x9e6701a7
+	WORD $0x1f4700c6
+	WORD $0x9e6600cc
+	WORD $0x9e6701e0
+	WORD $0x9e670181
+	WORD $0xd28a878c
+	WORD $0xf2aaaaac
+	WORD $0xf2caaaac
+	WORD $0xf2e7f8ac
+	WORD $0x9e670182
+	WORD $0x9280484c
+	WORD $0xf2e7fbec
+	WORD $0x9e670183
+	WORD $0x9e66004d
+	WORD $0x9e66006e
+	WORD $0x9e66000f
+	WORD $0x9e6701c0
+	WORD $0x9e670086
+	WORD $0x9e6701a7
+	WORD $0x1f4700c6
+	WORD $0x9e6600cc
+	WORD $0x9e6701e0
+	WORD $0x9e670182
+	WORD $0x9e670166
+	WORD $0x9e670087
+	WORD $0x1e6728c6
+	WORD $0x9e6600c4
+	WORD $0x9e66004d
+	WORD $0x9e66000f
+	WORD $0x9e670080
+	WORD $0x9e670146
+	WORD $0x9e6701a7
+	WORD $0x1f4700c6
+	WORD $0x9e6600c4
+	WORD $0x9e6701e0
+	WORD $0x9e66000c
+	WORD $0x9e66002d
+	WORD $0x9e66000f
+	WORD $0x9e670080
+	WORD $0x9e670186
+	WORD $0x9e6701a7
+	WORD $0x1f4700c6
+	WORD $0x9e6600c4
+	WORD $0x9e6701e0
+	WORD $0xf100fd3f
+	WORD $0x54000ae3
+	WORD $0x92610108
+	WORD $0xb5000208
+	WORD $0xd2e7e20f
+	WORD $0xcb0f00a5
+	WORD $0x9e66000f
+	WORD $0x9e6700a0
+	WORD $0x9e6700a6
+	WORD $0x9e670087
+	WORD $0x1f4700c6
+	WORD $0x9e6600c4
+	WORD $0x9e6701e0
+	WORD $0xd2efe005
+	WORD $0x9e6700a6
+	WORD $0x9e670087
+	WORD $0x1e6708c6
+	WORD $0x9e6600c4
+	WORD $0x1400004d
+	WORD $0xd2e7fc0f
+	WORD $0x8b0f00a5
+	WORD $0x9e6700a6
+	WORD $0x9e670087
+	WORD $0x1e6708c6
+	WORD $0x9e6600c9
+	WORD $0x9e6700a6
+	WORD $0x9e670127
+	WORD $0x1e6728c6
+	WORD $0x9e6600c4
+	WORD $0x9240f888
+	WORD $0xd2e7fe0a
+	WORD $0x9e670106
+	WORD $0x9e670147
+	WORD $0x1e6720c0
+	WORD $0x54000605
+	WORD $0xd2e7fe0a
+	WORD $0xd2800008
+	WORD $0x9e670086
+	WORD $0x9e670107
+	WORD $0x1e6720c0
+	WORD $0x54000065
+	WORD $0xd2f7fe08
+	WORD $0x14000002
+	WORD $0xaa0a03e8
+	WORD $0x9e6700a6
+	WORD $0x9e670087
+	WORD $0x1e6738c6
+	WORD $0x9e6600ca
+	WORD $0x9e670146
+	WORD $0x9e670127
+	WORD $0x1e6728c6
+	WORD $0x9e6600ca
+	WORD $0x9e670106
+	WORD $0x9e670087
+	WORD $0x1e6728c6
+	WORD $0x9e6600c9
+	WORD $0x9e670106
+	WORD $0x9e670127
+	WORD $0x1e6738c6
+	WORD $0x9e6600cb
+	WORD $0x9e670166
+	WORD $0x9e670087
+	WORD $0x1e6728c6
+	WORD $0x9e6600c4
+	WORD $0x9e670086
+	WORD $0x9e670147
+	WORD $0x1e6728c6
+	WORD $0x9e6600c4
+	WORD $0x9e670126
+	WORD $0x9e670087
+	WORD $0x1e6728c6
+	WORD $0x9e6600c4
+	WORD $0x9e670086
+	WORD $0x9e670107
+	WORD $0x1e6738c6
+	WORD $0x9e6600c4
+	WORD $0xd2800008
+	WORD $0x9e670086
+	WORD $0x9e670107
+	WORD $0x1e6720c0
+	WORD $0x54000041
+	WORD $0x924100a4
+	WORD $0xd2e00205
+	WORD $0x9e6700a6
+	WORD $0x9e670087
+	WORD $0x1e6708c6
+	WORD $0x9e6600c4
+	WORD $0x14000008
+	WORD $0x9e66000f
+	WORD $0x9e6700a0
+	WORD $0x9e6700a6
+	WORD $0x9e670087
+	WORD $0x1f4700c6
+	WORD $0x9e6600c4
+	WORD $0x9e6701e0
+	WORD $0x9240f885
+	WORD $0xd2effe0f
+	WORD $0xeb0f00bf
+	WORD $0x54000121
+	WORD $0xd2effe0f
+	WORD $0xeb0f00df
+	WORD $0x540000c0
+	WORD $0xd2effe0f
+	WORD $0xeb0f00ff
+	WORD $0x54000060
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xf940042e
+	WORD $0x8b0101ce
+	WORD $0x910021ce
+	WORD $0xd280022f
+	WORD $0xf90001cf
+	WORD $0xf90005c4
+	WORD $0xd61f0220
+	WORD $0xd28000cf
+	WORD $0xf2c0008f
+	WORD $0xf900802f
+	WORD $0x91001231
+	WORD $0xd61f0220
+	WORD $0xd28000cf
+	WORD $0xf2c0008f
+	WORD $0xf900802f
 	WORD $0x91001231
 	WORD $0xd61f0220
 	WORD $0x91001231

@@ -242,6 +242,12 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandArith, jitcore.Ops(a, b, c, uint8(op-bytecode.OpAdd)))
 	case bytecode.OpMod:
 		t.call(jitcore.HandArith, jitcore.Ops(a, b, c, 6))
+	case bytecode.OpPow:
+		// The kernel answers in out slot 0.
+		ok := t.enter(jitcore.HandPow, jitcore.Ops(a, b, c, 0))
+		t.handoff()
+		t.a.patchRel32At(ok, len(t.a.buf))
+		t.outSlotTo(a)
 	case bytecode.OpBitAnd, bytecode.OpBitOr, bytecode.OpBitXor, bytecode.OpShl, bytecode.OpShr, bytecode.OpUShr:
 		// Two Numbers whose truncations fit an int64, as the kernel takes them, inline; anything else
 		// through the kernel.
@@ -642,6 +648,9 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.recordCallee(b, t.site.Callee)
 		}
 		t.callFn(a, b, c)
+	case bytecode.OpCallSpread:
+		t.siteRecord(a)
+		t.callVia(jitcore.HandCallSpread, a, b, c)
 	case bytecode.OpStrCharCodeAt, bytecode.OpArrayPush, bytecode.OpIsArray, bytecode.OpIsInteger,
 		bytecode.OpIsFinite, bytecode.OpIsNaN, bytecode.OpMathFloor, bytecode.OpMathCeil, bytecode.OpMathTrunc,
 		bytecode.OpMathAbs, bytecode.OpMathSqrt, bytecode.OpMathRound:
@@ -693,6 +702,16 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0x41, 0xBA) // mov r10d, this's displacement
 		t.a.u32(slot(this))
 		t.call(jitcore.HandSuperCall, jitcore.Ops(a, b, c, 0))
+		t.superBind(a, this)
+	case bytecode.OpSuperCallSpread:
+		// d as OpSuperCall's; the arguments copied from slot a+1 on, at most c of them.
+		if d == 0 {
+			t.handoff()
+			break
+		}
+		t.a.emit(0x41, 0xBA) // mov r10d, this's displacement
+		t.a.u32(slot(this))
+		t.call(jitcore.HandSuperCallSpread, jitcore.Ops(a, b, c, 0))
 		t.superBind(a, this)
 	case bytecode.OpSpread:
 		t.call(jitcore.HandObjSpread, jitcore.Ops(a, b, c, 0))
@@ -779,7 +798,10 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpStrCall:
 		t.a.emit(0x44, 0x8B, 0x82) // mov r8d, [rdx+d]: the global box cache cell's ref
 		t.a.disp(u.GlobalCache*slotSize + payloadOff)
-		t.call(jitcore.HandStrCall, jitcore.Ops(a, b, c, 0))
+		ok := t.enter(jitcore.HandStrCall, jitcore.Ops(a, b, c, 0))
+		t.handoff()
+		t.a.patchRel32At(ok, len(t.a.buf))
+		t.outSlotTo(a)
 	case bytecode.OpSetGlobal, bytecode.OpSetGlobalLex:
 		// An assignment (c 1); a define or a hoist hands off.
 		if c != 1 {
@@ -1507,16 +1529,27 @@ func (t *tmpl) storeImm(disp uint32, imm uint32) {
 
 func (t *tmpl) storeKind(s uint32, kind uint32) { t.storeImm(s, kind) }
 
+// siteRecord moves the callee's record word1 to R10: the resume's offset in the code, and dst.
+func (t *tmpl) siteRecord(dst uint16) {
+	t.a.emit(0x49, 0xBA) // mov r10, imm64
+	t.edge(EdgeSite)
+	t.a.u32(uint32(dst))
+}
+
+// callVia calls by kernel k with no cache, R10 set (siteRecord): HandCall, or HandCallSpread, whose
+// arguments are the elements of the array in slot base+2.
+func (t *tmpl) callVia(k jitcore.HandKernel, dst, base, argc uint16) {
+	t.a.emit(0x45, 0x31, 0xE4) // xor r12d, r12d: no cache
+	t.call(k, jitcore.Ops(dst, base, argc, 0))
+	t.outSlotTo(dst)
+}
+
 // callFn calls the function in slot base+1 with this in slot base and the argc slots after it, its
 // result into slot dst.
 func (t *tmpl) callFn(dst, base, argc uint16) {
-	t.a.emit(0x49, 0xBA) // mov r10, the callee's record word1: the resume's offset in the code, and dst
-	t.edge(EdgeSite)
-	t.a.u32(uint32(dst))
+	t.siteRecord(dst)
 	if t.callSite == 0 {
-		t.a.emit(0x45, 0x31, 0xE4) // xor r12d, r12d: no cache
-		t.call(jitcore.HandCall, jitcore.Ops(dst, base, argc, 0))
-		t.outSlotTo(dst)
+		t.callVia(jitcore.HandCall, dst, base, argc)
 		return
 	}
 	// A callee the cache names, a JavaScript function whose object's flags carry its flat id, is
@@ -1634,7 +1667,8 @@ func (t *tmpl) superBind(a, this uint16) {
 func (t *tmpl) call(k jitcore.HandKernel, ops uint64) {
 	ok := t.enter(k, ops)
 	t.handoff()
-	if k == jitcore.HandCall || k == jitcore.HandConstruct || k == jitcore.HandSuperCall {
+	if k == jitcore.HandCall || k == jitcore.HandCallSpread || k == jitcore.HandConstruct || k == jitcore.HandSuperCall ||
+		k == jitcore.HandSuperCallSpread {
 		t.t.Resume = len(t.a.buf) // where the callee's return stub comes back to
 	}
 	t.a.patchRel32At(ok, len(t.a.buf))

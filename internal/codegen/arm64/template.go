@@ -231,6 +231,12 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandArith, jitcore.Ops(a, b, c, uint8(op-bytecode.OpAdd)))
 	case bytecode.OpMod:
 		t.call(jitcore.HandArith, jitcore.Ops(a, b, c, 6))
+	case bytecode.OpPow:
+		// The kernel answers in out slot 0.
+		ok := t.enter(jitcore.HandPow, jitcore.Ops(a, b, c, 0))
+		t.handoff()
+		t.a.patchBUncond(ok, len(t.a.buf))
+		t.outSlotTo(a)
 	case bytecode.OpBitAnd, bytecode.OpBitOr, bytecode.OpBitXor, bytecode.OpShl, bytecode.OpShr, bytecode.OpUShr:
 		// Two Numbers whose truncations fit an int64, as the kernel takes them, inline; anything else
 		// through the kernel.
@@ -574,6 +580,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.recordCallee(b, t.site.Callee)
 		}
 		t.callFn(a, b, c)
+	case bytecode.OpCallSpread:
+		t.callVia(jitcore.HandCallSpread, a, b, c)
 	case bytecode.OpStrCharCodeAt, bytecode.OpArrayPush, bytecode.OpIsArray, bytecode.OpIsInteger,
 		bytecode.OpIsFinite, bytecode.OpIsNaN, bytecode.OpMathFloor, bytecode.OpMathCeil, bytecode.OpMathTrunc,
 		bytecode.OpMathAbs, bytecode.OpMathSqrt, bytecode.OpMathRound:
@@ -623,6 +631,15 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		}
 		t.a.movImm64(11, uint64(t.slot(this)))
 		t.call(jitcore.HandSuperCall, jitcore.Ops(a, b, c, 0))
+		t.superBind(a, this)
+	case bytecode.OpSuperCallSpread:
+		// d as OpSuperCall's; the arguments copied from slot a+1 on, at most c of them.
+		if d == 0 {
+			t.handoff()
+			break
+		}
+		t.a.movImm64(11, uint64(t.slot(this)))
+		t.call(jitcore.HandSuperCallSpread, jitcore.Ops(a, b, c, 0))
 		t.superBind(a, this)
 	case bytecode.OpSpread:
 		t.call(jitcore.HandObjSpread, jitcore.Ops(a, b, c, 0))
@@ -711,7 +728,10 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.fwdTail(a)
 	case bytecode.OpStrCall:
 		t.ldrConstRef(15, u.GlobalCache) // the global box cache cell's ref
-		t.call(jitcore.HandStrCall, jitcore.Ops(a, b, c, 0))
+		ok := t.enter(jitcore.HandStrCall, jitcore.Ops(a, b, c, 0))
+		t.handoff()
+		t.a.patchBUncond(ok, len(t.a.buf))
+		t.outSlotTo(a)
 	case bytecode.OpSetGlobal, bytecode.OpSetGlobalLex:
 		// An assignment (c 1); a define or a hoist hands off.
 		if c != 1 {
@@ -1533,7 +1553,8 @@ func (t *tmpl) storeKind(s uint32, kind uint16) {
 // X30, which must still name the code that entered the native code.
 func (t *tmpl) call(k jitcore.HandKernel, ops uint64) {
 	ok := t.enter(k, ops)
-	if k == jitcore.HandCall || k == jitcore.HandConstruct || k == jitcore.HandSuperCall {
+	if k == jitcore.HandCall || k == jitcore.HandCallSpread || k == jitcore.HandConstruct || k == jitcore.HandSuperCall ||
+		k == jitcore.HandSuperCallSpread {
 		t.t.Resume = ok // the B the callee's return stub comes back to
 	}
 	t.handoff()
@@ -1570,16 +1591,26 @@ func (t *tmpl) enter(k jitcore.HandKernel, ops uint64) int {
 // callFn calls the function in slot base+1 with this in slot base and the argc slots after it, its
 // result into slot dst, which it leaves in the forward registers.
 func (t *tmpl) callFn(dst, base, argc uint16) {
+	t.callVia(jitcore.HandCall, dst, base, argc)
+}
+
+// callVia is callFn by kernel k: HandCall, or HandCallSpread, whose arguments are the elements of the
+// array in slot base+2 and which has no cache.
+func (t *tmpl) callVia(k jitcore.HandKernel, dst, base, argc uint16) {
 	t.t.Edges = append(t.t.Edges, TemplateEdge{Off: len(t.a.buf), Kind: EdgeSite})
 	t.a.movz(14, 0, 0)
 	t.a.movk(14, 0, 1)
 	t.a.movk(14, dst, 2)
-	t.a.movz(15, uint16(t.callSite), 0) // x15: the cache (0: none)
-	if t.callSite != 0 {
-		t.a.movk(15, uint16(t.callSite>>16), 1)
+	site := t.callSite
+	if k != jitcore.HandCall {
+		site = 0
+	}
+	t.a.movz(15, uint16(site), 0) // x15: the cache (0: none)
+	if site != 0 {
+		t.a.movk(15, uint16(site>>16), 1)
 		t.siteJump(base)
 	}
-	ok := t.enter(jitcore.HandCall, jitcore.Ops(dst, base, argc, 0))
+	ok := t.enter(k, jitcore.Ops(dst, base, argc, 0))
 	t.t.Resume = ok // the B the callee's return stub comes back to
 	t.handoff()
 	if t.ftail {

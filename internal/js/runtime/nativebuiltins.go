@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
@@ -60,7 +59,6 @@ var nativeBuiltins = []struct {
 	{"String.prototype", "trimStart", jitcore.HandStrTrimStart},
 	{"String.prototype", "trimEnd", jitcore.HandStrTrimEnd},
 	{"Object", "keys", jitcore.HandObjectKeys},
-	{"Array.prototype", "splice", jitcore.HandArraySplice},
 	{"String.prototype", "toUpperCase", jitcore.HandStrToUpper},
 	{"Number", "parseInt", jitcore.HandParseInt},
 	{"Array.prototype", "join", jitcore.HandArrayJoin},
@@ -174,40 +172,9 @@ func (vm *VM) installNativeBuiltins() error {
 	return nil
 }
 
-// armSplice gives the running realm's Array.prototype.splice its kernel's data, once, on its first call
-// in Go (so a program that never splices allocates nothing for it, as armKinds does): the array
-// slice fold's refs (bytecode.SliceRef*), %Array.prototype.slice% as a function, which keeps the data
-// cell's slots 16 bytes wide, and the others as Numbers, from which HandArraySplice re-reads the species
-// proof arraySpeciesDefaultFold reads. Until then, and in a realm whose row is not recorded, the kernel
-// hands every call off.
-func (vm *VM) armSplice() error {
-	if vm.spliceArmed {
-		return nil
-	}
-	vm.spliceArmed = true
-	holder, err := vm.globalProtoRef("Array.prototype")
-	if err != nil || holder == 0 {
-		return err
-	}
-	fn, ok, err := vm.ownHostFunc(holder, "splice", hostArraySplice)
-	if err != nil || !ok {
-		return err
-	}
-	data := make([]value.Value, bytecode.SliceRefSpecGetter+1)
-	for i := range data {
-		r := vm.foldRef(bytecode.FoldRefSlot(bytecode.FoldArraySlice, i))
-		if r == 0 {
-			return nil
-		}
-		data[i] = value.Number(float64(r))
-	}
-	data[bytecode.SliceRefMethod] = value.NewFunction(vm.foldRef(bytecode.FoldRefSlot(bytecode.FoldArraySlice, bytecode.SliceRefMethod)))
-	return vm.SetHostKernel(fn, jitcore.HandArraySplice, data)
-}
-
 // promiseResolveKernel gives the running realm's Promise.resolve its kernel (HandPromiseResolve), whose
 // data are the %Promise% it answers for and the realm's %Promise.prototype%, once, on its first call in
-// Go (so a program that never calls it allocates nothing for it at startup, as armSplice). A
+// Go (so a program that never calls it allocates nothing for it at startup). A
 // Promise.resolve replaced by then (the intrinsic called through a saved reference) is left alone
 // (ownHostFunc).
 func (vm *VM) promiseResolveKernel() error {
@@ -244,6 +211,10 @@ type speciesWatch struct {
 	abProto, abCtor, abGetter uint32
 	abProbe, abMirror         uint32
 	abArmed                   bool
+
+	arrProto, arrCtor, arrGetter uint32
+	arrProbe, arrMirror          uint32
+	arrArmed                     bool
 }
 
 // watchSpecies records the running realm's species protector, not armed yet.
@@ -253,6 +224,13 @@ func (vm *VM) watchSpecies() {
 		return
 	}
 	w := speciesWatch{objs: [3]uint32{vm.taProtos[value.TAUint8], vm.taCtors[value.TAUint8], ta}, protos: vm.taProtos, ctors: vm.taCtors}
+	if ac := vm.arrayIntrinsicCtor; ac != 0 {
+		if cell, off, flags, found := vm.ownEntry(ac, vm.symSpecies); found && flags&value.PropAccessor != 0 {
+			if g := vm.accessorGetter(vm.entryPayload(cell, off)); g.IsFunction() {
+				w.arrProto, w.arrCtor, w.arrGetter = vm.arrayProto, ac, g.Ref()
+			}
+		}
+	}
 	if cell, off, flags, found := vm.ownEntry(ta, vm.symSpecies); found && flags&value.PropAccessor != 0 {
 		if g := vm.accessorGetter(vm.entryPayload(cell, off)); g.IsFunction() {
 			w.getter = g.Ref()
@@ -305,6 +283,42 @@ func (vm *VM) tripAB(w *speciesWatch) {
 	if w.abMirror != 0 {
 		vm.writeU32(w.abMirror, int(value.RealmABSpeciesSlot)*4, 0)
 		w.abMirror = 0
+	}
+}
+
+// armArray arms the running realm's Array species protector (V8's ArraySpeciesProtector), once: it
+// stands while %Array.prototype%'s constructor is %Array% and %Array%'s @@species is the getter
+// installed with it, neither object changed by a define or a delete.
+func (vm *VM) armArray() {
+	for i := range vm.speciesWatches {
+		w := &vm.speciesWatches[i]
+		if w.arrProto != vm.arrayProto || w.arrArmed || w.arrGetter == 0 || vm.realmProtoMirrorRef == 0 {
+			continue
+		}
+		w.arrArmed = true
+		cell, off, flags, found := vm.ownEntry(w.arrProto, vm.ctorKeyRef())
+		if !found || flags&(value.PropAccessor|value.PropDeleted) != 0 || vm.entryRaw(cell, off) != value.NewFunction(w.arrCtor) {
+			return
+		}
+		sCell, sOff, sFlags, found := vm.ownEntry(w.arrCtor, vm.symSpecies)
+		if !found || sFlags&value.PropAccessor == 0 || vm.accessorGetter(vm.entryPayload(sCell, sOff)) != value.NewFunction(w.arrGetter) {
+			return
+		}
+		vm.setObjFlag(w.arrProto, value.ObjWatched)
+		vm.setObjFlag(w.arrCtor, value.ObjWatched)
+		w.arrProbe = cell + uint32(off)
+		vm.watchEntry(w.arrProbe)
+		w.arrMirror = vm.realmProtoMirrorRef
+		vm.writeU32(w.arrMirror, int(value.RealmArraySpeciesSlot)*4, 1)
+		return
+	}
+}
+
+// tripArray clears w's Array word, so the generated kernels ask Go for every array's species.
+func (vm *VM) tripArray(w *speciesWatch) {
+	if w.arrMirror != 0 {
+		vm.writeU32(w.arrMirror, int(value.RealmArraySpeciesSlot)*4, 0)
+		w.arrMirror = 0
 	}
 }
 
@@ -364,6 +378,9 @@ func (vm *VM) noteSpeciesEntry(a uint32) {
 		if w.abMirror != 0 && a == w.abProbe {
 			vm.tripAB(w)
 		}
+		if w.arrMirror != 0 && a == w.arrProbe {
+			vm.tripArray(w)
+		}
 	}
 }
 
@@ -384,6 +401,9 @@ func (vm *VM) noteSpeciesObject(objRef uint32) {
 		}
 		if w.abMirror != 0 && (objRef == w.abProto || objRef == w.abCtor) {
 			vm.tripAB(w)
+		}
+		if w.arrMirror != 0 && (objRef == w.arrProto || objRef == w.arrCtor) {
+			vm.tripArray(w)
 		}
 	}
 }

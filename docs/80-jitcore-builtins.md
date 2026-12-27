@@ -200,7 +200,12 @@ array) is the callback's first operand, which the runner roots and the next run 
 slice, concat, flat and join check that the answer is the plain array the species names
 (`CallArraySpecies`, `CallConcatPlain`), copy in machine code, and give anything else to
 `CallArraySliceGeneric`, `CallArraySpeciesNew` with `CallConcatItem`, `CallArrayFlatGeneric`,
-`CallArrayJoin` (the spec's steps over the receiver); Array.of makes its array by `CallArrayOfCreate`
+`CallArrayJoin` (the spec's steps over the receiver); slice, flat and splice take the species as proven, with no
+callback, while the realm's Array species protector (`value.RealmArraySpeciesSlot`, armed by the first
+species question Go answers, cleared by a define or a delete on %Array.prototype% or %Array%) stands
+for an array with no own properties over %Array.prototype%. splice moves, inserts and copies out the
+removed elements of a dense array of plain elements in place, and declines anything else to the Go
+builtin. Array.of makes its array by `CallArrayOfCreate`
 and fills it in place or by `CallArrayCreateData`. join writes strings, integers below 2^53, booleans, null
 and undefined itself; a piece that could meet another as the halves of a pair (a 0xED byte at its edge)
 is the generic join's, as the answer is made canonical.

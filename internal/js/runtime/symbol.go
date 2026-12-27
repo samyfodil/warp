@@ -277,6 +277,7 @@ func (vm *VM) installSymbol() error {
 		}
 		if name == "iterator" {
 			vm.symIterator = s.Ref()
+			vm.mem.WriteUint32(mem.HdrIteratorSym, vm.symIterator)
 		}
 		if name == "asyncIterator" {
 			vm.symAsyncIterator = s.Ref()

@@ -83,6 +83,10 @@ func (vm *VM) legacyArguments(fn value.Value) (value.Value, error) {
 // call found, it is the parameters.
 func (vm *VM) passedArguments(act traceFrame, fn value.Value, p *bytecode.FuncProto) []value.Value {
 	if caller, cfn, cip, _, ok := vm.frameCaller(act.frame, act.fn, act.native); ok {
+		if vm.isKernelCont(cfn) {
+			_, _, args := vm.kernelContParts(caller)
+			return args
+		}
 		return vm.callSiteArguments(caller, cfn, cip, fn)
 	}
 	for i := len(vm.entryArgs) - 1; i >= 0; i-- {
