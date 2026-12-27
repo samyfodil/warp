@@ -22,7 +22,7 @@ func TestPyTemplatesFar(t *testing.T) {
 	if _, ok := b.PyCallTemplate(bytecode.OpPyCall, far+5, 2, 2, 0, 0, nil); ok {
 		t.Error("call into a far slot")
 	}
-	if _, ok := b.PyReturnTemplate(far, far+1); ok {
+	if _, ok := b.PyReturnTemplate(far, far+1, false); ok {
 		t.Error("return of a far slot")
 	}
 	if _, ok := b.PyProgGlobalTemplate(3, nil, 64, 0, 0); !ok {

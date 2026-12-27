@@ -70,17 +70,95 @@ func (b *TemplateBuf) PyCallKwTemplate(x, y, z uint16, pc uint32, nlocals uint16
 // call template pushed lets go of its registers, but for a, whose reference goes to the caller in the
 // out slot, pops itself and jumps to the caller's continuation; a frame Go entered returns to Go
 // (returned), which takes the result and lets go of the registers as the interpreter's return does.
-func (b *TemplateBuf) PyReturnTemplate(a, numRegs uint16) (Template, bool) {
+func (b *TemplateBuf) PyReturnTemplate(a, numRegs uint16, gen bool) (Template, bool) {
 	if a >= numRegs {
 		return Template{}, false
 	}
 	t := b.reset()
-	t.pyReturn(a, numRegs)
+	t.pyReturn(a, numRegs, gen)
 	if t.a.far {
 		return Template{}, false
 	}
 	t.finish()
 	return t.t, true
+}
+
+// PyYieldTemplate is amd64's: OpPyYield a, b, c, instruction pc of a function of numRegs registers. A
+// frame Go entered exits to Go's yield (returned); a plain generator's frame machine code resumed,
+// where no handler is installed (park), parks (pyPark). Anything else hands off.
+func (b *TemplateBuf) PyYieldTemplate(a, v, c uint16, pc uint32, numRegs uint16, park bool) (Template, bool) {
+	if a >= numRegs || v >= numRegs {
+		return Template{}, false
+	}
+	t := b.reset()
+	t.ldrWAt(9, regArena, mem.HdrPyDepth)
+	nested := len(t.a.buf)
+	t.a.emit32(0x35000000 | 9) // cbnz w9: a frame machine code pushed
+	t.returned()
+	t.a.patchCbz(nested, len(t.a.buf))
+	if park && c == 0 {
+		t.pyPark(a, v, pc, numRegs)
+	}
+	t.handoff()
+	if t.a.far {
+		return Template{}, false
+	}
+	t.t.Code = t.a.buf
+	return t.t, true
+}
+
+// pyPark is PyYieldTemplate's park of a frame machine code resumed: slot b's value counted one more
+// for the out slot, then pyParkFrame. Its checks join the handoff after it with nothing changed.
+func (t *tmpl) pyPark(a, v uint16, pc uint32, numRegs uint16) {
+	var s pySlow
+	t.ldrWAt(9, regWindow, uint32(numRegs)*16+mem.PyRecGenOff)
+	s.cbs = append(s.cbs, len(t.a.buf))
+	t.a.emit32(0x34000000 | 9) // cbz w9: no generator's frame
+	t.ldrAbs(9, regWindow, t.slot(v))
+	t.ldrAbs(11, regWindow, t.slot(v)+payloadOff)
+	t.pyIncRef(9, 11, &s)
+	t.pyParkFrame(a, pc+1, value.GenSuspended, numRegs, 9, 11, func() {
+		// The next instruction's code offset, the low word of the exit code the linker patches in.
+		t.t.Exits = append(t.t.Exits, len(t.a.buf))
+		t.a.movImm64Full(15, 0)
+	})
+	t.pyLand(&s)
+}
+
+// pyParkFrame is amd64's: the frame of numRegs registers machine code resumed parked for the
+// generator its record names, the code offset native leaves in W15, the value of kind X k and payload
+// X p, one reference, into the out slot, and the frame popped back to the resume's continuation. It
+// uses X10 and X13 to X15.
+func (t *tmpl) pyParkFrame(a uint16, at, state uint32, numRegs uint16, k, p byte, native func()) {
+	meta := uint32(numRegs) * 16
+	t.ldrWAt(13, regWindow, meta+mem.PyRecGenOff)
+	t.a.addX(13, regArena, 13)
+	t.ldrWAt(13, 13, mem.CellHeaderSize+value.ObjInternalOff)
+	t.a.addX(13, regArena, 13) // the generator's cell
+	t.ldrWAt(14, 13, mem.CellHeaderSize+value.GenFrameOff)
+	t.a.addX(14, regArena, 14)
+	t.a.emit32(0x91000000 | mem.CellHeaderSize<<10 | 14<<5 | 14) // add x14, x14, #CellHeaderSize: its parked registers
+	for i := range numRegs {
+		t.a.emit32(0x3DC00000 | t.slot(i)/16<<10 | uint32(regWindow)<<5) // ldr q0, [x0, i]
+		t.a.emit32(0x3D800000 | t.slot(i)/16<<10 | 14<<5)                // str q0, [x14, i]
+	}
+	cell := func(off, x uint32) {
+		r := byte(31) // wzr
+		if x != 0 {
+			r = 10
+			t.a.movImm64(10, uint64(x))
+		}
+		t.strWAt(r, 13, mem.CellHeaderSize+off)
+	}
+	cell(value.GenPcOff, at)
+	cell(value.GenYieldOff, uint32(a))
+	cell(value.GenHandlerSPOff, 0)
+	cell(value.GenHandlersOff, 0)
+	native()
+	t.strWAt(15, 13, mem.CellHeaderSize+value.GenNativeOff)
+	cell(value.GenStateOff, state)
+	t.a.emit32(0xA9000000 | uint32(p)<<10 | regWindow<<5 | uint32(k)) // stp k, p, [x0]: the out slot
+	t.pyPop(regWindow, meta)
 }
 
 // pyCallExits is a call template's branches to its handoff (its TBZs and TBNZs apart) and its ADRs
@@ -325,15 +403,49 @@ func (b *TemplateBuf) PyGoEntry(n uint16) []byte {
 	return t.a.buf
 }
 
-// NewPyGoEntry is the code of the Go entries (PyGoEntry), the one of n arguments at offs[n].
+// PyGoGenEntry is amd64's: Go's way into a generator's step in machine code, the generator in slot 1
+// of the window in X0. It exits PyGoEntryDone once the step yielded or returned, its value in the out
+// slot (unbound: None returned), or PyGoEntryDeclined with the frame pushed.
+func (b *TemplateBuf) PyGoGenEntry() []byte {
+	t := b.reset()
+	t.a.emit32(0xCB000000 | regArena<<16 | regWindow<<5 | 17)                  // sub x17, x0, x1
+	t.a.emit32(0xD1000000 | mem.FrameHeaderSize<<10 | 17<<5 | 17)              // sub x17, x17, #8: the frame
+	t.a.emit32(0xB8000000 | 0x1F8<<12 | regWindow<<5 | 17)                     // stur w17, [x0, #-8]: prevSP
+	t.a.movz(16, 2, 0)                                                         // movz w16, #2
+	t.a.emit32(0xB8000000 | 0x1FC<<12 | regWindow<<5 | 16)                     // stur w16, [x0, #-4]: numSlots
+	t.a.emit32(0x91000000 | (mem.FrameHeaderSize+2*slotSize)<<10 | 17<<5 | 16) // add x16, x17, #the frame's size
+	t.a.strX(16, regArena, mem.HdrStackSP)
+	t.a.movImm64(16, 0xFFFFFFFF<<32)             // Go's caller sentinel
+	t.a.emit32(0xAA000000 | 17<<16 | 16<<5 | 16) // orr x16, x16, x17
+	t.a.strX(16, regArena, mem.HdrCurrent)
+	t.a.emit32(0xA9000000 | 31<<10 | regWindow<<5 | 31) // stp xzr, xzr, [x0]
+	t.ldrAbs(4, regWindow, t.slot(1)+payloadOff)
+	t.a.movImm64(6, 0) // no instruction of Go's
+	t.ldrAbs(16, regArena, mem.HdrJitCore)
+	t.ldrAbs(16, 16, uint32(8*jitcore.HandIndex(jitcore.HandPyGenResume)))
+	t.a.emit32(0x10000000 | 2<<5 | 17) // adr x17, the B two instructions on
+	t.a.emit32(0xD61F0000 | 16<<5)     // br x16
+	cont := t.a.bUncond()
+	t.a.movImm64(0, PyGoEntryDeclined) // a decline comes back 4 bytes past the return address
+	t.a.emit32(0xD65F03C0)             // ret
+	t.a.patchBUncond(cont, len(t.a.buf))
+	t.a.movImm64(0, PyGoEntryDone)
+	t.a.emit32(0xD65F03C0) // ret
+	return t.a.buf
+}
+
+// NewPyGoEntry is the code of the Go entries (PyGoEntry), the one of n arguments at offs[n], and the
+// generator's step (PyGoGenEntry) at offs[PyGoEntryMax+1].
 func NewPyGoEntry() (c *CompiledFn, offs []int, err error) {
 	var b TemplateBuf
 	var code []byte
-	offs = make([]int, PyGoEntryMax+1)
-	for n := range offs {
+	offs = make([]int, PyGoEntryMax+2)
+	for n := range PyGoEntryMax + 1 {
 		offs[n] = len(code)
 		code = append(code, b.PyGoEntry(uint16(n))...)
 	}
+	offs[PyGoEntryMax+1] = len(code)
+	code = append(code, b.PyGoGenEntry()...)
 	c, err = NewBaselineFn(code, nil, nil, 0, 0)
 	return c, offs, err
 }
@@ -919,12 +1031,22 @@ func (t *tmpl) pyIncRefLive(k, p byte) {
 //
 // Registers: X3 the register being let go of, X4 the registers' end, X5 slot a, X6 where a release
 // stopped.
-func (t *tmpl) pyReturn(a, numRegs uint16) {
+func (t *tmpl) pyReturn(a, numRegs uint16, gen bool) {
 	var s pySlow
 	t.ldrWAt(9, regArena, mem.HdrPyDepth)
 	goFrame := len(t.a.buf)
 	t.a.emit32(0x34000000 | 9) // cbz w9: a frame of Go's
 	meta := uint32(numRegs) * 16
+	if gen {
+		// A generator's frame machine code resumed (its record names the generator) returning None
+		// ends the resume; any other return is Go's.
+		t.ldrWAt(9, regWindow, meta+mem.PyRecGenOff)
+		s.cbs = append(s.cbs, len(t.a.buf))
+		t.a.emit32(0x34000000 | 9) // cbz w9
+		t.ldrAbs(9, regWindow, t.slot(a))
+		t.a.cmpXImm(9, uint32(model.KNone))
+		s.conds = append(s.conds, t.a.bCond(condNE))
+	}
 	bounds := func() {
 		t.a.movImm64(4, uint64(meta))
 		t.a.addX(4, regWindow, 4)
@@ -1054,19 +1176,40 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 		t.a.patchBUncond(t.a.bUncond(), cloop)
 		t.pyHandoff(&s)
 	})
-	if a != 0 {
+	switch {
+	case gen:
+		// The generator is done: the out slot unbound says so to the resume's continuation, slot a's
+		// None needing no release.
+		t.a.emit32(0xA9000000 | 31<<10 | regWindow<<5 | 31) // stp xzr, xzr, [x0]
+		t.ldrWAt(9, regWindow, meta+mem.PyRecGenOff)
+		t.a.addX(9, regArena, 9)
+		t.ldrWAt(9, 9, mem.CellHeaderSize+value.ObjInternalOff)
+		t.a.addX(9, regArena, 9)
+		t.a.movImm64(10, uint64(value.GenCompleted))
+		t.strWAt(10, 9, mem.CellHeaderSize+value.GenStateOff)
+	case a != 0:
 		// Two words, as the slot was written: a 16-byte load of them would wait for both stores.
 		t.ldrAbs(9, regWindow, t.slot(a))
 		t.ldrAbs(11, regWindow, t.slot(a)+payloadOff)
 		t.a.emit32(0xA9000000 | 11<<10 | regWindow<<5 | 9) // stp x9, x11, [x0]: the out slot
 	}
-	// Pop: the stack pointer back to the frame; HdrCurrent, the depth, the window and the constant
-	// pool the caller's, from the call record past the registers: X4 when they were let go of in a
-	// loop, which the unrolled releases do not set.
+	// Pop: the call record past the registers is at X4 when they were let go of in a loop, which the
+	// unrolled releases do not set.
 	rec, recOff := byte(4), uint32(0)
 	if unrolled {
 		rec, recOff = regWindow, meta
 	}
+	t.pyPop(rec, recOff)
+	t.pyHandoff(&s)
+	t.a.patchCbz(goFrame, len(t.a.buf))
+	t.returned()
+	t.coldTail()
+}
+
+// pyPop pops the frame a call template or a generator's resume pushed, its call record at [X rec +
+// recOff]: the stack pointer back to the frame; HdrCurrent, the depth, the window and the constant
+// pool the caller's, from the record; and a jump to the caller's continuation.
+func (t *tmpl) pyPop(rec byte, recOff uint32) {
 	t.a.emit32(0xCB000000 | regArena<<16 | regWindow<<5 | 9)    // sub x9, x0, x1
 	t.a.emit32(0xD1000000 | mem.FrameHeaderSize<<10 | 9<<5 | 9) // sub x9, x9, #frameHeaderSize
 	t.strAt(9, regArena, mem.HdrStackSP)
@@ -1082,9 +1225,6 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 	t.a.addX(regWindow, regArena, 11)                               // add x0, x1, x11
 	t.a.emit32(0x91000000 | mem.FrameHeaderSize<<10 | regWindow<<5) // add x0, x0, #frameHeaderSize
 	t.a.emit32(0xD61F0000 | 9<<5)                                   // br x9
-	t.a.patchCbz(goFrame, len(t.a.buf))
-	t.returned()
-	t.coldTail()
 }
 
 // pyNewInstance makes the instance of the class in slot b from its construct plan, in the jitcore

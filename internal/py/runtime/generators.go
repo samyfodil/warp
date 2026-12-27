@@ -1,7 +1,10 @@
 package runtime
 
 import (
+	"unsafe"
+
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
@@ -28,6 +31,10 @@ type yieldSignal struct {
 	from    bool
 	wrapped bool // an async generator's yield, as opposed to an await's suspension
 	jumped  bool // a trace function moved the frame at its yield (pc is where to)
+	// native is the code offset machine code resumes the generator at (value.GenNativeOff), 0 for none:
+	// a plain generator's yield with a template, in code the frame ran, with no handler installed.
+	native uint32
+	dst    uint16 // the yield's register, which the resume's value goes in (with native)
 }
 
 func (*yieldSignal) Error() string { return "py: yield outside a generator" }
@@ -160,6 +167,10 @@ func (r *Runtime) suspend(g Value, ref mem.Ref, frame mem.Ref, y *yieldSignal, h
 		}
 	}
 	r.m.WriteU32(ref, value.GenPcOff, uint32(y.pc))
+	r.m.WriteU32(ref, value.GenNativeOff, y.native)
+	if y.native != 0 {
+		r.m.WriteU32(ref, value.GenYieldOff, uint32(y.dst))
+	}
 	r.m.WriteU32(ref, value.GenHandlerSPOff, uint32(len(hs)))
 	r.m.WriteU32(ref, value.GenHandlersOff, uint32(hands))
 	// The parked registers and the handler records are traced through this cell (markGen).
@@ -234,6 +245,11 @@ func (r *Runtime) resumeStep(g, sent Value, thrown error, step *delegateStep) (V
 		}
 		if sent.Kind != model.KNone {
 			return Value{}, false, false, raise("TypeError", "can't send non-None value to a just-started %s", genKindName(g))
+		}
+	}
+	if state == genSuspended && thrown == nil && step == nil && sent.Kind == model.KNone && g.Kind == model.KGen {
+		if v, done, ok, err := r.genIn(g); ok {
+			return v, done, false, err
 		}
 	}
 	fi := r.genFunc(ref)
@@ -568,4 +584,104 @@ func (r *Runtime) throwSignature(args []Value, name string) error {
 		return nil
 	}
 	return r.warn("DeprecationWarning", "the (type, exc, tb) signature of "+name+"() is deprecated, use the single-arg signature instead.")
+}
+
+// genIn is resume's next() of plain generator g made in machine code (load.NewPyGoEntry's generator
+// step, jitcore's HandPyGenResume), when g is parked where its code resumes it and nothing is due that
+// the interpreter sees to first: the value the step yielded, or done when the generator returned
+// None. A step whose code exits goes on in Go (genInExit). ok is false, with nothing done, when the
+// code declines.
+func (r *Runtime) genIn(g Value) (v Value, done, ok bool, err error) {
+	if r.goGenOff < 0 || r.tracers != 0 || len(r.zero) != 0 || r.zeroKept != 0 || r.zeroDue ||
+		r.m.Attention() != 0 && (r.m.InterruptRequested() || r.switchOrGCDue()) {
+		return Value{}, false, false, nil
+	}
+	if r.m.ReadU32(r.genCell(g), value.GenNativeOff) == 0 {
+		return Value{}, false, false, nil
+	}
+	base := unsafe.Pointer(unsafe.SliceData(r.m.Bytes()))
+	stage := uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackSP)))
+	if stage+mem.FrameHeaderSize+2*mem.SlotSize > uintptr(*(*uint64)(unsafe.Add(base, mem.HdrStackLimit))) {
+		return Value{}, false, false, nil
+	}
+	w := unsafe.Add(base, stage+mem.FrameHeaderSize)
+	*(*Value)(unsafe.Add(w, mem.SlotSize)) = g
+	*(*uint64)(unsafe.Add(base, mem.HdrPyDepth)) = uint64(max(r.recursionLimit()-len(r.frames), 0)) << 32
+	r.Stats.Entries++
+	r.m.SetInlineFree(r.inlineDeaths())
+	exit := load.EnterHooked(r.goCode, r.goGenOff, (*uint64)(w), (*byte)(base), (*uint64)(base), &r.hook)
+	if exit != load.PyGoEntryDone {
+		return r.genInExit(g, mem.Ref(stage), exit)
+	}
+	// The step's value, one reference, in the out slot past the stage: the generator's parked
+	// registers hold it too, as a yield Go steps leaves it.
+	r.Stats.GoEntered++
+	base = unsafe.Pointer(unsafe.SliceData(r.m.Bytes()))
+	*(*uint64)(unsafe.Add(base, mem.HdrStackSP)) = uint64(stage)
+	v = *(*Value)(unsafe.Add(base, stage+2*mem.FrameHeaderSize+2*mem.SlotSize))
+	if v.Kind == 0 {
+		return None, true, true, nil
+	}
+	if mayCount(v.Kind) {
+		r.decRef(v)
+	}
+	return v, false, true, nil
+}
+
+// genInExit is genIn's way on from an exit of its code other than the step's end: a decline, or an
+// exit in the generator's frame or one it pushed, which then becomes the activation Go entered, one
+// frame less deep, and runs on in Go as resumeIn's does.
+func (r *Runtime) genInExit(g Value, stage mem.Ref, exit uint64) (Value, bool, bool, error) {
+	if exit == load.PyGoEntryDeclined || uint32(r.m.ReadUint64(mem.HdrPyDepth)) == 0 {
+		r.m.PopFrame(stage)
+		return Value{}, false, false, nil
+	}
+	r.Stats.GoEntered++
+	w := r.m.ReadUint64(mem.HdrCurrent)
+	frame, fi := mem.Ref(uint32(w)), int(w>>32)
+	for {
+		c := r.m.ReadUint64(r.recordAt(frame, fi) + mem.PyRecCallerOff)
+		if mem.Ref(uint32(c)) == stage {
+			break
+		}
+		frame, fi = mem.Ref(uint32(c)), int(c>>32)
+	}
+	r.m.WriteUint64(mem.HdrPyDepth, r.m.ReadUint64(mem.HdrPyDepth)-1)
+	ref := r.genCell(g)
+	fi = r.genFunc(ref)
+	fn := r.get(mem.Ref(r.m.ReadU32(ref, value.GenFrameOff)), int(r.fn(fi).NumRegs))
+	top := len(r.frames)
+	if top == cap(r.frames) {
+		r.frames = append(r.frames, activeFrame{})
+	}
+	r.frames = r.frames[:top+1]
+	f := &r.frames[top]
+	*f = activeFrame{frame: frame, fi: fi, globals: r.fnGlobals(fn), builtins: r.fnBuiltins(fn)}
+	r.holdRecord(f)
+	r.genLive = append(r.genLive, genLive{ref, frame})
+	u := r.unitOf(fi)
+	n := u.nats[fi-u.base]
+	roots, pend := len(r.roots), len(r.pend)
+	h, _, err := r.runNativeFrom(n, u, frame, 0, exit)
+	at := h
+	if err != nil {
+		at = r.frames[top].pc
+	} else {
+		if len(r.roots) != roots {
+			r.dropRoots(roots)
+		}
+		if len(r.pend) != pend {
+			r.dropPending(pend)
+		}
+	}
+	hs := r.takeHandlers()
+	if n.hmap != nil {
+		hs = n.handlersAt(hs, at)
+	}
+	v, err := r.resumeMarked(fi, frame, at, &hs, err, roots)
+	v, done, err := r.genStepEnded(g, frame, v, err, hs)
+	r.putHandlers(hs)
+	r.popFrameRegs(frame, int(r.fn(fi).NumRegs))
+	r.m.PopFrame(stage)
+	return v, done, true, err
 }

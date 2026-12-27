@@ -86,14 +86,88 @@ func (b *TemplateBuf) PyCallKwTemplate(x, y, z uint16, pc uint32, nlocals uint16
 // pushed (mem.HdrPyDepth above zero) lets go of its registers, slot a's reference moving to the out
 // slot, pops and goes back to its caller's continuation; a frame Go entered returns to Go (returned),
 // which takes the result and lets go of the registers as the interpreter's return does.
-func (b *TemplateBuf) PyReturnTemplate(a, numRegs uint16) (Template, bool) {
+func (b *TemplateBuf) PyReturnTemplate(a, numRegs uint16, gen bool) (Template, bool) {
 	if a >= numRegs {
 		return Template{}, false
 	}
 	t := b.reset()
-	t.pyReturn(a, numRegs)
+	t.pyReturn(a, numRegs, gen)
 	t.finish()
 	return t.t, true
+}
+
+// PyYieldTemplate is OpPyYield a, b, c, instruction pc of a function of numRegs registers. A frame Go
+// entered (mem.HdrPyDepth zero) exits to Go's yield (returned), which suspends the generator; a plain
+// generator's frame machine code resumed (jitcore's HandPyGenResume), where no handler is installed
+// (park), parks: its registers back in the generator's parked window, the resume point and its code
+// offset (value.GenNativeOff) on the generator, slot b's value counted one more in the out slot, and
+// back to the resume's continuation. Anything else hands off.
+func (b *TemplateBuf) PyYieldTemplate(a, v, c uint16, pc uint32, numRegs uint16, park bool) (Template, bool) {
+	if a >= numRegs || v >= numRegs {
+		return Template{}, false
+	}
+	t := b.reset()
+	t.pcMem(false, []byte{0x83}, 7, pcRSI, mem.HdrPyDepth) // cmp dword [depth], 0
+	t.a.emit(0)
+	nested := t.a.jLongCond(0x85)
+	t.returned()
+	t.a.patchRel32At(nested, t.a.label())
+	if park && c == 0 {
+		t.pyPark(a, v, pc, numRegs)
+	}
+	t.handoff()
+	t.t.Code = t.a.buf
+	return t.t, true
+}
+
+// pyPark is PyYieldTemplate's park of a frame machine code resumed; its checks join the handoff after
+// it with nothing changed.
+func (t *tmpl) pyPark(a, v uint16, pc uint32, numRegs uint16) {
+	var slow []int
+	t.pcMem(false, []byte{0x83}, 7, pcRDI, slot(numRegs)+mem.PyRecGenOff) // cmp dword [record gen], 0
+	t.a.emit(0)
+	slow = append(slow, t.a.jLongCond(0x84))
+	t.pyLoadReg(pcRAX, slot(v))
+	t.pyLoadReg(pcR8, slot(v)+payloadOff)
+	t.pyIncRef(pcRAX, pcR8, pcR11, &slow)
+	t.pyParkFrame(a, pc+1, value.GenSuspended, numRegs, pcRAX, pcR8, func() {
+		// The next instruction's code offset, the low word of the exit code the linker patches in.
+		t.a.emit(0x48, 0xB9) // mov rcx, the exit code
+		t.t.Exits = append(t.t.Exits, len(t.a.buf))
+		t.a.u64(0)
+	})
+	t.patchAll(slow)
+}
+
+// pyParkFrame parks the frame of numRegs registers machine code resumed (jitcore's HandPyGenResume)
+// for the generator its record names: the registers moved back to its parked window, the resume
+// point at, the yield's register a, no handlers, the code offset native leaves in ECX and state on
+// the generator; the value of kind register k and payload register p, one reference, into the out
+// slot; the frame popped back to the resume's continuation.
+func (t *tmpl) pyParkFrame(a uint16, at, state uint32, numRegs uint16, k, p byte, native func()) {
+	t.pcMem(false, []byte{0x8B}, pcR9, pcRDI, slot(numRegs)+mem.PyRecGenOff)                      // mov r9d, [record gen]
+	t.pyArenaMem(false, []byte{0x8B}, pcR9, pcRSI, pcR9, mem.CellHeaderSize+value.ObjInternalOff) // its cell
+	t.pyArenaMem(false, []byte{0x8B}, pcRBX, pcRSI, pcR9, mem.CellHeaderSize+value.GenFrameOff)   // mov ebx, its parked window
+	for i := range numRegs {
+		t.a.emit(0xF3, 0x0F, 0x6F, 0x87) // movdqu xmm0, [rdi+i]
+		t.a.u32(slot(i))
+		t.a.emit(0xF3)
+		t.pyArenaMem(false, []byte{0x0F, 0x7F}, 0, pcRSI, pcRBX, mem.CellHeaderSize+slot(i)) // movdqu [window i], xmm0
+	}
+	cell := func(off uint32, x uint32) {
+		t.pyArenaMem(false, []byte{0xC7}, 0, pcRSI, pcR9, mem.CellHeaderSize+off)
+		t.a.u32(x)
+	}
+	cell(value.GenPcOff, at)
+	cell(value.GenYieldOff, uint32(a))
+	cell(value.GenHandlerSPOff, 0)
+	cell(value.GenHandlersOff, 0)
+	native()
+	t.pyArenaMem(false, []byte{0x89}, pcRCX, pcRSI, pcR9, mem.CellHeaderSize+value.GenNativeOff)
+	cell(value.GenStateOff, state)
+	t.pyStoreReg(k, 0) // the out slot
+	t.pyStoreReg(p, payloadOff)
+	t.pyPop(numRegs)
 }
 
 // pcMem emits op of register r and the operand [base+disp32], 64 bits wide when w.
@@ -736,10 +810,22 @@ func (t *tmpl) pyNewInstance(b uint16, slow *[]int) {
 // (PyDrop); any other last
 // reference, or a tuple the kernel leaves, empties the registers let go of before it and hands the
 // return off, Go's return letting go of the rest.
-func (t *tmpl) pyReturn(a, numRegs uint16) {
+func (t *tmpl) pyReturn(a, numRegs uint16, gen bool) {
 	t.pcMem(false, []byte{0x83}, 7, pcRSI, mem.HdrPyDepth) // cmp dword [depth], 0
 	t.a.emit(0)
 	goFrame := t.a.jLongCond(0x84)
+	var plain []int
+	if gen {
+		// A generator's frame machine code resumed (its record names the generator) returning None
+		// ends the resume; any other return is Go's.
+		t.pcMem(false, []byte{0x83}, 7, pcRDI, slot(numRegs)+mem.PyRecGenOff) // cmp dword [record gen], 0
+		t.a.emit(0)
+		plain = append(plain, t.a.jLongCond(0x84))
+		t.a.emit(0x48, 0x81, 0xBF) // cmp qword [rdi+a kind], KNone
+		t.a.u32(slot(a))
+		t.a.u32(uint32(model.KNone))
+		plain = append(plain, t.a.jLongCond(0x85))
+	}
 	if numRegs > 1 {
 		release := func(idx byte) []int {
 			var skip []int
@@ -870,13 +956,38 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 			t.handoff()
 		})
 	}
-	if a != 0 {
+	switch {
+	case gen:
+		// The generator is done: the out slot unbound says so to the resume's continuation, slot a's
+		// None needing no release.
+		t.storeImm(0, 0)
+		t.storeImm(payloadOff, 0)
+		t.pcMem(false, []byte{0x8B}, pcR10, pcRDI, slot(numRegs)+mem.PyRecGenOff)
+		t.pyArenaMem(false, []byte{0x8B}, pcR10, pcRSI, pcR10, mem.CellHeaderSize+value.ObjInternalOff)
+		t.pyArenaMem(false, []byte{0xC7}, 0, pcRSI, pcR10, mem.CellHeaderSize+value.GenStateOff) // mov dword [cell state], GenCompleted
+		t.a.u32(value.GenCompleted)
+	case a != 0:
 		// Two words, as the slot was written: a 16-byte load of them would wait for both stores.
 		t.pyLoadReg(pcRAX, slot(a))
 		t.pyLoadReg(pcR8, slot(a)+payloadOff)
 		t.pyStoreReg(pcRAX, 0) // the out slot
 		t.pyStoreReg(pcR8, payloadOff)
 	}
+	t.pyPop(numRegs)
+	if len(plain) > 0 {
+		t.patchAll(plain)
+		t.handoff()
+	}
+	t.patchAll([]int{goFrame})
+	t.returned()
+	if len(t.later) > 0 {
+		t.coldTail()
+	}
+}
+
+// pyPop pops the frame of numRegs registers a call template or a generator's resume pushed and goes
+// back to its caller's continuation, which its record names.
+func (t *tmpl) pyPop(numRegs uint16) {
 	rec := slot(numRegs)
 	t.a.emit(0x49, 0x89, 0xFB)                                // mov r11, rdi
 	t.a.emit(0x49, 0x29, 0xF3)                                // sub r11, rsi
@@ -892,11 +1003,6 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 	t.pyArenaMem(true, []byte{0x8D}, pcRDI, pcRSI, pcRAX, mem.FrameHeaderSize) // lea rdi, its window
 	t.a.emit(0x48, 0x01, 0xF2)                                                 // add rdx, rsi
 	t.a.emit(0x41, 0xFF, 0xE2)                                                 // jmp r10
-	t.patchAll([]int{goFrame})
-	t.returned()
-	if len(t.later) > 0 {
-		t.coldTail()
-	}
 }
 
 // PyGoEntryDone and PyGoEntryDeclined are the exits of a Go entry's code (PyGoEntry): the callee
@@ -963,15 +1069,58 @@ func (b *TemplateBuf) PyGoEntry(n uint16) []byte {
 	return t.a.buf
 }
 
-// NewPyGoEntry is the code of the Go entries (PyGoEntry), the one of n arguments at offs[n].
+// PyGoGenEntry is Go's way into a generator's step in machine code: the window in RDI is the stack's
+// top past its frame header, where Go wrote the generator in slot 1. The code pushes the frame as
+// PyGoEntry does and resumes the generator (jitcore's HandPyGenResume), its yield or return coming
+// back here to exit PyGoEntryDone, the step's value in the out slot (unbound: the generator returned
+// None). A resume the kernel declines exits PyGoEntryDeclined with the frame pushed.
+func (b *TemplateBuf) PyGoGenEntry() []byte {
+	t := b.reset()
+	t.a.emit(0x49, 0x89, 0xFB)                      // mov r11, rdi
+	t.a.emit(0x49, 0x29, 0xF3)                      // sub r11, rsi
+	t.a.emit(0x49, 0x83, 0xEB, mem.FrameHeaderSize) // sub r11, 8: the frame
+	t.a.emit(0x44, 0x89, 0x5F, 0xF8)                // mov [rdi-8], r11d: prevSP
+	t.a.emit(0xC7, 0x47, 0xFC)                      // mov dword [rdi-4], 2: numSlots
+	t.a.u32(2)
+	t.a.emit(0x4D, 0x8D, 0xA3) // lea r12, [r11+the frame's size]
+	t.a.u32(mem.FrameHeaderSize + 2*slotSize)
+	t.pcMem(true, []byte{0x89}, pcR12, pcRSI, mem.HdrStackSP)
+	t.a.emit(0x49, 0xBC) // mov r12, Go's caller sentinel
+	t.a.u64(0xFFFFFFFF << 32)
+	t.a.emit(0x4D, 0x09, 0xDC) // or r12, r11
+	t.pcMem(true, []byte{0x89}, pcR12, pcRSI, mem.HdrCurrent)
+	t.a.emit(0x0F, 0x57, 0xC0)       // xorps xmm0, xmm0
+	t.a.emit(0xF3, 0x0F, 0x7F, 0x07) // movdqu [rdi], xmm0
+	t.pyLoadReg(pcR13, slot(1)+payloadOff)
+	t.a.emit(0x45, 0x31, 0xD2) // xor r10d, r10d: no instruction of Go's
+	t.pcMem(true, []byte{0x8B}, pcRAX, pcRSI, mem.HdrJitCore)
+	t.pcMem(true, []byte{0x8B}, pcRAX, pcRAX, uint32(jitcore.HandPyGenResume)*8) // mov rax, the kernel
+	t.a.emit(0x4C, 0x8D, 0x1D)                                                   // lea r11, [rip+continuation]
+	cont := t.a.label()
+	t.a.u32(0)
+	t.a.emit(0xFF, 0xE0) // jmp rax
+	t.a.emit(0x48, 0xB8) // mov rax, PyGoEntryDeclined: a handoff's size, where a decline comes back
+	t.a.u64(PyGoEntryDeclined)
+	t.a.emit(0xC3) // ret
+	t.a.patchRel32At(cont, t.a.label())
+	t.a.emit(0xB8) // mov eax, PyGoEntryDone
+	t.a.u32(PyGoEntryDone)
+	t.a.emit(0xC3) // ret
+	return t.a.buf
+}
+
+// NewPyGoEntry is the code of the Go entries (PyGoEntry), the one of n arguments at offs[n], and the
+// generator's step (PyGoGenEntry) at offs[PyGoEntryMax+1].
 func NewPyGoEntry() (c *CompiledFn, offs []int, err error) {
 	var b TemplateBuf
 	var code []byte
-	offs = make([]int, PyGoEntryMax+1)
-	for n := range offs {
+	offs = make([]int, PyGoEntryMax+2)
+	for n := range PyGoEntryMax + 1 {
 		offs[n] = len(code)
 		code = append(code, b.PyGoEntry(uint16(n))...)
 	}
+	offs[PyGoEntryMax+1] = len(code)
+	code = append(code, b.PyGoGenEntry()...)
 	c, err = NewBaselineFn(code, nil, nil, 0, 0)
 	return c, offs, err
 }
