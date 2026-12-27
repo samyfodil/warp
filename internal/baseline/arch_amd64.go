@@ -88,6 +88,9 @@ func patchHandoff(code []byte, at int, pc uint32, next int32, call, owed, ret bo
 	amd64.PatchImm64(code, at, x)
 }
 
+// intrReach is how far an interrupt branch reaches: a rel32's.
+const intrReach = 1 << 31
+
 // patchIntr points the rel32 at code[at:] to code[target:], which it always reaches.
 func patchIntr(code []byte, at, target int) bool {
 	amd64.PatchRel32(code, at, target)

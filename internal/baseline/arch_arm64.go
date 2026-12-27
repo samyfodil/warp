@@ -90,6 +90,9 @@ func patchHandoff(code []byte, at int, pc uint32, next int32, call, owed, ret bo
 	arm64.PatchChain(code, at, x)
 }
 
+// intrReach is how far an interrupt branch reaches: a CBNZ's 19-bit offset.
+const intrReach = 1 << 20
+
 // patchIntr points the CBNZ at code[at:] to code[target:], false when that is past its 19-bit reach.
 func patchIntr(code []byte, at, target int) bool { return patchCold(code, at, target) }
 
