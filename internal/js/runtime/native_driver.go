@@ -239,7 +239,7 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 			var saved, next uint32
 			var v value.Value
 			var err error
-			if mark := vm.mem.ReadUint8(mem.HdrHostCall); mark != 0 && mark != mem.HostCallAsync && load.IsCallHandoff(code) {
+			if mark := vm.mem.ReadUint8(mem.HdrHostCall); mark != 0 && mark != mem.HostCallAsync && mark != mem.HostCallGen && load.IsCallHandoff(code) {
 				// A host function the call kernel did not finish: the common return goes straight back to
 				// the code past the call. The step makes the handoff's exit only if the call needs it; the
 				// catch below always does.
@@ -255,22 +255,25 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 					continue
 				}
 				saved = vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc))
-			} else if saved = vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc)); mark == 0 || mark == mem.HostCallAsync {
+			} else if saved = vm.nat.PushHandoffExit(uint32(frame), funcIdx, int32(pc)); mark == 0 || mark == mem.HostCallAsync || mark == mem.HostCallGen {
 				if vm.profiling {
 					vm.profSample(nil, 0, false)
 				}
 				// The step allocates, as the bytecode tier does: collect first. Not at an async call's
-				// end handed to Go (acct), whose value its charge frame holds until Go takes it.
+				// or a generator resume's end handed to Go (acct), whose value its charge frame holds
+				// until Go takes it.
 				if acct := vm.takeAsyncCall(); acct != 0 {
 					next, err = vm.asyncCallOp(frame, funcIdx, pc, acct)
+				} else if acct := vm.takeGenCall(); acct != 0 {
+					next, err = vm.genCallOp(frame, funcIdx, pc, acct)
 				} else {
 					vm.collectAtExit()
-					next, v, err = vm.baselineOp(frame, funcIdx, pc)
+					next, v, err = vm.genBodyOp(frame, funcIdx, pc)
 				}
 			} else {
 				vm.mem.WriteUint8(mem.HdrHostCall, 0)
 				vm.collectAtExit()
-				next, v, err = vm.baselineOp(frame, funcIdx, pc)
+				next, v, err = vm.genBodyOp(frame, funcIdx, pc)
 			}
 			switch {
 			case err != nil:
@@ -299,6 +302,16 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 					vm.nat.PopExit(saved)
 					frame, funcIdx, off = vm.nativeReturn(frame, funcIdx, v)
 				}
+				fn = vm.nat.Fns[funcIdx]
+			case next == stepParked:
+				// A park Go stepped in a generator's body machine code resumed ends the resume here.
+				f, fi, o, herr := vm.genCallEnd(frame, vm.asyncCharge(frame, funcIdx), v, false)
+				vm.nat.PopExit(saved)
+				if herr != nil {
+					vm.abandonAsync(termFrame, f, fi)
+					return value.Undefined, herr
+				}
+				frame, funcIdx, off = f, fi, o
 				fn = vm.nat.Fns[funcIdx]
 			case vm.suspendKind != suspendNone && frame == termFrame:
 				// The step parked the generator or async function running this heap frame (docs/68).
@@ -894,6 +907,9 @@ func (vm *VM) nativeCatch(e error, termFrame, frame mem.Ref, funcIdx int, hbase 
 			return caller, callerFn, callerOff
 		})
 	if !handled {
+		if acct != 0 && vm.genCall(acct) && errors.As(herr, &te) {
+			return vm.genCatch(herr, termFrame, frame, hbase, acct)
+		}
 		if acct != 0 {
 			return vm.asyncCatch(herr, termFrame, frame, funcIdx, h, hi, acct)
 		}
@@ -1000,6 +1016,10 @@ func (vm *VM) fillNativeTabEntry(idx int) {
 	}
 	flags |= uint32(rid) << mem.FnTabRealmShift
 	switch {
+	case fn.IsGenerator && !fn.IsAsync:
+		if fn.EnvRole == bytecode.EnvNone && rid != realmNoDirect {
+			flags |= mem.FnTabFlagGen
+		}
 	case fn.IsAsync && !fn.IsGenerator && !fn.UsesArguments && !fn.HasRest && fn.EnvRole == bytecode.EnvNone &&
 		rid != realmNoDirect && f.Code.FrameSlots() >= frameSlots(&fn):
 		flags |= mem.FnTabFlagAsync

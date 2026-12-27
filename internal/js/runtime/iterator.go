@@ -600,6 +600,10 @@ func (vm *VM) builtinIterNextScratch(iter, next value.Value) (value.Value, bool)
 // keys and its %Array.prototype%, all or none. The three objects are pinned, so a ref the table holds
 // never names another object.
 func (vm *VM) installIterStepBlock() {
+	if g := vm.generatorMethods[resumeNext]; g != 0 {
+		vm.mem.Pin(mem.Ref(g))
+		vm.forOfMethodRefs[value.ForOfGenNextID] = g
+	}
 	mapNext, setNext := vm.ownFnRef(vm.mapIterProto, "next"), vm.ownFnRef(vm.setIterProto, "next")
 	mk, sk := vm.collIterKeysOf(true), vm.collIterKeysOf(false)
 	if mapNext == 0 || setNext == 0 || mk == nil || sk == nil || vm.arrayProto == 0 {

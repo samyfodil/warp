@@ -305,6 +305,12 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1168(DI)
 	LEAQ ·handAsyncEnd(SB), AX
 	MOVQ AX, 1176(DI)
+	LEAQ ·handGenEnd(SB), AX
+	MOVQ AX, 1184(DI)
+	LEAQ ·handGenNext(SB), AX
+	MOVQ AX, 1192(DI)
+	LEAQ ·handYieldStarResume(SB), AX
+	MOVQ AX, 1200(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -8049,6 +8055,7 @@ handoff:
 	HANDOFF
 
 #include "asynccall_amd64.h"
+#include "gencall_amd64.h"
 
 // handCallJS: the call of the JavaScript function in X3 with this in X2 and the c arguments from
 // R8+32 (a displacement from the window), as handCall's JS arm makes it: the forwarding builtins'
@@ -11258,7 +11265,8 @@ handoff:
 	MOVL (const_hkEntValue+8+off)(SI)(R13*1), box
 
 // handIterNext: out slot 0 = the VM's scratch iterator result holding one step of the iterator R[b]
-// whose cached next R[c] is a built-in one, any other next in R[b+1] called (handCall), R8 the
+// whose cached next R[c] is a built-in one, a generator's step resumed in machine code (handGenResume),
+// any other next in R[b+1] called (handCall), R8 the
 // module's for-of table cell's ref and R12 the scratch result's mirror cell's (hand_arm64.s's
 // handIterNext). mem.HdrScratch0 keeps the table, HdrScratch1 the scratch result and HdrScratch2 a
 // collection iterator's target box.
@@ -11276,6 +11284,8 @@ TEXT ·handIterNext(SB), NOSPLIT|NOFRAME, $0-0
 	JEQ  builtin
 	CMPL R12, const_hkForOfSetNext(SI)(BX*1)
 	JEQ  builtin
+	CMPL R12, const_hkForOfGenNext(SI)(BX*1)
+	JEQ  gen
 	// next() called: the window from slot b, this, then the function (c is b+1), no arguments.
 	MOVQ CX, R10
 	SHRQ $16, R10
@@ -11300,6 +11310,33 @@ TEXT ·handIterNext(SB), NOSPLIT|NOFRAME, $0-0
 	ORQ  AX, R10
 	XORL R12, R12
 	JMP  ·handCall(SB)
+gen:
+	// A generator's step, its body resumed in machine code (handGenResume) with no value, the step's
+	// result the scratch result's, which takes a reference while young or remembered.
+	CMPQ (DI)(R8*1), $const_hkKindObject
+	JNE  handoff
+	TESTL AX, AX
+	JEQ  handoff
+	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
+	JEQ  gscratch
+	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
+	JEQ  handoff
+gscratch:
+	MOVL 8(DI)(R8*1), R13
+	MOVQ AX, R12
+	// R10: the resume's record word1, the resume's offset in the caller's code and dst.
+	MOVL const_hkCurrent+4(SI), R10
+	SHLQ $const_hkFnTabShift, R10
+	ADDL const_hkFnTab(SI), R10
+	MOVQ R11, AX
+	SUBQ (SI)(R10*1), AX
+	MOVQ CX, R10
+	ANDQ $0xFFFF, R10
+	SHLQ $32, R10
+	ORQ  AX, R10
+	MOVQ $const_hkKindUndef, AX
+	MOVQ AX, X1
+	JMP  ·handGenResume(SB)
 builtin:
 	CMPQ (DI)(R8*1), $const_hkKindObject
 	JNE  handoff
