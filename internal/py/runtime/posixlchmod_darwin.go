@@ -3,7 +3,7 @@ package runtime
 import "syscall"
 
 // os.lchmod (os_lchmod_impl), which macOS has: chmod of a last symbolic link itself.
-func init() {
+func lazyInit60() {
 	posixKw("lchmod", []string{"path", "mode"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		p := newPathT("lchmod", "path", false, false)
 		if err := r.pathArgs(args, kw, p); err != nil {
@@ -30,3 +30,5 @@ func init() {
 		return None, nil
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit60) }

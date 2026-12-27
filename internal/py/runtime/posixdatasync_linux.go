@@ -7,7 +7,7 @@ import (
 )
 
 // os.fdatasync, which Linux has and macOS has not.
-func init() {
+func lazyInit56() {
 	posixFn("fdatasync", 1, 1, func(r *Runtime, args []Value) (Value, error) {
 		fd, err := r.asFileDescriptor(args[0])
 		if err != nil {
@@ -31,3 +31,5 @@ func init() {
 		return None, nil
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit56) }

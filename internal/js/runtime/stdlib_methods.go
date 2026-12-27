@@ -3486,9 +3486,7 @@ func hostArrayToSorted(vm *VM, this value.Value, args []value.Value) (value.Valu
 }
 
 func hostArraySplice(vm *VM, this value.Value, args []value.Value) (value.Value, error) {
-	if err := vm.armSplice(); err != nil {
-		return value.Undefined, err
-	}
+	vm.armArray()
 	objRef, length, err := vm.seqLen(this)
 	if err != nil {
 		return value.Undefined, err
@@ -3596,7 +3594,9 @@ func (vm *VM) spliceDense(objRef uint32, start, delCount int64, items []value.Va
 		return value.Undefined, false, nil
 	}
 	elems, length, ok := vm.denseFrom(objRef, uint32(start))
-	if !ok {
+	// A conversion of start or deleteCount that shrank the array leaves delCount, from the length
+	// read before it, past the elements: the generic path keeps that length, as the spec does.
+	if !ok || start+delCount > int64(length) {
 		return value.Undefined, false, nil
 	}
 	if err := vm.poll(); err != nil {

@@ -15,7 +15,7 @@ import (
 
 var tyWeakRef int
 
-func init() {
+func lazyInit115() {
 	tyWeakRef = typeIDs["ReferenceType"]
 	typeModules["ReferenceType"] = "weakref"
 	valueBases[tyWeakRef] = true
@@ -377,3 +377,5 @@ func (r *Runtime) unraisableMsg(obj Value, err error, msg string) {
 	}
 	r.defaultUnraisable(args)
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit115) }

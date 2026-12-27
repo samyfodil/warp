@@ -630,6 +630,9 @@ type ClassExpr struct {
 type SuperCallExpr struct {
 	Args []Expr
 	Pos  Pos
+	// Forward is the default derived constructor's super(...args): its arguments passed on as they
+	// came, with no iteration.
+	Forward bool
 }
 
 // SuperMemberExpr is `super.Key` / `super[KeyExpr]`: a property lookup starting at the home

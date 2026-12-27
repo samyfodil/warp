@@ -27,7 +27,7 @@ func (b *TemplateBuf) PyCallTemplate(op bytecode.Op, x, y, z uint16, pc uint32, 
 	t.deaths = deaths
 	t.pyCall(op == bytecode.OpPyCallMethod, x, y, z, pc, nlocals)
 	t.deaths = nil
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
 	t.finish()
@@ -59,7 +59,7 @@ func (b *TemplateBuf) PyCallKwTemplate(x, y, z uint16, pc uint32, nlocals uint16
 	t.pySite, t.pyKw = site, nkw
 	t.pyCallKw(method, x, y, c, pc, nlocals)
 	t.deaths, t.pyHeld = nil, t.pyHeld[:0]
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
 	t.finish()
@@ -76,7 +76,7 @@ func (b *TemplateBuf) PyReturnTemplate(a, numRegs uint16) (Template, bool) {
 	}
 	t := b.reset()
 	t.pyReturn(a, numRegs)
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
 	t.finish()

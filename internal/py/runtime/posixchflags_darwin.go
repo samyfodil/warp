@@ -39,7 +39,7 @@ func (r *Runtime) chflags(p *pathT, fv Value, follow bool) error {
 	return nil
 }
 
-func init() {
+func lazyInit53() {
 	posixKw("chflags", []string{"path", "flags", "follow_symlinks"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		p := newPathT("chflags", "path", false, false)
 		if err := r.pathArgs(args, kw, p); err != nil {
@@ -67,3 +67,5 @@ func init() {
 		return None, r.chflags(p, fv, false)
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit53) }

@@ -234,6 +234,12 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandArith, jitcore.Ops(a, b, c, uint8(op-bytecode.OpAdd)))
 	case bytecode.OpMod:
 		t.call(jitcore.HandArith, jitcore.Ops(a, b, c, 6))
+	case bytecode.OpPow:
+		// The kernel answers in out slot 0.
+		ok := t.enter(jitcore.HandPow, jitcore.Ops(a, b, c, 0))
+		t.handoff()
+		t.a.patchBUncond(ok, len(t.a.buf))
+		t.outSlotTo(a)
 	case bytecode.OpBitAnd, bytecode.OpBitOr, bytecode.OpBitXor, bytecode.OpShl, bytecode.OpShr, bytecode.OpUShr:
 		// Two Numbers whose truncations fit an int64, as the kernel takes them, inline; anything else
 		// through the kernel.
@@ -579,6 +585,8 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.recordCallee(b, t.site.Callee)
 		}
 		t.callFn(a, b, c)
+	case bytecode.OpCallSpread:
+		t.callVia(jitcore.HandCallSpread, a, b, c)
 	case bytecode.OpStrCharCodeAt, bytecode.OpArrayPush, bytecode.OpIsArray, bytecode.OpIsInteger,
 		bytecode.OpIsFinite, bytecode.OpIsNaN, bytecode.OpMathFloor, bytecode.OpMathCeil, bytecode.OpMathTrunc,
 		bytecode.OpMathAbs, bytecode.OpMathSqrt, bytecode.OpMathRound:
@@ -628,6 +636,15 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		}
 		t.a.movImm64(11, uint64(t.slot(this)))
 		t.call(jitcore.HandSuperCall, jitcore.Ops(a, b, c, 0))
+		t.superBind(a, this)
+	case bytecode.OpSuperCallSpread:
+		// d as OpSuperCall's; the arguments copied from slot a+1 on, at most c of them.
+		if d == 0 {
+			t.handoff()
+			break
+		}
+		t.a.movImm64(11, uint64(t.slot(this)))
+		t.call(jitcore.HandSuperCallSpread, jitcore.Ops(a, b, c, 0))
 		t.superBind(a, this)
 	case bytecode.OpSpread:
 		t.call(jitcore.HandObjSpread, jitcore.Ops(a, b, c, 0))
@@ -716,7 +733,10 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.fwdTail(a)
 	case bytecode.OpStrCall:
 		t.ldrConstRef(15, u.GlobalCache) // the global box cache cell's ref
-		t.call(jitcore.HandStrCall, jitcore.Ops(a, b, c, 0))
+		ok := t.enter(jitcore.HandStrCall, jitcore.Ops(a, b, c, 0))
+		t.handoff()
+		t.a.patchBUncond(ok, len(t.a.buf))
+		t.outSlotTo(a)
 	case bytecode.OpSetGlobal, bytecode.OpSetGlobalLex:
 		// An assignment (c 1); a define or a hoist hands off.
 		if c != 1 {
@@ -906,7 +926,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.handoff()
 		}
 	}
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
 	if len(t.later) > 0 {
@@ -918,10 +938,9 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 }
 
 type tmpl struct {
-	a   asm
-	t   Template
-	far bool // a slot past tmplMaxSlot was addressed inline
-	sw  []caseBranch
+	a  asm
+	t  Template
+	sw []caseBranch
 	// indirect is a kernel entered through the table at HdrJitCore, for code placed out of a B's
 	// reach of the kernels; kernels is the kernel Bs of the function being linked, the template's
 	// code at kbase in it (TemplateBuf.KernelsAt).
@@ -1521,7 +1540,7 @@ func boolBit(neq bool) uint16 {
 
 // slot is window register r's displacement from X0.
 func (t *tmpl) slot(r uint16) uint32 {
-	t.far = t.far || r >= tmplMaxSlot
+	t.a.far = t.a.far || r >= tmplMaxSlot
 	return uint32(r) * 16
 }
 
@@ -1623,7 +1642,8 @@ func (t *tmpl) storeKind(s uint32, kind uint16) {
 // X30, which must still name the code that entered the native code.
 func (t *tmpl) call(k jitcore.HandKernel, ops uint64) {
 	ok := t.enter(k, ops)
-	if k == jitcore.HandCall || k == jitcore.HandConstruct || k == jitcore.HandSuperCall {
+	if k == jitcore.HandCall || k == jitcore.HandCallSpread || k == jitcore.HandConstruct || k == jitcore.HandSuperCall ||
+		k == jitcore.HandSuperCallSpread {
 		t.t.Resume = ok // the B the callee's return stub comes back to
 	}
 	t.handoff()
@@ -1660,16 +1680,26 @@ func (t *tmpl) enter(k jitcore.HandKernel, ops uint64) int {
 // callFn calls the function in slot base+1 with this in slot base and the argc slots after it, its
 // result into slot dst, which it leaves in the forward registers.
 func (t *tmpl) callFn(dst, base, argc uint16) {
+	t.callVia(jitcore.HandCall, dst, base, argc)
+}
+
+// callVia is callFn by kernel k: HandCall, or HandCallSpread, whose arguments are the elements of the
+// array in slot base+2 and which has no cache.
+func (t *tmpl) callVia(k jitcore.HandKernel, dst, base, argc uint16) {
 	t.t.Edges = append(t.t.Edges, TemplateEdge{Off: len(t.a.buf), Kind: EdgeSite})
 	t.a.movz(14, 0, 0)
 	t.a.movk(14, 0, 1)
 	t.a.movk(14, dst, 2)
-	t.a.movz(15, uint16(t.callSite), 0) // x15: the cache (0: none)
-	if t.callSite != 0 {
-		t.a.movk(15, uint16(t.callSite>>16), 1)
+	site := t.callSite
+	if k != jitcore.HandCall {
+		site = 0
+	}
+	t.a.movz(15, uint16(site), 0) // x15: the cache (0: none)
+	if site != 0 {
+		t.a.movk(15, uint16(site>>16), 1)
 		t.siteJump(base)
 	}
-	ok := t.enter(jitcore.HandCall, jitcore.Ops(dst, base, argc, 0))
+	ok := t.enter(k, jitcore.Ops(dst, base, argc, 0))
 	t.t.Resume = ok // the B the callee's return stub comes back to
 	t.handoff()
 	if t.ftail {
@@ -1830,7 +1860,7 @@ func (t *tmpl) concat(dst, base uint16, segs []uint16) (Template, bool) {
 	t.a.movImm64(4, packed[1])
 	t.call(jitcore.HandConcatTemplate, jitcore.Ops(dst, 0, base, uint8(len(segs)-1)))
 	t.t.Code = t.a.buf
-	return t.t, !t.far
+	return t.t, !t.a.far
 }
 
 // EmitBirth is MAKEFUNC's or MAKECLOSURE's template for function birth b into slot a in a unit u:
@@ -1878,7 +1908,7 @@ func (t *tmpl) birth(a uint16, b Birth, u jitcore.Unit) (Template, bool) {
 	}
 	if len(b.Captures) == 0 {
 		t.t.Code = t.a.buf
-		return t.t, !t.far
+		return t.t, !t.a.far
 	}
 	// X9: the birth; X10 its address. The upvalue array after the FuncCell, and the FuncCell's ref to it.
 	up := uint32(birthObjTotal + birthCellTotal)
@@ -1927,24 +1957,24 @@ func (t *tmpl) birth(a uint16, b Birth, u jitcore.Unit) (Template, bool) {
 		}
 	}
 	t.t.Code = t.a.buf
-	return t.t, !t.far
+	return t.t, !t.a.far
 }
 
 // strAt stores X r at [X n + d], d a multiple of 8.
 func (t *tmpl) strAt(r, n byte, d uint32) {
-	t.far = t.far || d/8 > 0xFFF
+	t.a.far = t.a.far || d/8 > 0xFFF
 	t.a.emit32(0xF9000000 | d/8<<10 | uint32(n)<<5 | uint32(r))
 }
 
 // strWAt stores W r at [X n + d], d a multiple of 4.
 func (t *tmpl) strWAt(r, n byte, d uint32) {
-	t.far = t.far || d/4 > 0xFFF
+	t.a.far = t.a.far || d/4 > 0xFFF
 	t.a.emit32(0xB9000000 | d/4<<10 | uint32(n)<<5 | uint32(r))
 }
 
 // ldrWAt loads W r from [X n + d], d a multiple of 4.
 func (t *tmpl) ldrWAt(r, n byte, d uint32) {
-	t.far = t.far || d/4 > 0xFFF
+	t.a.far = t.a.far || d/4 > 0xFFF
 	t.a.emit32(0xB9400000 | d/4<<10 | uint32(n)<<5 | uint32(r))
 }
 
@@ -2033,7 +2063,7 @@ func (t *tmpl) switchChain(disc, temp uint16, values []int16) (Template, bool) {
 		t.patchCases(i)
 		t.edge(EdgeToTarget)
 	}
-	if t.far || len(t.a.buf) >= 1<<20 {
+	if t.a.far || len(t.a.buf) >= 1<<20 {
 		return Template{}, false
 	}
 	t.t.Code = t.a.buf
@@ -2073,7 +2103,7 @@ func (b *TemplateBuf) reset() *tmpl {
 	b.t.pySite = 0
 	b.t.pyKw = 0
 	b.t.pyCalls, b.t.pySpecialName, b.t.pyName = false, 0, 0
-	b.t.far = false
+	b.t.a.far = false
 	b.t.sw = b.t.sw[:0]
 	b.t.fin, b.t.fbool, b.t.ftail = 0, false, false
 	b.t.fwdOut, b.t.fwdBool, b.t.reload = false, false, 0

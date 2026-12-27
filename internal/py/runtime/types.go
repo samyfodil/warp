@@ -107,7 +107,7 @@ var typeKinds = map[int]uint64{tyStr: value.KindString, tyList: model.KList, tyD
 // typeIDs maps a builtin type's name to its index.
 var typeIDs = map[string]int{}
 
-func init() {
+func lazyInit110() {
 	for _, e := range [][2]string{
 		{"SystemExit", "BaseException"}, {"KeyboardInterrupt", "BaseException"}, {"GeneratorExit", "BaseException"},
 		{"Exception", "BaseException"}, {"StopIteration", "Exception"}, {"ArithmeticError", "Exception"},
@@ -1031,43 +1031,11 @@ func (r *Runtime) plainLookup(obj Value, name string, quiet bool) (Value, error)
 		}
 	case model.KClass:
 		ref := mem.Ref(obj.Payload)
-		switch name {
-		case "__name__":
-			return r.clsField(ref, clsNameF), nil
-		case "__qualname__":
-			return r.clsField(ref, clsQual), nil
-		case "__bases__":
-			return r.clsField(ref, clsBases), nil
-		case "__module__":
-			if v, ok := r.dictGetStr(r.clsDict(ref), name); !ok || r.isNativeAttr(v) {
-				if m, ok := r.nativeModules[obj]; ok {
-					return r.newStr(m)
-				}
+		// type_getattro: an attribute the metaclass defines comes before type's getsets and members.
+		if !r.metaShadows(obj, name) {
+			if v, ok, err := r.classGetSet(obj, name); ok || err != nil {
+				return v, err
 			}
-		case "__abstractmethods__":
-			// type_abstractmethods: the class's own, never one it inherits.
-			if v, ok := r.dictGetStr(r.clsDict(ref), name); ok {
-				return v, nil
-			}
-			return Value{}, raise("AttributeError", "__abstractmethods__")
-		case "__base__":
-			b, err := r.bestBase(r.tupleItems(r.clsField(ref, clsBases)))
-			if err == nil && b.Kind == 0 {
-				b = typeValue(tyObject)
-			}
-			return b, err
-		case "__mro__":
-			return r.clsField(ref, clsMROF), nil
-		case "__flags__":
-			return Int(int64(r.typeFlags(obj))), nil
-		case "__dict__":
-			return r.newProxy(Value{Kind: model.KDict, Payload: uint64(ref)})
-		case "__type_params__":
-			// The class's own, as type's getset reads it: a subclass does not inherit them.
-			if v, ok := r.dictGetStr(r.clsDict(ref), name); ok {
-				return v, nil
-			}
-			return r.newTuple(nil)
 		}
 		// type_getattro: a data descriptor of the metaclass's comes before the class's own attribute.
 		if meta := r.metaOf(obj); meta.Kind == model.KClass {
@@ -2079,3 +2047,5 @@ func typeDictHas(t int, name string) bool {
 	}
 	return false
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit110) }

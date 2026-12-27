@@ -43,6 +43,8 @@ func genArrayFill()
 
 func genArrayFlat()
 
+func genArrayFrom()
+
 func genArrayIncludes()
 
 func genArrayIndexOf()
@@ -68,6 +70,8 @@ func genArrayReverse()
 func genArrayShift()
 
 func genArraySlice()
+
+func genArraySplice()
 
 func genArrayToReversed()
 
@@ -1060,6 +1064,8 @@ func genPyOct()
 func genPyOpAdd()
 
 func genPyOpMod()
+
+func genPyOpPow()
 
 func genPyOperatorEq()
 

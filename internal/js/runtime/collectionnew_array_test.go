@@ -114,7 +114,9 @@ func TestCollectionNewArrayRefusals(t *testing.T) {
 			var set = Map.prototype.set; Map.prototype.set = function (k, v) { calls++; return set.call(this, k, v); }; r + f(a) + calls`, -1, 1},
 		{"patched add", `function f(a) { return new Set(a).size; } var a = [1, 2, 3], r = "", calls = 0; for (var i = 0; i < 20; i++) r += f(a);
 			var add = Set.prototype.add; Set.prototype.add = function (v) { calls++; return add.call(this, v); }; r + f(a) + calls`, -1, 1},
+		// A subclass enters Map and Set from machine code (handSuperCall) with no CONSTRUCT handoff:
+		// the overriding set and add show in the answer the bytecode tier agrees with.
 		{"subclass", `class M extends Map { set(k, v) { return super.set(k, v * 10); } } class S extends Set { add(v) { return super.add(v + 1); } } function f(a) { return [...new M(a).values()].join() + [...new S(a.map(function (e) { return e[0]; }))].join(); }
-			var a = [[1, 1], [2, 2]], r = ""; for (var i = 0; i < 10; i++) r = f(a); r`, -1, 20},
+			var a = [[1, 1], [2, 2]], r = ""; for (var i = 0; i < 10; i++) r = f(a); r`, -1, 0},
 	})
 }

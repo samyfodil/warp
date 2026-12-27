@@ -28,7 +28,7 @@ func (r *Runtime) bytesIOState(self Value, method string) (mem.Ref, mem.Ref, err
 	return st, mem.Ref(r.ioField(st, bioBuf).Payload), nil
 }
 
-func init() {
+func lazyInit28() {
 	ioNewDef("BytesIO", func(r *Runtime, args []Value) (Value, error) {
 		if len(args) == 0 {
 			return Value{}, raise("TypeError", "BytesIO.__new__(): not enough arguments")
@@ -393,3 +393,5 @@ func (r *Runtime) bytesIOLine(st, buf mem.Ref, limit int) []byte {
 	r.ioSetInt(st, bioPos, pos+n)
 	return rest[:n]
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit28) }

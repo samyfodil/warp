@@ -231,7 +231,7 @@ func (r *Runtime) nativeIterClass(name string) (Value, error) {
 
 var nativeIterMembers []member
 
-func init() {
+func lazyInit93() {
 	nativeIterMembers = []member{
 		{"__iter__", methodFn("__iter__", func(r *Runtime, args []Value) (Value, error) { return args[0], nil })},
 		{"__next__", methodFn("__next__", func(r *Runtime, args []Value) (Value, error) {
@@ -337,3 +337,5 @@ func init() {
 		return r.newTuple([]Value{fv, it})
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit93) }

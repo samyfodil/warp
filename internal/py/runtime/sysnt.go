@@ -9,7 +9,7 @@ import (
 // What CPython's sysmodule.c has under MS_WINDOWS: getwindowsversion, which a Windows host
 // answers, and no dlopen flags.
 
-func init() {
+func lazyInit96() {
 	onlyOn("sys", "getwindowsversion", "windows")
 	notOn("sys", "getdlopenflags", "windows")
 	notOn("sys", "setdlopenflags", "windows")
@@ -65,3 +65,5 @@ func (r *Runtime) windowsVersion() (Value, error) {
 	}
 	return v, nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit96) }

@@ -26,6 +26,7 @@ func init() {
 		{"ArrayFill", "fill", arrayFill},
 		{"ArrayReverse", "reverse", arrayReverse},
 		{"ArraySlice", "slice", arraySlice},
+		{"ArraySplice", "splice", arraySplice},
 		{"ArrayConcat", "concat", arrayConcat},
 		{"ArrayJoin", "join", arrayJoin},
 		{"ArrayFlat", "flat", arrayFlat},

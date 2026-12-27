@@ -37,7 +37,7 @@ func (b *TemplateBuf) PyAttrTemplate(op bytecode.Op, x, y, z uint16, deaths []ui
 		return Template{}, false
 	}
 	t.deaths = nil
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
 	t.finish()
@@ -817,7 +817,7 @@ func (b *TemplateBuf) PyGlobalTemplate(x uint16, deaths []uint16, site, g, bi, e
 	t.owe = true
 	t.pyGetGlobal(x, site, g, bi, epoch)
 	t.deaths = nil
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
 	t.finish()

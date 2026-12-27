@@ -23,3 +23,11 @@ func TestGetterKernelRetLayout(t *testing.T) {
 		t.Fatalf("handGetterKernelRet % x: the answer does not start HandoffLen bytes in", land)
 	}
 }
+
+// TestKernelLandLayout checks handKernelLand's decline is HandoffLen bytes, as handNativeLand's.
+func TestKernelLandLayout(t *testing.T) {
+	land := unsafe.Slice(kernelLandKernel(), HandoffLen)
+	if native := unsafe.Slice(nativeLandKernel(), HandoffLen); !bytes.Equal(land[:4], native[:4]) || land[4] != 0xE9 || !bytes.Equal(land[9:], native[9:]) {
+		t.Fatalf("handKernelLand % x: the decline is not HandoffLen bytes", land)
+	}
+}

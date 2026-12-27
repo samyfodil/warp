@@ -452,6 +452,9 @@ func (vm *VM) walkStackFrom(topRef mem.Ref, top traceFrame, emit func(traceFrame
 				construct = vm.constructsAt(cfn, cip)
 			}
 			t := vm.traceFrameOf(frame, fn, ip, construct)
+			if vm.isKernelCont(fn) {
+				t = vm.kernelContTrace(frame)
+			}
 			t.native = native
 			if !vm.emitInlined(t, emit) {
 				return false

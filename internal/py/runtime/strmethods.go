@@ -31,6 +31,34 @@ func (r *Runtime) strArgAt(v Value, method string, pos int) (string, error) {
 	return s, nil
 }
 
+// strSplitlines is str.splitlines of s as a list, the line ends kept when keep (PyUnicode_Splitlines).
+func (r *Runtime) strSplitlines(s string, keep bool) (Value, error) {
+	var out []Value
+	for s != "" {
+		i := strings.IndexAny(s, "\n\r\v\f\x1c\x1d\x1e\u0085\u2028\u2029")
+		line, rest := s, ""
+		if i >= 0 {
+			n := 1
+			if s[i] == '\r' && strings.HasPrefix(s[i:], "\r\n") {
+				n = 2
+			} else if s[i] >= 0x80 {
+				_, n = decodeRune(s[i:])
+			}
+			line, rest = s[:i], s[i+n:]
+			if keep {
+				line = s[:i+n]
+			}
+		}
+		v, err := r.newStr(line)
+		if err != nil {
+			return Value{}, err
+		}
+		out = append(out, v)
+		s = rest
+	}
+	return r.newList(out)
+}
+
 // window resolves optional start and end arguments (args[0], args[1]) against n items as
 // stringlib's ADJUST_INDICES does: end clamped to n, a negative one counted from the end and floored
 // at 0; start may stay past n or past end, which each method takes as finding nothing.
@@ -150,31 +178,7 @@ func strMethods() {
 				return Value{}, err
 			}
 		}
-		s := self(r, args)
-		var out []Value
-		for s != "" {
-			i := strings.IndexAny(s, "\n\r\v\f\x1c\x1d\x1e\u0085\u2028\u2029")
-			line, rest := s, ""
-			if i >= 0 {
-				n := 1
-				if s[i] == '\r' && strings.HasPrefix(s[i:], "\r\n") {
-					n = 2
-				} else if s[i] >= 0x80 {
-					_, n = decodeRune(s[i:])
-				}
-				line, rest = s[:i], s[i+n:]
-				if keep {
-					line = s[:i+n]
-				}
-			}
-			v, err := r.newStr(line)
-			if err != nil {
-				return Value{}, err
-			}
-			out = append(out, v)
-			s = rest
-		}
-		return r.newList(out)
+		return r.strSplitlines(self(r, args), keep)
 	})
 	def("expandtabs", value.KindString, func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("expandtabs", args[1:], 0, 1); err != nil {

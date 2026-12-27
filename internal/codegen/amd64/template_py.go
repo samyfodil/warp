@@ -53,7 +53,7 @@ func (t *tmpl) py(op bytecode.Op, a, b, c uint16) bool {
 	switch op {
 	case bytecode.OpPyInPlaceAdd, bytecode.OpPyInPlaceSub, bytecode.OpPyInPlaceMul, bytecode.OpPyInPlaceTrueDiv,
 		bytecode.OpPyInPlaceFloorDiv, bytecode.OpPyInPlaceMod, bytecode.OpPyInPlaceAnd, bytecode.OpPyInPlaceOr,
-		bytecode.OpPyInPlaceXor, bytecode.OpPyInPlaceLShift, bytecode.OpPyInPlaceRShift:
+		bytecode.OpPyInPlaceXor, bytecode.OpPyInPlaceLShift, bytecode.OpPyInPlaceRShift, bytecode.OpPyInPlacePow:
 		// An int or a float has no in-place method: += is + (inPlace), &= is &.
 		op = bytecode.PyInPlaceBinary[op]
 	}
@@ -62,6 +62,8 @@ func (t *tmpl) py(op bytecode.Op, a, b, c uint16) bool {
 		t.pyArith(op, a, b, c)
 	case bytecode.OpPyFloorDiv, bytecode.OpPyMod:
 		t.pyDivMod(op == bytecode.OpPyMod, a, b, c)
+	case bytecode.OpPyPow:
+		t.pyPow(a, b, c)
 	case bytecode.OpPyAnd, bytecode.OpPyOr, bytecode.OpPyXor, bytecode.OpPyLShift, bytecode.OpPyRShift:
 		t.pyBits(op, a, b, c)
 	case bytecode.OpPyLt, bytecode.OpPyLe, bytecode.OpPyGt, bytecode.OpPyGe, bytecode.OpPyEq, bytecode.OpPyNe:
@@ -2289,4 +2291,14 @@ func (t *tmpl) pySwapCounts(k, p, w byte, slow *[]int, store func()) {
 	t.pyCallStub(jitcore.HandPyCountedSwap)
 	*slow = append(*slow, t.a.jLongCond(0x85))
 	store()
+}
+
+// pyPow is ** (OpPyPow) of two floats, the PyOpPow kernel's; anything else hands off.
+func (t *tmpl) pyPow(a, b, c uint16) {
+	var slow []int
+	t.pyDeathsCheck(&slow, a, b, c)
+	t.pyLoad(b, c)
+	t.pyOpKernel(jitcore.GenPyOpPow, []uint64{model.KFloat}, a, b, c)
+	t.patchAll(slow)
+	t.handoff()
 }

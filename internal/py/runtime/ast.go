@@ -27,7 +27,7 @@ type astClass struct {
 
 var astMembers []member
 
-func init() {
+func lazyInit3() {
 	add := func(name string, id int) { astMembers = append(astMembers, member{name, id}) }
 	add("__new__", methodKw("__new__", func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 		// PyType_GenericNew: an instance of the class, whatever the arguments (__init__ takes them).
@@ -327,7 +327,7 @@ func (a *ast2obj) obj(name string, fields []Value, at any) Value {
 
 var astClassIndex = map[string]int{}
 
-func init() {
+func lazyInit4() {
 	for i, c := range astClasses {
 		astClassIndex[c.name] = i
 	}
@@ -769,3 +769,5 @@ func (a *ast2obj) pattern(p parser.Pattern) Value {
 	}
 	return a.fail(raise("SystemError", "ast2obj: unexpected pattern %T", p))
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit3, lazyInit4) }

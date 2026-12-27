@@ -11,7 +11,7 @@ import (
 
 // os.sendfile on macOS (os_sendfile_impl): sendfile(2) with its headers and trailers, waiting as a
 // write to out_fd would (fdIO); what went out before EAGAIN is the result.
-func init() {
+func lazyInit66() {
 	p := &clinicParser{"sendfile", 0, []string{"out_fd", "in_fd", "offset", "count", "headers", "trailers", "flags"}}
 	posixClinic("sendfile", func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 		a, err := p.unpack(args, kwn, kwv, 4, 7)
@@ -108,3 +108,5 @@ func init() {
 		return Int(int64(n)), nil
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit66) }

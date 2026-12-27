@@ -106,7 +106,7 @@ func (t *tmpl) litBirth(a uint16, lb LitBirth) (Template, bool) {
 	t.handoff()
 	t.a.patchBUncond(done, len(t.a.buf))
 	t.t.Code = t.a.buf
-	return t.t, !t.far
+	return t.t, !t.a.far
 }
 
 // LitStore is the template of a planned literal's OpDefineProp of a value not in its image, range key
@@ -148,7 +148,7 @@ func (t *tmpl) litStore(a, name, c uint16, i int) (Template, bool) {
 	t.call(jitcore.HandDefineProp, jitcore.Ops(a, name, c, 0))
 	t.a.patchBUncond(done, len(t.a.buf))
 	t.t.Code = t.a.buf
-	return t.t, !t.far
+	return t.t, !t.a.far
 }
 
 // barrier loads slot c's kind into X9 and goes on when its value may be written into the object cell

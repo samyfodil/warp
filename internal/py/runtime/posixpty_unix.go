@@ -18,7 +18,7 @@ func (r *Runtime) ptyHost() (hostos.Pty, error) {
 	return nil, r.osErr(syscall.ENOSYS)
 }
 
-func init() {
+func lazyInit64() {
 	posixFn("openpty", 0, 0, func(r *Runtime, args []Value) (Value, error) {
 		p, err := r.ptyHost()
 		if err != nil {
@@ -50,3 +50,5 @@ func init() {
 		return r.newStr(r.fsDecode(name))
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit64) }

@@ -331,7 +331,7 @@ func (r *Runtime) typingSubstArgs(fname string, args []Value, kwn []string, kwv 
 var typingMembers = map[string][]member{}
 var typingAttrs = map[string][]nativeAttr{}
 
-func init() {
+func lazyInit111() {
 	method := func(kind int, name string, lo, hi int, fn func(r *Runtime, st mem.Ref, self Value, args []Value) (Value, error)) member {
 		return member{name, methodFn(name, func(r *Runtime, args []Value) (Value, error) {
 			if len(args) == 0 {
@@ -879,3 +879,5 @@ var typingDocs = map[string]string{
 	"TypeAliasType":   "Type alias.\n\nType aliases are created through the type statement::\n\n    type Alias = int\n\nIn this example, Alias and int will be treated equivalently by static\ntype checkers.\n\nAt runtime, Alias is an instance of TypeAliasType. The __name__\nattribute holds the name of the type alias. The value of the type alias\nis stored in the __value__ attribute. It is evaluated lazily, so the\nvalue is computed only if the attribute is accessed.\n\nType aliases can also be generic::\n\n    type ListOrSet[T] = list[T] | set[T]\n\nIn this case, the type parameters of the alias are stored in the\n__type_params__ attribute.\n\nSee PEP 695 for more information.\n",
 	"Generic":         "Abstract base class for generic types.\n\nOn Python 3.12 and newer, generic classes implicitly inherit from\nGeneric when they declare a parameter list after the class's name::\n\n    class Mapping[KT, VT]:\n        def __getitem__(self, key: KT) -> VT:\n            ...\n        # Etc.\n\nOn older versions of Python, however, generic classes have to\nexplicitly inherit from Generic.\n\nAfter a class has been declared to be generic, it can then be used as\nfollows::\n\n    def lookup_name[KT, VT](mapping: Mapping[KT, VT], key: KT, default: VT) -> VT:\n        try:\n            return mapping[key]\n        except KeyError:\n            return default\n",
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit111) }

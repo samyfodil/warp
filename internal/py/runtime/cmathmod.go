@@ -436,7 +436,7 @@ func cmathError(e int) error {
 	return raise("ValueError", "math domain error")
 }
 
-func init() {
+func lazyInit11() {
 	arg := func(r *Runtime, name string, v Value) (cplx, error) { return r.complexArg(v) }
 	for name, fn := range map[string]func(cplx) (cplx, int){"acos": cAcos, "acosh": cAcosh, "asin": cAsin, "asinh": cAsinh,
 		"atan": cAtan, "atanh": cAtanh, "cos": cCos, "cosh": cCosh, "exp": cExp, "log10": cLog10, "sin": cSin, "sinh": cSinh,
@@ -622,3 +622,5 @@ func init() {
 			{"inf", Float(math.Inf(1))}, {"nan", Float(math.NaN())}, {"infj", infj}, {"nanj", nanj}}, nil
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit11) }

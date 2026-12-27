@@ -204,7 +204,7 @@ func (r *Runtime) fioWrite(st mem.Ref, data []byte) (Value, error) {
 	return Int(int64(k)), nil
 }
 
-func init() {
+func lazyInit30() {
 	ioNewDef("FileIO", func(r *Runtime, args []Value) (Value, error) {
 		if len(args) == 0 {
 			return Value{}, raise("TypeError", "FileIO.__new__(): not enough arguments")
@@ -824,3 +824,5 @@ func (r *Runtime) oflag(name string) int {
 	}
 	return int(posixConsts[name])
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit30) }
