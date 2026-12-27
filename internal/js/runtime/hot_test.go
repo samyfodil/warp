@@ -550,3 +550,28 @@ func TestHotTierBranchHolds(t *testing.T) {
 		})
 	}
 }
+
+// A sloppy function's legacy arguments show its parameters' current values, read from their slots
+// while a call it makes runs: tier-2 code writes back a parameter it assigned that no later code
+// reads, its own and a spliced call's (a framed inline run's window).
+//
+// Ablate: drop computeLiveness's keep calls; own reads 0..4 for a, spliced the i passed.
+func TestHotTierLegacyArguments(t *testing.T) {
+	cases := []struct{ name, src, want string }{
+		{"own", `(function(){ function peek() { const A = direct.arguments; return A.length + ':' + Array.prototype.join.call(A, ','); } function direct(a, b) { a = 9; return peek(); } const d = [direct][0]; let r = ''; for (let i = 0; i < 5; i++) r += d(i, 7) + ';'; return r; })()`, "2:9,7;2:9,7;2:9,7;2:9,7;2:9,7;"},
+		{"spliced", `(function(){ function peek() { const A = inl.arguments; return A.length + ':' + Array.prototype.join.call(A, ','); } function inl(a) { a = 3; return peek(); } let r = ''; for (let i = 0; i < 5; i++) r += inl(i, 'x') + ';'; return r; })()`, "2:3,x;2:3,x;2:3,x;2:3,x;2:3,x;"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, at := range [][2]uint32{{2, 0}, {2, 40}} {
+				got, st := runHotRecorded(t, tc.src, false, 0, at[0], at[1])
+				if got != tc.want {
+					t.Fatalf("tier 2 (recording from %d to %d) = %q, want %q (%+v)", at[0], at[1], got, tc.want, st)
+				}
+				if st.Entries == 0 {
+					t.Fatalf("%+v: tier-2 code never ran", st)
+				}
+			}
+		})
+	}
+}

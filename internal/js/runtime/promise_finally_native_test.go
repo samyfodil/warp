@@ -101,6 +101,8 @@ p.then(x => { last = x; });`
 // TestPromiseFinallyRunsDrain runs chains of finally reactions on fulfilled promises: one DrainJobs
 // call takes every job, the thunks' onFinally calls and the rest of thenFinally among them.
 func TestPromiseFinallyRunsDrain(t *testing.T) {
+	// A second tier forced at a call or two (ZZ_TIER2) has g and h leave the drain to be compiled.
+	defer SetTier2ForTest("", 0)()
 	v := drainVM(t, `var out = 0; function g() { out += 1; } function h() { out += 10; return "x"; }
 globalThis.run = function (n) { var p = Promise.resolve(0); for (var i = 0; i < n; i++) p = p.finally(i & 1 ? g : h); p.then(x => { out += 1000 * (x + 1); }); };`, true, false)
 	run, err := v.getMember(v.GlobalThis().Ref(), "run")
