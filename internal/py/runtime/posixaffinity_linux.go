@@ -8,7 +8,7 @@ import (
 )
 
 // os.sched_getaffinity and os.sched_setaffinity (Linux) over hostos.Affinity.
-func init() {
+func lazyInit51() {
 	affinity := func(r *Runtime) (hostos.Affinity, error) {
 		if a, ok := r.hostOS().Proc.(hostos.Affinity); ok {
 			return a, nil
@@ -82,3 +82,5 @@ func init() {
 		return None, nil
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit51) }

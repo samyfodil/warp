@@ -242,7 +242,7 @@ var winapiConsts = []struct {
 	{"NULL", 0},
 }
 
-func init() {
+func lazyInit116() {
 	spec("_winapi").present = func(r *Runtime) bool { return r.platform() == "windows" }
 
 	modFn("_winapi", "CloseHandle", func(r *Runtime, args []Value) (Value, error) {
@@ -1523,3 +1523,5 @@ func (r *Runtime) winMimeTypes(onTypeRead Value) (Value, error) {
 	}
 	return None, nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit116) }

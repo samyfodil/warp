@@ -238,7 +238,7 @@ func (r *Runtime) setCollectionFlag(child Value, flag uint64) error {
 	return nil
 }
 
-func init() {
+func lazyInit1() {
 	abcDestroy = methodFn("_destroy", func(r *Runtime, args []Value) (Value, error) {
 		// The weak reference to the set, then the dead weak reference to take out of it.
 		if set := r.weakTarget(args[0]); set.Kind == model.KSet {
@@ -514,3 +514,5 @@ func init() {
 		return []moduleConst{{"__doc__", doc}}, nil
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit1) }

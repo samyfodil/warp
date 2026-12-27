@@ -31,7 +31,7 @@ func (r *Runtime) intsArgs(args []Value) ([]int, error) {
 	return out, nil
 }
 
-func init() {
+func lazyInit63() {
 	// pidCall registers a function of n C ints giving an int result or an error.
 	pidCall := func(name string, n int, fn func(r *Runtime, p hostos.ProcControl, a []int) (Value, error)) {
 		posixFn(name, n, n, func(r *Runtime, args []Value) (Value, error) {
@@ -166,3 +166,5 @@ func (r *Runtime) procFd(v Value) (int, hostos.ProcControl, error) {
 	}
 	return h, p, nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit63) }

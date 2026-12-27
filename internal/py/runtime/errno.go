@@ -11,7 +11,7 @@ import (
 // order (errno_tables.go, from gen/pyerrno), with errorcode the reverse map, a later name of a
 // number replacing an earlier one as PyDict_SetItem does.
 
-func init() {
+func lazyInit18() {
 	spec("errno").consts = func(r *Runtime) ([]moduleConst, error) {
 		code, err := r.newDict()
 		if err != nil {
@@ -87,7 +87,7 @@ var errnoClasses = []struct{ errno, class string }{
 	{"ETIMEDOUT", "TimeoutError"},
 }
 
-func init() {
+func lazyInit19() {
 	for _, t := range errnoTables {
 		t.byName = map[string]int64{}
 		for _, e := range t.names {
@@ -101,3 +101,5 @@ func init() {
 		}
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit18, lazyInit19) }

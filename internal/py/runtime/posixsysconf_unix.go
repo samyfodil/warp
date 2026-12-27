@@ -54,7 +54,7 @@ func (r *Runtime) namesDict(table map[string]int64) (Value, error) {
 	return d, nil
 }
 
-func init() {
+func lazyInit71() {
 	posixFn("sysconf", 1, 1, func(r *Runtime, args []Value) (Value, error) {
 		name, err := r.confName(args[0], posixSysconfNames)
 		if err != nil {
@@ -186,3 +186,5 @@ func (r *Runtime) cpuCount() (Value, error) {
 	}
 	return Int(n), nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit71) }

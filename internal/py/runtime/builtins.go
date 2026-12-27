@@ -109,7 +109,7 @@ func plural(n int) string {
 	return "s"
 }
 
-func init() {
+func lazyInit8() {
 	// print writes through sys.stdout (io_open.go).
 	def("print", 0, nil)
 	def("len", 0, func(r *Runtime, args []Value) (Value, error) {
@@ -1690,3 +1690,5 @@ func selfUnwrapped(fn func(r *Runtime, args []Value) (Value, error)) func(r *Run
 		return fn(r, args)
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit8) }

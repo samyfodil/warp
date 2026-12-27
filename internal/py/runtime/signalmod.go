@@ -596,7 +596,7 @@ func (r *Runtime) siginfo(sig int) (Value, error) {
 
 var defaultIntHandler int
 
-func init() {
+func lazyInit86() {
 	defaultIntHandler = modFn("_signal", "default_int_handler", func(r *Runtime, args []Value) (Value, error) {
 		return Value{}, raise("KeyboardInterrupt", "")
 	})
@@ -1119,3 +1119,5 @@ func (r *Runtime) setWakeupFD(args []Value, kwn []string, kwv []Value) (Value, e
 	r.sigWakeFollow(fd)
 	return Int(int64(old)), nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit86) }

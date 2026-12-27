@@ -39,7 +39,7 @@ func idCall(name string, kinds []string, set func(c hostos.Credentials, ids []in
 	})
 }
 
-func init() {
+func lazyInit55() {
 	idCall("setuid", []string{"uid"}, func(c hostos.Credentials, ids []int) error { return c.Setuid(ids[0]) })
 	idCall("setgid", []string{"gid"}, func(c hostos.Credentials, ids []int) error { return c.Setgid(ids[0]) })
 	idCall("seteuid", []string{"uid"}, func(c hostos.Credentials, ids []int) error { return c.Seteuid(ids[0]) })
@@ -80,3 +80,5 @@ func init() {
 		return None, nil
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit55) }

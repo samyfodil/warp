@@ -173,6 +173,10 @@ func performanceBinding(r *js.Runtime) (js.Value, error) {
 		{"markBootstrapComplete", func(js.FunctionCall) (js.Value, error) {
 			if loop != nil {
 				loop.mark(milestoneBootstrapComplete)
+				if f := loop.bootstrapped; f != nil {
+					loop.bootstrapped = nil
+					f()
+				}
 			}
 			return js.Value{}, nil
 		}},

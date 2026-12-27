@@ -45,7 +45,7 @@ func (r *Runtime) fdChdir(fd int, named Value) error {
 	return nil
 }
 
-func init() {
+func lazyInit57() {
 	posixKw("fchdir", []string{"fd"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		fd, err := r.asFileDescriptor(kwOr(kw, args, 0, "fd", Value{}))
 		if err != nil {
@@ -57,3 +57,5 @@ func init() {
 		return None, r.fdChdir(fd, Value{})
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit57) }

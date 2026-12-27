@@ -46,7 +46,7 @@ func (r *Runtime) atexitCallFuncs() error {
 	return nil
 }
 
-func init() {
+func lazyInit6() {
 	register := modFn("atexit", "register", nil)
 	reg := func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 		if len(args) == 0 {
@@ -145,3 +145,5 @@ func (r *Runtime) dropAtexit() {
 	}
 	r.atexit = nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit6) }

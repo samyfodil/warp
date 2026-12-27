@@ -9,10 +9,12 @@ import (
 	"unsafe"
 )
 
-// TestArenaAdvisedHuge checks that the arena's reservation asks for huge pages: its mapping's flags
-// in /proc/self/smaps carry "hg" (MADV_HUGEPAGE).
+// TestArenaAdvisedHuge checks that the arena's reservation asks for huge pages (its mapping's flags
+// in /proc/self/smaps carry "hg", MADV_HUGEPAGE) once its heap has grown past hugeAfter, and not
+// before: a small heap would commit 2 MiB at every first touch.
 //
-// Ablate: make adviseHuge do nothing; the mapping has no "hg".
+// Ablate: advise in reserve again; the fresh arena's mapping has "hg". Or make adviseHuge do
+// nothing; the grown one has none.
 func TestArenaAdvisedHuge(t *testing.T) {
 	if _, err := os.Stat("/sys/kernel/mm/transparent_hugepage/enabled"); err != nil {
 		t.Skip("no transparent huge pages")
@@ -21,12 +23,21 @@ func TestArenaAdvisedHuge(t *testing.T) {
 	if m.reserve == nil {
 		t.Skip("no reservation")
 	}
-	flags, ok := vmFlags(t, uintptr(unsafe.Pointer(unsafe.SliceData(m.reserve))))
-	if !ok {
-		t.Fatal("the reservation is in no mapping of /proc/self/smaps")
+	hg := func() bool {
+		flags, ok := vmFlags(t, uintptr(unsafe.Pointer(unsafe.SliceData(m.reserve))))
+		if !ok {
+			t.Fatal("the reservation is in no mapping of /proc/self/smaps")
+		}
+		return strings.Contains(" "+flags+" ", " hg ")
 	}
-	if !strings.Contains(" "+flags+" ", " hg ") {
-		t.Fatalf("the reservation's flags %q have no hg", flags)
+	if hg() {
+		t.Fatal("a fresh arena's reservation asks for huge pages")
+	}
+	if !m.grow(m.heapBase + hugeAfter) {
+		t.Fatal("grow failed")
+	}
+	if !hg() {
+		t.Fatalf("the reservation asks for no huge pages after the heap grew past %d MiB", hugeAfter>>20)
 	}
 }
 

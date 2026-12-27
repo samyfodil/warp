@@ -11,7 +11,7 @@ import (
 // _thread's _excepthook and _ExceptHookArgs, _threadmodule.c's: threading.excepthook, the report of
 // an exception Thread.run() lets out, and its argument's type.
 
-func init() {
+func lazyInit98() {
 	modFn("_thread", "_excepthook", func(r *Runtime, args []Value) (Value, error) {
 		return r.threadExcepthook(args[0])
 	})
@@ -103,3 +103,5 @@ func (r *Runtime) displayExc(file, value, tb Value) {
 	r.fileWrite(file, text)
 	r.callMethod(file, "flush")
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit98) }

@@ -674,7 +674,7 @@ func (r *Runtime) inetSockaddrArg(v Value, family int, caller string) (hostos.So
 	return &a, nil
 }
 
-func init() {
+func lazyInit88() {
 	cls := "_socket.socket"
 	ioNewDef(cls, func(r *Runtime, args []Value) (Value, error) {
 		return r.ioNew(args[0], ioSocket, rawInt(-1), rawInt(int64(r.sockConst("AF_INET"))), rawInt(int64(r.sockConst("SOCK_STREAM"))), rawInt(0), rawInt(-1))
@@ -1891,3 +1891,5 @@ func (r *Runtime) sendmsg(self Value, st mem.Ref, args []Value) (Value, error) {
 	}
 	return Int(int64(sent)), nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit88) }
