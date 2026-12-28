@@ -72,46 +72,61 @@ func (vm *VM) ordinaryCreateFromConstructor(newTarget, ctor value.Value) (value.
 }
 
 // ordinaryCreateSized is ordinaryCreateFromConstructor with the object cell's body size: an exotic
-// constructor whose instances seldom gain an own property passes value.ExoObjBodySize.
+// constructor whose instances seldom gain an own property passes value.ExoObjBodySize. The prototype
+// is read before the object exists (GetPrototypeFromConstructor, then OrdinaryObjectCreate): the read
+// can run JS that collects, and an object allocated first would be held by nothing through it.
 func (vm *VM) ordinaryCreateSized(newTarget, ctor value.Value, bodySize uint32) (value.Value, error) {
-	obj, err := vm.newObjectSized(bodySize)
+	p, err := vm.protoFromConstructor(newTarget, ctor)
 	if err != nil {
 		return value.Undefined, err
 	}
-	if newTarget.IsObjectLike() {
-		if p, ok := vm.hostCtorProto(newTarget.Ref()); ok {
-			vm.writeU32(obj.Ref(), value.ObjProtoOff, p)
-			return obj, nil
-		}
-		proto, perr := vm.getMemberValue(newTarget, vm.protoKeyRef()) // Get(newTarget,"prototype") — runs an accessor, propagates an abrupt one
-		if perr != nil {
-			return value.Undefined, perr
-		}
-		if proto.IsObjectLike() {
-			vm.writeU32(obj.Ref(), value.ObjProtoOff, proto.Ref())
-			return obj, nil
-		}
-		// newTarget.prototype is not an object: GetPrototypeFromConstructor step 3.a resolves the
-		// intrinsic default proto in newTarget's REALM — and that step is `?`, so a newTarget whose own
-		// .prototype getter just revoked it throws out of GetFunctionRealm here rather than falling back.
-		// Cross-realm resolves there first; same realm (intrinsicDefaultProto returns 0) falls back to the
-		// constructor's own .prototype — e.g. %WeakRef.prototype% when newTarget is a same-realm subclass
-		// with a non-object prototype.
-		p, ierr := vm.intrinsicDefaultProto(newTarget, ctor)
-		if ierr != nil {
-			return value.Undefined, ierr
-		}
-		if p != 0 {
-			vm.writeU32(obj.Ref(), value.ObjProtoOff, p)
-			return obj, nil
-		}
-		if ctor.IsObjectLike() {
-			if cp, _ := vm.getProp(ctor.Ref(), vm.protoKeyRef()); cp.IsObjectLike() {
-				vm.writeU32(obj.Ref(), value.ObjProtoOff, cp.Ref())
-			}
-		}
+	mark := vm.holdRoots(p)
+	obj, err := vm.newObjectSized(bodySize)
+	vm.releaseRoots(mark)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if p.IsObjectLike() {
+		vm.writeU32(obj.Ref(), value.ObjProtoOff, p.Ref())
 	}
 	return obj, nil
+}
+
+// protoFromConstructor is GetPrototypeFromConstructor: newTarget.prototype when it is an object, else
+// the default; a non-object leaves a new object's default prototype.
+func (vm *VM) protoFromConstructor(newTarget, ctor value.Value) (value.Value, error) {
+	if !newTarget.IsObjectLike() {
+		return value.Undefined, nil
+	}
+	if p, ok := vm.hostCtorProto(newTarget.Ref()); ok {
+		return value.NewObject(p), nil
+	}
+	proto, err := vm.getMemberValue(newTarget, vm.protoKeyRef()) // Get(newTarget,"prototype") — runs an accessor, propagates an abrupt one
+	if err != nil {
+		return value.Undefined, err
+	}
+	if proto.IsObjectLike() {
+		return proto, nil
+	}
+	// newTarget.prototype is not an object: GetPrototypeFromConstructor step 3.a resolves the
+	// intrinsic default proto in newTarget's REALM — and that step is `?`, so a newTarget whose own
+	// .prototype getter just revoked it throws out of GetFunctionRealm here rather than falling back.
+	// Cross-realm resolves there first; same realm (intrinsicDefaultProto returns 0) falls back to the
+	// constructor's own .prototype — e.g. %WeakRef.prototype% when newTarget is a same-realm subclass
+	// with a non-object prototype.
+	p, err := vm.intrinsicDefaultProto(newTarget, ctor)
+	if err != nil {
+		return value.Undefined, err
+	}
+	if p != 0 {
+		return value.NewObject(p), nil
+	}
+	if ctor.IsObjectLike() {
+		if cp, _ := vm.getProp(ctor.Ref(), vm.protoKeyRef()); cp.IsObjectLike() {
+			return cp, nil
+		}
+	}
+	return value.Undefined, nil
 }
 
 // hostCtorProto answers Get(ctor, "prototype") for a host constructor whose own "prototype" is a
