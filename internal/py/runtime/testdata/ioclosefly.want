@@ -68,3 +68,13 @@ True
 True
 5 writer close failed w (5, 'writer close failed')
 True
+5 file flush failed file (5, 'file flush failed') True
+5 file flush failed file (5, 'file flush failed') True
+5 file flush failed file (5, 'file flush failed') True
+5 file flush failed file (5, 'file flush failed') True
+5 file flush failed file (5, 'file flush failed') True
+5 file flush failed file (5, 'file flush failed') True
+5 file flush failed file (5, 'file flush failed') True
+5 file flush failed file (5, 'file flush failed') True
+5 file flush failed file (5, 'file flush failed') True
+5 file flush failed file (5, 'file flush failed') True

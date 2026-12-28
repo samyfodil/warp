@@ -85,3 +85,30 @@ for _ in range(10):
     w.close()
     print(p.closed)
     churn(40)
+
+
+# A FileIO closed by its finalizer warns after IOBase's close failed: the warning takes the file's
+# repr, Python code that must not take the exception either.
+import os
+import warnings
+
+warnings.simplefilter("ignore", ResourceWarning)
+
+
+class FinalFile(io.FileIO):
+    def flush(self):
+        raise OSError(5, "file flush failed", "file")
+
+    def __repr__(self):
+        churn(40)
+        return "<FinalFile>"
+
+
+for _ in range(10):
+    f = FinalFile(os.devnull, "w")
+    f._finalizing = True
+    try:
+        f.close()
+    except OSError as e:
+        print(e.errno, e.strerror, e.filename, e.args, f.closed)
+    churn(40)
