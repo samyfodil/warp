@@ -476,8 +476,11 @@ func PatchChain(code []byte, at int, x uint64) {
 // asm accumulates encoded instructions. far is set when the code reaches past what an instruction
 // encodes, a slot past tmplMaxSlot addressed inline or a branch patched past its offset's bits: such
 // code is wrong, and a template that is far is refused (the linker hands the instruction off).
+// rel is the branches the patch functions pointed within buf: the ones TemplateBuf.Cold finds
+// crossing a template's cold part.
 type asm struct {
 	buf []byte
+	rel []int
 	far bool
 }
 
@@ -544,12 +547,14 @@ func (a *asm) bUncond() int {
 }
 
 func (a *asm) patchBUncond(at, target int) {
+	a.rel = append(a.rel, at)
 	a.reach(target-at, 26)
 	binary.LittleEndian.PutUint32(a.buf[at:], 0x14000000|uint32((target-at)/4)&0x3FFFFFF)
 }
 
 // patchAdr points the ADR at at, forward, to target.
 func (a *asm) patchAdr(at, target int) {
+	a.rel = append(a.rel, at)
 	a.reach(target-at, 19)
 	off := uint32(target - at)
 	w := binary.LittleEndian.Uint32(a.buf[at:])
@@ -564,18 +569,21 @@ func (a *asm) bCond(cond byte) int {
 }
 
 func (a *asm) patchBCond(at, target int) {
+	a.rel = append(a.rel, at)
 	a.reach(target-at, 19)
 	w := binary.LittleEndian.Uint32(a.buf[at:])
 	binary.LittleEndian.PutUint32(a.buf[at:], w&^(0x7FFFF<<5)|uint32((target-at)/4)&0x7FFFF<<5)
 }
 
 func (a *asm) patchCbz(at, target int) {
+	a.rel = append(a.rel, at)
 	a.reach(target-at, 19)
 	PatchCbnz(a.buf, at, target)
 }
 
 // patchTbz points the TBZ or TBNZ at at to target.
 func (a *asm) patchTbz(at, target int) {
+	a.rel = append(a.rel, at)
 	a.reach(target-at, 14)
 	w := binary.LittleEndian.Uint32(a.buf[at:])
 	binary.LittleEndian.PutUint32(a.buf[at:], w&^(0x3FFF<<5)|uint32((target-at)/4)&0x3FFF<<5)
@@ -755,4 +763,52 @@ func (a *asm) enter(at int) {
 	a.ldrW(regConsts, 6, mem.FnTabConstsOff)
 	a.emit32(0x8B000000 | regArena<<16 | regConsts<<5 | regConsts) // add x2, x2, x1
 	a.emit32(0x14000000 | uint32(-(at+len(a.buf))/4)&0x3FFFFFF)    // b the code's start
+}
+
+// BranchTarget is where the B, B.cond, CBZ, CBNZ, TBZ, TBNZ or ADR at code[at:] goes.
+func BranchTarget(code []byte, at int) int {
+	w := binary.LittleEndian.Uint32(code[at:])
+	switch {
+	case w&0xFC000000 == 0x14000000:
+		return at + int(int32(w<<6)>>6)*4
+	case w&0xFF000010 == 0x54000000, w&0x7E000000 == 0x34000000:
+		return at + int(int32(w<<8)>>13)*4
+	case w&0x7E000000 == 0x36000000:
+		return at + int(int32(w<<13)>>18)*4
+	case w&0x9F000000 == 0x10000000:
+		return at + (int(int32(w<<8)>>13)<<2 | int(w>>29&3))
+	}
+	panic("arm64: no branch to retarget")
+}
+
+// PatchBranch points the branch or ADR at code[at:] (BranchTarget) to code[target:], false when that
+// is past its reach.
+func PatchBranch(code []byte, at, target int) bool {
+	w, d := binary.LittleEndian.Uint32(code[at:]), target-at
+	var bits uint
+	switch {
+	case w&0xFC000000 == 0x14000000:
+		bits = 26
+	case w&0x7E000000 == 0x36000000:
+		bits = 14
+	case w&0x9F000000 == 0x10000000:
+		if d >= 1<<20 || d < -1<<20 {
+			return false
+		}
+		w = w&^(3<<29|0x7FFFF<<5) | uint32(d)&3<<29 | uint32(d>>2)&0x7FFFF<<5
+		binary.LittleEndian.PutUint32(code[at:], w)
+		return true
+	default:
+		bits = 19
+	}
+	if d >= 1<<(bits+1) || d < -1<<(bits+1) {
+		return false
+	}
+	shift := uint32(5)
+	if bits == 26 {
+		shift = 0
+	}
+	mask := uint32(1)<<bits - 1
+	binary.LittleEndian.PutUint32(code[at:], w&^(mask<<shift)|uint32(d/4)&mask<<shift)
+	return true
 }

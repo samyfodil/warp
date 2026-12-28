@@ -42,7 +42,7 @@ func (t *tmpl) pyMove(a, b uint16, pool bool) bool {
 	t.ldrAbs(15, base, d+payloadOff)
 	t.ldrAbs(9, regWindow, t.slot(a))
 	t.ldrAbs(11, regWindow, t.slot(a)+payloadOff)
-	t.pyIncRef(13, 15, &s)
+	t.pyIncRefShared(&s)
 	t.strX(13, t.slot(a))
 	t.strX(15, t.slot(a)+payloadOff)
 	// An old value this write would leave at zero goes to Go, which lets go of it and then of the
@@ -153,11 +153,10 @@ func (b *TemplateBuf) PyProgGlobalTemplate(x uint16, deaths []uint16, at, site, 
 	}
 	t.ldrAbs(9, regWindow, t.slot(x))
 	t.ldrAbs(11, regWindow, t.slot(x)+payloadOff)
-	t.pyDecRefCheck(9, 11, &s)
-	t.pyIncRef(13, 15, &s)
-	t.strX(13, t.slot(x))
-	t.strX(15, t.slot(x)+payloadOff)
-	t.pyDecRef(9, 11)
+	t.pySwapCounts(9, 11, &s, func() {
+		t.strX(13, t.slot(x))
+		t.strX(15, t.slot(x)+payloadOff)
+	})
 	t.pyRelease()
 	t.edge(EdgeToNext)
 	t.pyHandoff(&s)
@@ -165,6 +164,6 @@ func (b *TemplateBuf) PyProgGlobalTemplate(x uint16, deaths []uint16, at, site, 
 	if t.a.far {
 		return Template{}, false
 	}
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }

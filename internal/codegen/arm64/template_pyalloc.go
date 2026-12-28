@@ -14,92 +14,23 @@ import (
 // pyBuildMax is the most items a tuple template builds, as amd64's.
 const pyBuildMax = 6
 
-// pyAllocCells joins slow unless the births log has room for one more cell (mem.BirthLogRoom) and allocation is on
-// (mem.HdrPrefixLimit is not 0), then takes a block of each of totals' bytes into the register of
-// regs alongside: off its class's free list in the arena when that is not empty (mem.FreeArenaMin to
-// mem.FreeArenaMax), as Go's allocator takes an exact fit first, else from the allocation buffer,
-// whose room under the ceiling it checks for those blocks before any write. It leaves the births
-// log's word in X9 and the cells logged in X11, and uses X12, X15, X16 and X17.
-func (t *tmpl) pyAllocCells(totals []uint32, regs []byte, s *pySlow) {
-	t.a.ldrX(9, regArena, mem.HdrBirthLog)
-	t.a.emit32(0xD360FD2B)     // lsr x11, x9, #32
-	t.a.emit32(0x2A0903F0)     // mov w16, w9: the births log's body
-	t.a.addX(16, regArena, 16) // its address
-	t.a.ldrW(17, 16, mem.BirthLogRoom)
-	t.a.emit32(0x6B11017F) // cmp w11, w17
-	s.conds = append(s.conds, t.a.bCond(condHS))
-	t.a.ldrX(15, regArena, mem.HdrPrefixLimit)
-	s.cbs = append(s.cbs, len(t.a.buf))
-	t.a.emit32(cbzX(15))
-	for i, total := range totals {
-		if h, ok := pyFreeHead(total); ok {
-			t.a.ldrW(regs[i], 16, h)
-		} else {
-			t.a.emit32(0xAA1F03E0 | uint32(regs[i])) // mov x, xzr: from the buffer
-		}
+// pyAllocCells joins slow unless the shared kernel jitcore.HandPyAlloc takes a block of each of
+// totals' bytes (one or two, of different sizes) into X13 and X14, as amd64's inline path does. It
+// leaves the births log's word in X9 and the cells logged in X11, and uses X12, X15, X16 and X17.
+func (t *tmpl) pyAllocCells(totals []uint32, s *pySlow) {
+	t.a.emit32(0x52800000 | totals[0]<<5 | 13) // movz w13, #totals[0]
+	if len(totals) > 1 {
+		t.a.emit32(0x52800000 | totals[1]<<5 | 14) // movz w14, #totals[1]
+	} else {
+		t.a.emit32(0xAA1F03EE) // mov x14, xzr
 	}
-	// The buffer's room for the blocks no free list has.
-	rebump := len(t.a.buf)
-	t.a.emit32(0xAA1F03EC) // mov x12, xzr
-	for i, total := range totals {
-		popped := t.pyCbnz(regs[i])
-		t.a.emit32(0x91000000 | total<<10 | 12<<5 | 12) // add x12, x12, #total
-		t.a.patchCbz(popped, len(t.a.buf))
-	}
-	t.a.ldrX(17, regArena, mem.HdrHeapNext)
-	t.a.addX(12, 12, 17)
-	t.a.emit32(0xEB0F019F) // cmp x12, x15
-	// A full buffer moves on to its refill batch's next block and checks again under the block's
-	// ceiling (jitcore labRefill), X30 kept where the kernels keep it around their calls.
-	fits := t.a.bCond(condLS)
-	t.a.strX(30, regArena, uint32(mem.HdrLabSave))
-	t.a.ldrX(15, regArena, mem.HdrLabCall)
-	t.a.emit32(0xD63F01E0) // blr x15
-	t.a.ldrX(30, regArena, uint32(mem.HdrLabSave))
-	t.a.ldrX(15, regArena, mem.HdrPrefixLimit)
+	t.pyCallStub(jitcore.HandPyAlloc)
 	s.conds = append(s.conds, t.a.bCond(condNE))
-	t.a.patchBUncond(t.a.bUncond(), rebump)
-	t.a.patchBCond(fits, len(t.a.buf))
-	for i, total := range totals {
-		r := uint32(regs[i])
-		pop := t.pyCbnz(regs[i])
-		t.a.emit32(0xAA1103E0 | r)                      // mov x, x17
-		t.a.emit32(0x91000000 | total<<10 | 17<<5 | 17) // add x17, x17, #total
-		done := t.a.bUncond()
-		t.a.patchCbz(pop, len(t.a.buf))
-		if h, ok := pyFreeHead(total); ok {
-			t.a.addX(12, regArena, regs[i])
-			t.a.ldrW(12, 12, mem.FreeLinkOff)
-			t.a.emit32(0xB9000000 | h/4<<10 | 16<<5 | 12) // str w12, [x16, #head]
-			t.a.ldrX(12, 16, mem.BirthLogFreePopped)
-			t.a.emit32(0x91000000 | total<<10 | 12<<5 | 12) // add x12, x12, #total
-			t.a.strX(12, 16, mem.BirthLogFreePopped)
-		}
-		t.a.patchBUncond(done, len(t.a.buf))
-	}
-	t.a.strX(17, regArena, mem.HdrHeapNext)
-}
-
-// pyCbnz emits a CBNZ of W r to be patched (patchCbz) and returns its offset.
-func (t *tmpl) pyCbnz(r byte) int {
-	at := len(t.a.buf)
-	t.a.emit32(0x35000000 | uint32(r))
-	return at
-}
-
-// pyFreeHead is the offset from the births log's body of the head of the free list of blocks of
-// total bytes, when the arena keeps that list.
-func pyFreeHead(total uint32) (uint32, bool) {
-	g := total >> 3
-	if g < mem.FreeArenaMin || g > mem.FreeArenaMax {
-		return 0, false
-	}
-	return mem.BirthLogFreeHeads + 4*(g-mem.FreeArenaMin), true
 }
 
 // pyElemsCheck is pyAllocCells of an elements cell of n slots, into X13.
 func (t *tmpl) pyElemsCheck(n int, s *pySlow) {
-	t.pyAllocCells([]uint32{pyElemsTotal(n)}, []byte{13}, s)
+	t.pyAllocCells([]uint32{pyElemsTotal(n)}, s)
 }
 
 // pyElemsTotal is the bytes an elements cell of n slots takes, its prefix word included.
@@ -212,25 +143,10 @@ func (t *tmpl) pyBuildTuple(a, b, c uint16) bool {
 	defer restore()
 	var s pySlow
 	t.pyDeathsCheck(&s)
-	for i := range c {
-		t.ldrAbs(7, regWindow, t.slot(b+i))
-		t.ldrAbs(8, regWindow, t.slot(b+i)+payloadOff)
-		t.pyIncRefCheck(7, 8, &s)
-	}
+	t.pySeqAlive(b, c, &s)
 	t.pyElemsCheck(int(c), &s)
 	t.pyElemsBirth(int(c))
-	for i := range c {
-		t.ldrAbs(7, regWindow, t.slot(b+i))
-		t.ldrAbs(8, regWindow, t.slot(b+i)+payloadOff)
-		if moved(b + i) {
-			t.strX(31, t.slot(b+i))
-			t.strX(31, t.slot(b+i)+payloadOff)
-		} else {
-			t.pyIncRef(7, 8, &s)
-		}
-		t.a.strX(7, 15, pyElemAt(int(i)))
-		t.a.strX(8, 15, pyElemAt(int(i))+payloadOff)
-	}
+	t.pySeqFill(b, c, 15, moved)
 	t.pyNewWrite(a, model.KTuple)
 	t.pyHandoff(&s)
 	return true
@@ -255,12 +171,8 @@ func (t *tmpl) pyBuildList(a, b, c uint16) bool {
 	defer restore()
 	var s pySlow
 	t.pyDeathsCheck(&s)
-	for i := range c {
-		t.ldrAbs(7, regWindow, t.slot(b+i))
-		t.ldrAbs(8, regWindow, t.slot(b+i)+payloadOff)
-		t.pyIncRefCheck(7, 8, &s)
-	}
-	t.pyAllocCells([]uint32{pyListObjTotal, pyElemsTotal(capacity)}, []byte{13, 14}, &s)
+	t.pySeqAlive(b, c, &s)
+	t.pyAllocCells([]uint32{pyListObjTotal, pyElemsTotal(capacity)}, &s)
 	t.a.addX(15, regArena, 13)
 	t.a.addX(16, regArena, 14)
 	t.a.movImm64(10, uint64(mem.TagPrefix)|pyRCOne)
@@ -287,18 +199,7 @@ func (t *tmpl) pyBuildList(a, b, c uint16) bool {
 	}
 	t.a.emit32(0x91000000 | mem.CellPrefixSize<<10 | 13<<5 | 13) // add x13, x13, #CellPrefixSize
 	t.pyLogBirth()
-	for i := range c {
-		t.ldrAbs(7, regWindow, t.slot(b+i))
-		t.ldrAbs(8, regWindow, t.slot(b+i)+payloadOff)
-		if moved(b + i) {
-			t.strX(31, t.slot(b+i))
-			t.strX(31, t.slot(b+i)+payloadOff)
-		} else {
-			t.pyIncRef(7, 8, &s)
-		}
-		t.a.strX(7, 16, pyElemAt(int(i)))
-		t.a.strX(8, 16, pyElemAt(int(i))+payloadOff)
-	}
+	t.pySeqFill(b, c, 16, moved)
 	t.pyNewWrite(a, model.KList)
 	t.pyHandoff(&s)
 	return true
@@ -386,4 +287,38 @@ func (t *tmpl) pyGetIter(a, b uint16) bool {
 	t.pyKernelCall(jitcore.GenPyIter, &s, nil, []uint16{b}, t.handoff)
 	t.pyWriteCounted(a, &s)
 	return true
+}
+
+// pySeqAlive is pyIncRefCheck of the c values in slots b on, in the shared kernel
+// jitcore.HandPyAliveRange. It uses X7, X8, X10, X12, X16 and X17.
+func (t *tmpl) pySeqAlive(b, c uint16, s *pySlow) {
+	if c == 0 {
+		return
+	}
+	t.a.movImm64(12, uint64(t.slot(b)))
+	t.a.movImm64(10, uint64(c))
+	t.pyCallStub(jitcore.HandPyAliveRange)
+	s.conds = append(s.conds, t.a.bCond(condNE))
+}
+
+// pySeqFill writes the c live values in slots b on into the first slots of the elements cell whose
+// block starts at address X dst, each counted one more or, when moved, its slot emptied, in the
+// shared kernel jitcore.HandPyFillElems. It uses X7 to X12 and X15 to X17.
+func (t *tmpl) pySeqFill(b, c uint16, dst byte, moved func(uint16) bool) {
+	if c == 0 {
+		return
+	}
+	var mask uint64
+	for i := range c {
+		if moved(b + i) {
+			mask |= 1 << i
+		}
+	}
+	if dst != 15 {
+		t.a.emit32(0xAA0003E0 | uint32(dst)<<16 | 15) // mov x15, dst
+	}
+	t.a.movImm64(12, uint64(t.slot(b)))
+	t.a.movImm64(10, uint64(c))
+	t.a.movImm64(11, mask)
+	t.pyCallStub(jitcore.HandPyFillElems)
 }
