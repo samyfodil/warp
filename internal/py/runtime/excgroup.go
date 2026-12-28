@@ -194,6 +194,52 @@ func (r *Runtime) excAttr(e Value, name string) (Value, bool) {
 	return Value{}, false
 }
 
+// addNote is BaseException.add_note: note appended to exc's __notes__, made a list when missing.
+func (r *Runtime) addNote(exc, note Value) error {
+	notes, ok := r.excAttr(exc, "__notes__")
+	if !ok {
+		l, err := r.newList(nil)
+		if err != nil {
+			return err
+		}
+		if err := r.setAttr(exc, "__notes__", l); err != nil {
+			return err
+		}
+		notes = l
+	}
+	if notes.Kind != model.KList {
+		return raise("TypeError", "Cannot add note: __notes__ is not a list")
+	}
+	return r.listAppend(mem.Ref(notes.Payload), note)
+}
+
+// formatNote is _PyErr_FormatNote: err's exception gets the note; an error making or adding it is
+// raised instead, err its context.
+func (r *Runtime) formatNote(err error, note func() (string, error)) error {
+	exc, ok := r.caught(err)
+	if !ok {
+		return err
+	}
+	// The note's making and adding can run code, where the exception, which nothing counts, stays
+	// alive.
+	pe := r.fly(err)
+	defer r.landed(pe)
+	s, nerr := note()
+	if nerr == nil {
+		var v Value
+		if v, nerr = r.newStr(s); nerr == nil {
+			nerr = r.addNote(exc, v)
+		}
+	}
+	if nerr != nil {
+		if _, ok := nerr.(*PyError); ok {
+			r.chainContext(nerr, err)
+		}
+		return nerr
+	}
+	return err
+}
+
 // matcher is get_matcher_type's condition: a predicate (a callable other than a class), an
 // exception type or a tuple of them.
 func (r *Runtime) matcher(cond Value) (func(Value) (bool, error), error) {
@@ -454,21 +500,7 @@ func excGroupMethods() {
 		if r.unwrap(args[1]).Kind != value.KindString {
 			return Value{}, raise("TypeError", "note must be a str, not '%s'", r.typeName(args[1]))
 		}
-		notes, ok := r.excAttr(args[0], "__notes__")
-		if !ok {
-			l, err := r.newList(nil)
-			if err != nil {
-				return Value{}, err
-			}
-			if err := r.setAttr(args[0], "__notes__", l); err != nil {
-				return Value{}, err
-			}
-			notes = l
-		}
-		if notes.Kind != model.KList {
-			return Value{}, raise("TypeError", "Cannot add note: __notes__ is not a list")
-		}
-		return None, r.listAppend(mem.Ref(notes.Payload), args[1])
+		return None, r.addNote(args[0], args[1])
 	})
 
 	// The except* protocol (CPython's CHECK_EG_MATCH and PREP_RERAISE_STAR). state is [rest,

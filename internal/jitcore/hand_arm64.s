@@ -320,6 +320,20 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1224(R3)
 	MOVD $·handPyPackArgs(SB), R4
 	MOVD R4, 1232(R3)
+	MOVD $·handPyCountedSwap(SB), R4
+	MOVD R4, 1240(R3)
+	MOVD $·handPyIncRef(SB), R4
+	MOVD R4, 1248(R3)
+	MOVD $·handPyAlloc(SB), R4
+	MOVD R4, 1256(R3)
+	MOVD $·handPyAliveRange(SB), R4
+	MOVD R4, 1264(R3)
+	MOVD $·handPyFillElems(SB), R4
+	MOVD R4, 1272(R3)
+	MOVD $·handPyDeathAlive(SB), R4
+	MOVD R4, 1280(R3)
+	MOVD $·handPyDeathRelease(SB), R4
+	MOVD R4, 1288(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -16745,6 +16759,278 @@ out:
 	MOVD const_hkLabSave+32(R1), R6
 	MOVD const_hkLabSave+40(R1), R7
 	RET
+
+// handPyCountedSwap: HandPyCountedSwap, returning to R17. The old value is R7, R8, the new one R13,
+// R15. Uses R10 and R12.
+TEXT ·handPyCountedSwap(SB), NOSPLIT|NOFRAME, $0-0
+	ADD  R7, R1, R10
+	MOVBU const_hkHdrPyCounted(R10), R10
+	TBZ  $0, R10, incref
+	CBZ  R8, incref
+	SUB  $const_hkCellPrefix, R8, R10
+	MOVD (R1)(R10), R12
+	TST  $const_hkPyRCImmortal, R12
+	BNE  incref
+	CMP  $(2*const_hkPyRCOne), R12
+	BLO  fail
+incref:
+	ADD  R13, R1, R10
+	MOVBU const_hkHdrPyCounted(R10), R10
+	TBZ  $0, R10, decref
+	CBZ  R15, decref
+	SUB  $const_hkCellPrefix, R15, R10
+	MOVD (R1)(R10), R12
+	TST  $const_hkPyRCImmortalDead, R12
+	BNE  special
+	ADD  $const_hkPyRCOne, R12
+	MOVD R12, (R1)(R10)
+	B    decref
+special:
+	TST  $const_hkPyRCImmortal, R12
+	BEQ  fail
+decref:
+	ADD  R7, R1, R10
+	MOVBU const_hkHdrPyCounted(R10), R10
+	TBZ  $0, R10, done
+	CBZ  R8, done
+	SUB  $const_hkCellPrefix, R8, R10
+	MOVD (R1)(R10), R12
+	TST  $const_hkPyRCImmortal, R12
+	BNE  done
+	SUB  $const_hkPyRCOne, R12
+	MOVD R12, (R1)(R10)
+done:
+	CMP  R10, R10
+	JMP  (R17)
+fail:
+	MOVD $1, R10
+	CMP  $0, R10
+	JMP  (R17)
+
+// handPyIncRef: HandPyIncRef, returning to R17. Uses R10 and R12.
+TEXT ·handPyIncRef(SB), NOSPLIT|NOFRAME, $0-0
+	ADD  R13, R1, R10
+	MOVBU const_hkHdrPyCounted(R10), R10
+	TBZ  $0, R10, done
+	CBZ  R15, done
+	SUB  $const_hkCellPrefix, R15, R10
+	MOVD (R1)(R10), R12
+	TST  $const_hkPyRCImmortalDead, R12
+	BNE  special
+	ADD  $const_hkPyRCOne, R12
+	MOVD R12, (R1)(R10)
+done:
+	CMP  R10, R10
+	JMP  (R17)
+special:
+	TST  $const_hkPyRCImmortal, R12
+	BNE  done
+	MOVD $1, R10
+	CMP  $0, R10
+	JMP  (R17)
+
+// handPyAlloc: HandPyAlloc, returning to R17. R11 serves as a scratch until the end.
+TEXT ·handPyAlloc(SB), NOSPLIT|NOFRAME, $0-0
+	MOVD const_hkBirthLog(R1), R9
+	LSR  $32, R9, R11
+	MOVWU R9, R16
+	ADD  R1, R16, R16
+	MOVWU const_hkBirthLogRoom(R16), R12
+	CMPW R12, R11
+	BHS  fail
+	MOVD const_hkPrefixLimit(R1), R12
+	CBZ  R12, fail
+again:
+	// R12: the bytes the buffer gives, for the blocks no free list has.
+	MOVD ZR, R12
+	LSR  $3, R13, R15
+	CMP  $const_hkFreeArenaMin, R15
+	BLO  bufA
+	CMP  $const_hkFreeArenaMax, R15
+	BHI  bufA
+	ADD  R15<<2, R16, R15
+	ADD  $const_hkFreeHeadsBase, R15, R15
+	MOVWU (R15), R15
+	CBNZ R15, needB
+bufA:
+	ADD  R13, R12, R12
+needB:
+	CBZ  R14, room
+	LSR  $3, R14, R15
+	CMP  $const_hkFreeArenaMin, R15
+	BLO  bufB
+	CMP  $const_hkFreeArenaMax, R15
+	BHI  bufB
+	ADD  R15<<2, R16, R15
+	ADD  $const_hkFreeHeadsBase, R15, R15
+	MOVWU (R15), R15
+	CBNZ R15, room
+bufB:
+	ADD  R14, R12, R12
+room:
+	MOVD const_hkHeapNext(R1), R15
+	ADD  R15, R12, R12
+	MOVD const_hkPrefixLimit(R1), R15
+	CMP  R15, R12
+	BHI  refill
+	LSR  $3, R13, R15
+	CMP  $const_hkFreeArenaMin, R15
+	BLO  bumpA
+	CMP  $const_hkFreeArenaMax, R15
+	BHI  bumpA
+	ADD  R15<<2, R16, R15
+	ADD  $const_hkFreeHeadsBase, R15, R15
+	MOVWU (R15), R12
+	CBZ  R12, bumpA
+	ADD  R12, R1, R11
+	MOVWU const_hkFreeLink(R11), R11
+	MOVW R11, (R15)
+	MOVD const_hkFreePopped(R16), R11
+	ADD  R13, R11, R11
+	MOVD R11, const_hkFreePopped(R16)
+	MOVD R12, R13
+	B    takeB
+bumpA:
+	MOVD const_hkHeapNext(R1), R12
+	ADD  R12, R13, R11
+	MOVD R11, const_hkHeapNext(R1)
+	MOVD R12, R13
+takeB:
+	CBZ  R14, done
+	LSR  $3, R14, R15
+	CMP  $const_hkFreeArenaMin, R15
+	BLO  bumpB
+	CMP  $const_hkFreeArenaMax, R15
+	BHI  bumpB
+	ADD  R15<<2, R16, R15
+	ADD  $const_hkFreeHeadsBase, R15, R15
+	MOVWU (R15), R12
+	CBZ  R12, bumpB
+	ADD  R12, R1, R11
+	MOVWU const_hkFreeLink(R11), R11
+	MOVW R11, (R15)
+	MOVD const_hkFreePopped(R16), R11
+	ADD  R14, R11, R11
+	MOVD R11, const_hkFreePopped(R16)
+	MOVD R12, R14
+	B    done
+bumpB:
+	MOVD const_hkHeapNext(R1), R12
+	ADD  R12, R14, R11
+	MOVD R11, const_hkHeapNext(R1)
+	MOVD R12, R14
+done:
+	LSR  $32, R9, R11
+	CMP  R11, R11
+	JMP  (R17)
+refill:
+	MOVD R30, const_hkLabSave(R1)
+	CALL ·labRefill(SB)
+	MOVD const_hkLabSave(R1), R30
+	BEQ  again
+fail:
+	MOVD $1, R12
+	CMP  $0, R12
+	JMP  (R17)
+
+// handPyAliveRange: HandPyAliveRange, returning to R17.
+TEXT ·handPyAliveRange(SB), NOSPLIT|NOFRAME, $0-0
+	ADD  R0, R12, R12
+loop:
+	MOVD (R12), R7
+	ADD  R7, R1, R8
+	MOVBU const_hkHdrPyCounted(R8), R8
+	TBZ  $0, R8, next
+	MOVD 8(R12), R8
+	CBZ  R8, next
+	SUB  $const_hkCellPrefix, R8, R8
+	MOVD (R1)(R8), R8
+	AND  $const_hkPyRCImmortalDead, R8, R8
+	CMP  $const_hkPyRCDead, R8
+	BEQ  dead
+next:
+	ADD  $16, R12, R12
+	SUBS $1, R10, R10
+	BNE  loop
+	JMP  (R17)
+dead:
+	MOVD $1, R12
+	CMP  $0, R12
+	JMP  (R17)
+
+// handPyFillElems: HandPyFillElems, returning to R17.
+TEXT ·handPyFillElems(SB), NOSPLIT|NOFRAME, $0-0
+	ADD  R0, R12, R12
+	ADD  $(const_hkCellPrefix+const_hkPyElemKind), R15, R15
+loop:
+	MOVD (R12), R7
+	MOVD 8(R12), R8
+	TBZ  $0, R11, count
+	MOVD ZR, (R12)
+	MOVD ZR, 8(R12)
+	B    store
+count:
+	ADD  R7, R1, R9
+	MOVBU const_hkHdrPyCounted(R9), R9
+	TBZ  $0, R9, store
+	CBZ  R8, store
+	SUB  $const_hkCellPrefix, R8, R9
+	MOVD (R1)(R9), R16
+	TST  $const_hkPyRCImmortal, R16
+	BNE  store
+	ADD  $const_hkPyRCOne, R16
+	MOVD R16, (R1)(R9)
+store:
+	MOVD R7, (R15)
+	MOVD R8, 8(R15)
+	ADD  $16, R15, R15
+	ADD  $16, R12, R12
+	LSR  $1, R11, R11
+	SUBS $1, R10, R10
+	BNE  loop
+	JMP  (R17)
+
+// handPyDeathAlive: HandPyDeathAlive, returning to R17.
+TEXT ·handPyDeathAlive(SB), NOSPLIT|NOFRAME, $0-0
+	ADD   R0, R12, R12
+	MOVD  (R12), R7
+	ADD   R7, R1, R8
+	MOVBU const_hkHdrPyCounted(R8), R8
+	TBZ   $0, R8, alive
+	MOVD  8(R12), R8
+	CBZ   R8, alive
+	SUB   $const_hkCellPrefix, R8, R8
+	MOVD  (R1)(R8), R8
+	TST   $const_hkPyRCImmortal, R8
+	BNE   alive
+	CMP   R10, R8
+	BLO   dying
+alive:
+	CMP  R12, R12
+	JMP  (R17)
+dying:
+	MOVD $1, R12
+	CMP  $0, R12
+	JMP  (R17)
+
+// handPyDeathRelease: HandPyDeathRelease, returning to R17.
+TEXT ·handPyDeathRelease(SB), NOSPLIT|NOFRAME, $0-0
+	ADD   R0, R12, R12
+	MOVD  (R12), R7
+	ADD   R7, R1, R8
+	MOVBU const_hkHdrPyCounted(R8), R8
+	TBZ   $0, R8, unbind
+	MOVD  8(R12), R8
+	CBZ   R8, unbind
+	SUB   $const_hkCellPrefix, R8, R10
+	MOVD  (R1)(R10), R7
+	TST   $const_hkPyRCImmortal, R7
+	BNE   unbind
+	SUB   $const_hkPyRCOne, R7, R7
+	MOVD  R7, (R1)(R10)
+unbind:
+	STP  (ZR, ZR), (R12)
+	JMP  (R17)
 
 // handTextEnd marks where the kernels' code ends (TextRange).
 TEXT ·handTextEnd(SB), NOSPLIT|NOFRAME, $0-0

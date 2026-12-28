@@ -1209,6 +1209,11 @@ func (r *Runtime) charmapEncoder(m Value) (*encoder, error) {
 		if b, ok := cache[c]; ok {
 			return b
 		}
+		// The mapping's error stops the encoding, as charmapencode_lookup's does: asking the mapping
+		// again would run code while Go holds the exception, which nothing counts.
+		if lookupErr != nil {
+			return nil
+		}
 		var b []byte
 		v, err := r.getItem(m, Int(int64(c)))
 		v = r.unwrap(v)

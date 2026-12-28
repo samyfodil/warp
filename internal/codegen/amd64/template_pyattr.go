@@ -37,7 +37,7 @@ func (b *TemplateBuf) PyAttrTemplate(op bytecode.Op, x, y, z uint16, deaths []ui
 		return Template{}, false
 	}
 	t.deaths = nil
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 
@@ -348,62 +348,28 @@ func (t *tmpl) pyLoadMethod(a, b uint16, site uint32) {
 	t.a.emit(0x3D) // cmp eax, a shaped class value
 	t.a.u32(value.PyICClassValue | value.PyICShaped)
 	slow = append(slow, t.a.jLongCond(0x85))
+	// A shaped class's function runs inline; the entry's other kinds, in the cold part, come back to
+	// classValue (the class entry at R10), found (R12 the value's kind), loaded (R12 and R13 the
+	// value, R9 and R8 the receiver) or released (the slots written), their misses to handoff.
+	var handoff, classValue, found, loaded, released int
+	cold := func(sites []int, emit func(*[]int)) {
+		t.outOfLine(sites, func() {
+			var s []int
+			emit(&s)
+			t.patchTo(s, handoff)
+		})
+	}
 	t.pyShapeGuard(value.PyICIndexOff, &slow)
-	classValue := t.pyJmp()
-	t.a.patchRel32At(plain, t.a.label())
-	t.pyPlainGuard(&slow)
-	t.pyNoOwnEntry(&slow)
-	t.a.patchRel32At(classValue, t.a.label())
+	classValue = t.a.label()
 	t.pyArenaMem(false, []byte{0x8B}, pyaRAX, pyaRSI, pyaR10, value.PyICAuxOff)
 	t.a.emit(0x85, 0xC0) // test eax, eax: a class attribute that is an instance, a descriptor maybe
 	slow = append(slow, t.a.jLongCond(0x85))
 	t.pyArenaMem(true, []byte{0x8B}, pyaR12, pyaRSI, pyaR10, value.PyICValueOff)
 	t.pyRegImm(7, pyaR12, uint32(value.KindFunction))
-	function := t.a.jLongCond(0x84)
-	t.pyRegImm(7, pyaR12, uint32(model.KBuiltin))
-	slow = append(slow, t.a.jLongCond(0x85))
-	t.pyArenaMem(false, []byte{0xF7}, 0, pyaRSI, pyaR10, value.PyICKindOff)
-	t.a.u32(value.PyICSelfMethod) // test dword [kind word], a builtin method
-	slow = append(slow, t.a.jLongCond(0x84))
-	t.a.patchRel32At(function, t.a.label())
-	found := t.pyJmp()
-	t.a.patchRel32At(mega, t.a.label())
-	t.pyMegaMethod(&slow)
-	megaDone := t.pyJmp()
-	t.a.patchRel32At(typeMethod, t.a.label())
-	t.pyArenaMem(false, []byte{0x8B}, pyaR11, pyaRSI, pyaR10, value.PyICOwnerOff)
-	t.a.emit(0x4D, 0x39, 0xD9) // cmp r9, r11: the receiver's kind
-	slow = append(slow, t.a.jLongCond(0x85))
-	t.pyArenaMem(true, []byte{0x8B}, pyaR12, pyaRSI, pyaR10, value.PyICValueOff)
-	// An instance's own attribute is the value its shaped entry locates, unbound (loadMethod's).
-	ownValue := func() {
-		t.a.patchRel32At(inst, t.a.label())
-		t.pyShapeGuard(value.PyICAuxOff, &slow)
-		t.pyEntryValue(&slow)
-		t.pyArenaMem(true, []byte{0x8B}, pyaR12, pyaRSI, pyaRAX, 0)
-		t.pyArenaMem(true, []byte{0x8B}, pyaR13, pyaRSI, pyaRAX, payloadOff)
-		t.pyLoadReg(pyaR8, slot(b)+payloadOff)
-	}
-	moduleDone := -1
-	if self {
-		// A module's attribute or an instance's own: no self, slot a+1 takes KUnbound.
-		notModule := t.pyJmp()
-		t.a.patchRel32At(module, t.a.label())
-		t.pyModuleValue(&slow)
-		unbound := t.pyJmp()
-		ownValue()
-		t.a.patchRel32At(unbound, t.a.label())
-		t.a.emit(0x45, 0x31, 0xC9) // xor r9d, r9d
-		t.a.emit(0x45, 0x31, 0xC0) // xor r8d, r8d
-		moduleDone = t.pyJmp()
-		t.a.patchRel32At(notModule, t.a.label())
-	}
-	t.a.patchRel32At(found, t.a.label())
+	builtin := t.a.jLongCond(0x85)
+	found = t.a.label()
 	t.pyArenaMem(true, []byte{0x8B}, pyaR13, pyaRSI, pyaR10, value.PyICValueOff+payloadOff)
-	if moduleDone >= 0 {
-		t.a.patchRel32At(moduleDone, t.a.label())
-	}
-	t.a.patchRel32At(megaDone, t.a.label())
+	loaded = t.a.label()
 	t.pyLoadReg(pyaRAX, slot(a))
 	t.pyUncounted(&slow)
 	if self {
@@ -422,33 +388,75 @@ func (t *tmpl) pyLoadMethod(a, b uint16, site uint32) {
 		t.pyIncRef(pyaR9, pyaR8, pyaR11, &slow)
 		t.pyStoreReg(pyaR9, slot(a+1))
 		t.pyStoreReg(pyaR8, slot(a+1)+payloadOff)
-	} else {
-		// A module's attribute or an instance's own, the receiver in slot a+1: no self, the slot lets
-		// go of the receiver and takes KUnbound.
-		release := t.pyJmp()
-		t.a.patchRel32At(module, t.a.label())
-		t.pyModuleValue(&slow)
-		unbound := t.pyJmp()
-		ownValue()
-		t.a.patchRel32At(unbound, t.a.label())
+	}
+	released = t.a.label()
+	t.pyRelease()
+	t.a.emit(0xE9) // jmp rel32: the next instruction
+	t.edge(EdgeToNext)
+	t.coldFrom(slow)
+	handoff = t.a.label()
+	t.handoff()
+
+	cold([]int{plain}, func(s *[]int) {
+		t.pyPlainGuard(s)
+		t.pyNoOwnEntry(s)
+		t.jmpTo(classValue)
+	})
+	cold([]int{builtin}, func(s *[]int) {
+		t.pyRegImm(7, pyaR12, uint32(model.KBuiltin))
+		*s = append(*s, t.a.jLongCond(0x85))
+		t.pyArenaMem(false, []byte{0xF7}, 0, pyaRSI, pyaR10, value.PyICKindOff)
+		t.a.u32(value.PyICSelfMethod) // test dword [kind word], a builtin method
+		*s = append(*s, t.a.jLongCond(0x84))
+		t.jmpTo(found)
+	})
+	cold([]int{mega}, func(s *[]int) {
+		t.pyMegaMethod(s)
+		t.jmpTo(loaded)
+	})
+	cold([]int{typeMethod}, func(s *[]int) {
+		t.pyArenaMem(false, []byte{0x8B}, pyaR11, pyaRSI, pyaR10, value.PyICOwnerOff)
+		t.a.emit(0x4D, 0x39, 0xD9) // cmp r9, r11: the receiver's kind
+		*s = append(*s, t.a.jLongCond(0x85))
+		t.pyArenaMem(true, []byte{0x8B}, pyaR12, pyaRSI, pyaR10, value.PyICValueOff)
+		t.jmpTo(found)
+	})
+	// A module's attribute or an instance's own (the value its shaped entry locates, unbound:
+	// loadMethod's): no self.
+	cold([]int{module, inst}, func(s *[]int) {
+		t.a.emit(0x3D) // cmp eax, a module's entry
+		t.a.u32(value.PyICModule)
+		own := t.a.jLongCond(0x85)
+		t.pyModuleValue(s)
+		got := t.pyJmp()
+		t.a.patchRel32At(own, t.a.label())
+		t.pyShapeGuard(value.PyICAuxOff, s)
+		t.pyEntryValue(s)
+		t.pyArenaMem(true, []byte{0x8B}, pyaR12, pyaRSI, pyaRAX, 0)
+		t.pyArenaMem(true, []byte{0x8B}, pyaR13, pyaRSI, pyaRAX, payloadOff)
+		t.pyLoadReg(pyaR8, slot(b)+payloadOff)
+		t.a.patchRel32At(got, t.a.label())
+		if self {
+			// Slot a+1 takes KUnbound.
+			t.a.emit(0x45, 0x31, 0xC9) // xor r9d, r9d
+			t.a.emit(0x45, 0x31, 0xC0) // xor r8d, r8d
+			t.jmpTo(loaded)
+			return
+		}
+		// The receiver in slot a+1: the slot lets go of it and takes KUnbound.
 		t.pyLoadReg(pyaRAX, slot(a))
-		t.pyUncounted(&slow)
-		t.pyIncRefCheck(pyaR12, pyaR13, pyaR11, &slow)
-		t.pyDecRefCheck(pyaR9, pyaR8, pyaR11, &slow)
-		t.pyIncRef(pyaR12, pyaR13, pyaR11, &slow)
+		t.pyUncounted(s)
+		t.pyIncRefCheck(pyaR12, pyaR13, pyaR11, s)
+		t.pyDecRefCheck(pyaR9, pyaR8, pyaR11, s)
+		t.pyIncRef(pyaR12, pyaR13, pyaR11, s)
 		t.pyStoreReg(pyaR12, slot(a))
 		t.pyStoreReg(pyaR13, slot(a)+payloadOff)
 		t.pyDecRef(pyaR9, pyaR8, pyaR11)
 		t.a.emit(0x31, 0xC0) // xor eax, eax
 		t.pyStoreReg(pyaRAX, slot(a+1))
 		t.pyStoreReg(pyaRAX, slot(a+1)+payloadOff)
-		t.a.patchRel32At(release, t.a.label())
-	}
-	t.pyRelease()
-	t.a.emit(0xE9) // jmp rel32: the next instruction
-	t.edge(EdgeToNext)
-	t.patchAll(slow)
-	t.handoff()
+		t.jmpTo(released)
+	})
 }
 
 // pySuperMethod is OpPySuperMethod from a PyICSuperMethod entry (py/runtime superHit): slot b the
@@ -536,60 +544,71 @@ func (t *tmpl) pyGetAttr(a, b uint16, site uint32) {
 	t.a.emit(0x3D) // cmp eax, a shaped instance value
 	t.a.u32(value.PyICInstValue | value.PyICShaped)
 	miss := t.a.jLongCond(0x85)
+	// A shaped instance's value runs inline; the entry's other kinds, in the cold part, come back to
+	// found (the entry's value at RAX) or done (the value in R12 and R13), their misses to handoff.
+	var handoff, found, done, direct, class int
 	t.pyShapeGuard(value.PyICAuxOff, &slow)
 	entry := t.a.label()
 	t.pyEntryValue(&slow)
-	found := t.pyJmp()
-	t.a.patchRel32At(shapedShadow, t.a.label())
-	t.pyShapeGuard(value.PyICAuxOff, &slow)
-	t.pyShadowGuard(&slow)
-	t.a.emit(0xE9) // jmp entry
-	at := t.a.label()
-	t.a.u32(0)
-	t.a.patchRel32At(at, entry)
-	t.a.patchRel32At(plainShadow, t.a.label())
-	t.pyPlainGuard(&slow)
-	t.pyShadowGuard(&slow)
-	shadowHolds := t.pyJmp()
-	t.a.patchRel32At(plain, t.a.label())
-	t.pyPlainGuard(&slow)
-	t.a.patchRel32At(shadowHolds, t.a.label())
-	t.pyDirectEntry(&slow, false)
-	own := t.pyJmp()
-	t.a.patchRel32At(classShaped, t.a.label())
-	t.pyShapeGuard(value.PyICIndexOff, &slow)
-	class := t.pyJmp()
-	t.a.patchRel32At(classPlain, t.a.label())
-	t.pyPlainGuard(&slow)
-	t.pyNoOwnEntry(&slow)
-	t.a.patchRel32At(class, t.a.label())
-	t.pyArenaMem(false, []byte{0x8B}, pyaRAX, pyaRSI, pyaR10, value.PyICAuxOff)
-	t.a.emit(0x85, 0xC0) // test eax, eax: a class attribute that is an instance
-	slow = append(slow, t.a.jLongCond(0x85))
-	t.pyArenaMem(true, []byte{0x8B}, pyaR12, pyaRSI, pyaR10, value.PyICValueOff)
-	t.pyArenaMem(true, []byte{0x8B}, pyaR13, pyaRSI, pyaR10, value.PyICValueOff+payloadOff)
-	t.pyRegImm(7, pyaR12, 63)
-	slow = append(slow, t.a.jLongCond(0x87)) // ja
-	t.a.emit(0x48, 0xB9)                     // mov rcx, the kinds
-	t.a.u64(pyClassConstKinds)
-	t.a.emit(0x4C, 0x0F, 0xA3, 0xE1) // bt rcx, r12
-	slow = append(slow, t.a.jLongCond(0x83))
-	done := t.pyJmp()
-	t.a.patchRel32At(member, t.a.label())
-	t.pyPlainGuard(&slow)
-	t.pyMemberValue(&slow)
-	memberDone := t.pyJmp()
-	t.a.patchRel32At(module, t.a.label())
-	t.pyModuleValue(&slow)
-	moduleDone := t.pyJmp()
-	t.a.patchRel32At(found, t.a.label())
-	t.a.patchRel32At(own, t.a.label())
+	found = t.a.label()
 	t.pyArenaMem(true, []byte{0x8B}, pyaR12, pyaRSI, pyaRAX, 0)
 	t.pyArenaMem(true, []byte{0x8B}, pyaR13, pyaRSI, pyaRAX, payloadOff)
-	t.a.patchRel32At(done, t.a.label())
-	t.a.patchRel32At(memberDone, t.a.label())
-	t.a.patchRel32At(moduleDone, t.a.label())
+	done = t.a.label()
 	t.pyWriteCountedNext(a, &slow)
+	t.coldFrom(nil)
+	cold := func(sites []int, emit func(*[]int)) {
+		t.outOfLine(sites, func() {
+			var s []int
+			emit(&s)
+			t.patchTo(s, handoff)
+		})
+	}
+	cold([]int{shapedShadow}, func(s *[]int) {
+		t.pyShapeGuard(value.PyICAuxOff, s)
+		t.pyShadowGuard(s)
+		t.jmpTo(entry)
+	})
+	cold([]int{plain}, func(s *[]int) {
+		t.pyPlainGuard(s)
+		direct = t.a.label()
+		t.pyDirectEntry(s, false)
+		t.jmpTo(found)
+	})
+	cold([]int{plainShadow}, func(s *[]int) {
+		t.pyPlainGuard(s)
+		t.pyShadowGuard(s)
+		t.jmpTo(direct)
+	})
+	cold([]int{classPlain}, func(s *[]int) {
+		t.pyPlainGuard(s)
+		t.pyNoOwnEntry(s)
+		class = t.a.label()
+		t.pyArenaMem(false, []byte{0x8B}, pyaRAX, pyaRSI, pyaR10, value.PyICAuxOff)
+		t.a.emit(0x85, 0xC0) // test eax, eax: a class attribute that is an instance
+		*s = append(*s, t.a.jLongCond(0x85))
+		t.pyArenaMem(true, []byte{0x8B}, pyaR12, pyaRSI, pyaR10, value.PyICValueOff)
+		t.pyArenaMem(true, []byte{0x8B}, pyaR13, pyaRSI, pyaR10, value.PyICValueOff+payloadOff)
+		t.pyRegImm(7, pyaR12, 63)
+		*s = append(*s, t.a.jLongCond(0x87)) // ja
+		t.a.emit(0x48, 0xB9)                 // mov rcx, the kinds
+		t.a.u64(pyClassConstKinds)
+		t.a.emit(0x4C, 0x0F, 0xA3, 0xE1) // bt rcx, r12
+		*s = append(*s, t.a.jLongCond(0x83))
+		t.jmpTo(done)
+	})
+	cold([]int{classShaped}, func(s *[]int) {
+		t.pyShapeGuard(value.PyICIndexOff, s)
+		t.jmpTo(class)
+	})
+	cold([]int{member}, func(s *[]int) {
+		t.pyPlainGuard(s)
+		t.pyMemberValue(s)
+		t.jmpTo(done)
+	})
+	cold([]int{module}, func(s *[]int) {
+		t.pyModuleValue(s)
+		t.jmpTo(done)
+	})
 	t.a.patchRel32At(miss, t.a.label())
 	cont := -1
 	if t.pyCalls {
@@ -602,9 +621,11 @@ func (t *tmpl) pyGetAttr(a, b uint16, site uint32) {
 		t.pySpecialName = 0
 	}
 	t.patchAll(slow)
+	handoff = t.a.label()
 	t.handoff()
 	if cont >= 0 {
 		t.t.Resume = t.a.label()
+		t.done = true
 		t.a.patchRel32At(cont, t.t.Resume)
 		t.pyLoadReg(11, slot(a))
 		t.pyLoadReg(8, slot(a)+payloadOff)
@@ -673,50 +694,62 @@ func (t *tmpl) pySetAttr(a, c uint16, site uint32) {
 	t.pyArenaMem(false, []byte{0x8B}, pyaR11, pyaRSI, pyaR10, value.PyICAuxOff)
 	t.pyArenaMem(false, []byte{0x3B}, pyaR11, pyaRSI, pyaR8, mem.CellHeaderSize+value.ObjShapeOff)
 	appended := t.a.jLongCond(0x85) // jne: of another shape, the shape before the append maybe
+	// A shaped instance's store to an entry it has runs inline; a plain instance's and an append, in
+	// the cold part, come back to found (the entry's value at RAX) or stored, their misses to handoff.
+	var handoff, found, stored int
+	cold := func(sites []int, emit func(*[]int)) {
+		t.outOfLine(sites, func() {
+			var s []int
+			emit(&s)
+			t.patchTo(s, handoff)
+		})
+	}
 	t.pyShapeGuard(value.PyICAuxOff, &slow)
 	t.pyEntryValue(&slow)
-	found := t.pyJmp()
-	// A slot member's: its slot in the slot values, the cell the barrier sees.
-	t.a.patchRel32At(member, t.a.label())
-	t.pyPlainGuard(&slow)
-	t.pyMemberSlot(&slow)
-	t.a.emit(0x48, 0x8D, 0x80) // lea rax, [rax+the slots]
-	t.a.u32(mem.CellHeaderSize + value.ElemSlotsOff)
-	t.a.emit(0x4D, 0x89, 0xD8) // mov r8, r11
-	memberFound := t.pyJmp()
-	t.a.patchRel32At(plain, t.a.label())
-	t.pyPlainGuard(&slow)
-	t.pyDirectEntry(&slow, false)
-	t.a.patchRel32At(found, t.a.label())
-	t.a.patchRel32At(memberFound, t.a.label())
+	found = t.a.label()
 	t.pyLoadReg(pyaR12, slot(c))
 	t.pyLoadReg(pyaR13, slot(c)+payloadOff)
 	t.pyStoreBarrier(pyaR8, pyaR12, pyaR13, pyaR9, &slow)
 	t.a.emit(0x49, 0x89, 0xC2) // mov r10, rax: the entry's value
 	t.pyMem(0x8B, pyaR11, pyaR10, 0)
 	t.pyMem(0x8B, pyaR8, pyaR10, payloadOff)
-	t.pyDecRefCheck(pyaR11, pyaR8, pyaR9, &slow)
-	t.pyIncRef(pyaR12, pyaR13, pyaR9, &slow)
-	t.pyMem(0x89, pyaR12, pyaR10, 0)
-	t.pyMem(0x89, pyaR13, pyaR10, payloadOff)
-	t.pyDecRef(pyaR11, pyaR8, pyaR9)
-	stored := []int{t.pyJmp()}
-	t.a.patchRel32At(appended, t.a.label())
-	t.pyShapeGuard(value.PyICPrevOff, &slow)
-	var ext []int
-	t.pyAppendEntry(a, c, &slow, &ext)
-	stored = append(stored, t.pyJmp())
-	t.patchAll(ext)
-	t.a.emit(0xB8) // mov eax, KInt
-	t.a.u32(uint32(model.KInt))
-	t.a.emit(0x4C, 0x89, 0xD1) // mov rcx, r10: the entry
-	t.pyRunKernelFrom(jitcore.GenPyAttrAppend, &slow, [][2]byte{{pcRAX, pcRCX}}, a, c)
-	t.patchAll(stored)
+	t.pySwapCounts(pyaR11, pyaR8, pyaR9, &slow, func() {
+		t.pyMem(0x89, pyaR12, pyaR10, 0)
+		t.pyMem(0x89, pyaR13, pyaR10, payloadOff)
+	})
+	stored = t.a.label()
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
-	t.patchAll(slow)
+	t.coldFrom(slow)
+	handoff = t.a.label()
 	t.handoff()
+	cold([]int{plain}, func(s *[]int) {
+		t.pyPlainGuard(s)
+		t.pyDirectEntry(s, false)
+		t.jmpTo(found)
+	})
+	cold([]int{member}, func(s *[]int) {
+		// A slot member's: its slot in the slot values, the cell the barrier sees.
+		t.pyPlainGuard(s)
+		t.pyMemberSlot(s)
+		t.a.emit(0x48, 0x8D, 0x80) // lea rax, [rax+the slots]
+		t.a.u32(mem.CellHeaderSize + value.ElemSlotsOff)
+		t.a.emit(0x4D, 0x89, 0xD8) // mov r8, r11
+		t.jmpTo(found)
+	})
+	cold([]int{appended}, func(s *[]int) {
+		t.pyShapeGuard(value.PyICPrevOff, s)
+		var ext []int
+		t.pyAppendEntry(a, c, s, &ext)
+		t.jmpTo(stored)
+		t.patchAll(ext)
+		t.a.emit(0xB8) // mov eax, KInt
+		t.a.u32(uint32(model.KInt))
+		t.a.emit(0x4C, 0x89, 0xD1) // mov rcx, r10: the entry
+		t.pyRunKernelFrom(jitcore.GenPyAttrAppend, s, [][2]byte{{pcRAX, pcRCX}}, a, c)
+		t.jmpTo(stored)
+	})
 }
 
 // pyEntryFlags are the flags of an instance's entry a store appends (py/runtime dictEntryFlags).
@@ -784,7 +817,7 @@ func (b *TemplateBuf) PyGlobalTemplate(x uint16, deaths []uint16, site, g, bi, e
 	t.owe = true
 	t.pyGetGlobal(x, site, g, bi, epoch)
 	t.deaths = nil
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 
@@ -817,27 +850,32 @@ func (t *tmpl) pyGetGlobal(a uint16, site, g, bi, epoch uint32) {
 	t.a.u32(g)
 	t.pyArenaMem(false, []byte{0x3B}, pyaR11, pyaRSI, pyaRCX, mem.CellHeaderSize+value.ObjInternalOff)
 	slow = append(slow, t.a.jLongCond(0x85))
-	table := t.pyJmp()
-	t.a.patchRel32At(builtin, t.a.label())
-	t.a.emit(0xB9) // mov ecx, the epoch's word
-	t.a.u32(epoch)
-	t.pyArenaMem(false, []byte{0x8B}, pyaRAX, pyaRSI, pyaRCX, 0)
-	t.pyArenaMem(false, []byte{0x3B}, pyaRAX, pyaRSI, pyaR10, value.PyICVersionOff)
-	slow = append(slow, t.a.jLongCond(0x85))
-	t.a.emit(0xB9) // mov ecx, g
-	t.a.u32(g)
-	t.pyArenaMem(false, []byte{0xF7}, 0, pyaRSI, pyaRCX, mem.CellHeaderSize+value.ObjFlagsOff)
-	t.a.u32(value.ObjAppendProto) // test dword [g's flags], watched
-	slow = append(slow, t.a.jLongCond(0x84))
-	t.pyArenaMem(false, []byte{0x81}, 7, pyaRSI, pyaR10, value.PyICAuxOff) // cmp dword [entry aux], bi
-	t.a.u32(bi)
-	slow = append(slow, t.a.jLongCond(0x85))
-	t.pyArenaMem(false, []byte{0x8B}, pyaR11, pyaRSI, pyaR10, value.PyICTableOff)
-	t.a.emit(0xB9) // mov ecx, bi
-	t.a.u32(bi)
-	t.pyArenaMem(false, []byte{0x3B}, pyaR11, pyaRSI, pyaRCX, mem.CellHeaderSize+value.ObjInternalOff)
-	slow = append(slow, t.a.jLongCond(0x85))
-	t.a.patchRel32At(table, t.a.label())
+	// A builtin's entry, in the cold part, comes back to table; its misses go to pyWriteCounted's
+	// handoff, where the cold part starts.
+	table := t.a.label()
+	t.outOfLine([]int{builtin}, func() {
+		var s []int
+		t.a.emit(0xB9) // mov ecx, the epoch's word
+		t.a.u32(epoch)
+		t.pyArenaMem(false, []byte{0x8B}, pyaRAX, pyaRSI, pyaRCX, 0)
+		t.pyArenaMem(false, []byte{0x3B}, pyaRAX, pyaRSI, pyaR10, value.PyICVersionOff)
+		s = append(s, t.a.jLongCond(0x85))
+		t.a.emit(0xB9) // mov ecx, g
+		t.a.u32(g)
+		t.pyArenaMem(false, []byte{0xF7}, 0, pyaRSI, pyaRCX, mem.CellHeaderSize+value.ObjFlagsOff)
+		t.a.u32(value.ObjAppendProto) // test dword [g's flags], watched
+		s = append(s, t.a.jLongCond(0x84))
+		t.pyArenaMem(false, []byte{0x81}, 7, pyaRSI, pyaR10, value.PyICAuxOff) // cmp dword [entry aux], bi
+		t.a.u32(bi)
+		s = append(s, t.a.jLongCond(0x85))
+		t.pyArenaMem(false, []byte{0x8B}, pyaR11, pyaRSI, pyaR10, value.PyICTableOff)
+		t.a.emit(0xB9) // mov ecx, bi
+		t.a.u32(bi)
+		t.pyArenaMem(false, []byte{0x3B}, pyaR11, pyaRSI, pyaRCX, mem.CellHeaderSize+value.ObjInternalOff)
+		s = append(s, t.a.jLongCond(0x85))
+		t.jmpTo(table)
+		t.patchTo(s, t.cold)
+	})
 	t.pyTableValue(&slow)
 	t.pyWriteCounted(a, slow)
 }

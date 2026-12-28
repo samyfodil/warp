@@ -10,15 +10,17 @@ import (
 	"testing"
 
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
 )
 
 // pyHeader is an arena's header alone, its kind table (mem.HdrPyCounted) filled as the runtime
-// fills it, for a template run without an arena.
+// fills it, and the kernel table, for a template run without an arena.
 func pyHeader() []byte {
 	h := make([]byte, mem.HeaderSize)
+	binary.LittleEndian.PutUint64(h[mem.HdrJitCore:], jitcore.Table())
 	for k := range mem.PyCountedBytes {
 		h[mem.HdrPyCounted+k] = model.KindBits(uint64(k))
 	}

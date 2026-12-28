@@ -64,7 +64,7 @@ func (t *tmpl) pyBoxDone() (Template, bool) {
 	if t.a.far {
 		return Template{}, false
 	}
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 

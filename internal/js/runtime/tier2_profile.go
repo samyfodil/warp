@@ -99,6 +99,9 @@ func (vm *VM) saveProfiles() {
 				case t2Declined:
 					now = profDeclined
 				}
+				if now == 0 && vm.t2.wentHot[idx] {
+					now = profHot
+				}
 			}
 			switch {
 			case now != 0:

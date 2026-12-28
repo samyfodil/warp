@@ -1,6 +1,8 @@
 package runtime
 
 import (
+	"fmt"
+
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
@@ -305,7 +307,10 @@ func (r *Runtime) typeNew(meta, name, bases, ns Value, kwn []string, kwv []Value
 		}
 		if ok {
 			if _, err := r.callSpecial(fn, v, cls, keys[i]); err != nil {
-				return Value{}, err
+				return Value{}, r.formatNote(err, func() (string, error) {
+					k, err := r.toRepr(keys[i])
+					return fmt.Sprintf("Error calling __set_name__ on '%s' instance %s in '%s'", r.typeName(v), k, r.className(cls)), err
+				})
 			}
 		}
 	}
