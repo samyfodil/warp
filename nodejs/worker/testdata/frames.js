@@ -82,5 +82,5 @@ w.once('exit', async (code) => {
   }
   const w2 = new Worker('setInterval(() => {}, 1000)', { eval: true });
   process.once('warning', (warning) => print('warning', warning.code, internal(warning.stack)));
-  w2.terminate((err, c) => print('terminate cb', err, c, internal(new Error().stack)));
+  w2.once('online', () => w2.terminate((err, c) => print('terminate cb', err, c, internal(new Error().stack))));
 });
