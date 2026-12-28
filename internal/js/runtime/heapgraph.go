@@ -540,8 +540,11 @@ func (b *graphBuilder) objectName(v value.Value) (uint8, string) {
 	return SnapObject, "Object"
 }
 
+// ownData is ref's own data property key, found without allocating: a lazy function's deferred
+// props are not made (a deferred prototype is no object yet, so not the one asked about), and a
+// shape's lookup is not built.
 func (b *graphBuilder) ownData(ref, key uint32) (value.Value, bool) {
-	cell, off, flags, found := b.vm.ownEntry(ref, key)
+	cell, off, flags, found := b.vm.heap.OwnEntryFind(ref, key, value.PropPrivate)
 	if !found || flags&value.PropAccessor != 0 {
 		return value.Undefined, false
 	}
