@@ -319,6 +319,20 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1224(DI)
 	LEAQ ·handPyPackArgs(SB), AX
 	MOVQ AX, 1232(DI)
+	LEAQ ·handPyCountedSwap(SB), AX
+	MOVQ AX, 1240(DI)
+	LEAQ ·handPyIncRef(SB), AX
+	MOVQ AX, 1248(DI)
+	LEAQ ·handPyAlloc(SB), AX
+	MOVQ AX, 1256(DI)
+	LEAQ ·handPyAliveRange(SB), AX
+	MOVQ AX, 1264(DI)
+	LEAQ ·handPyFillElems(SB), AX
+	MOVQ AX, 1272(DI)
+	LEAQ ·handPyDeathAlive(SB), AX
+	MOVQ AX, 1280(DI)
+	LEAQ ·handPyDeathRelease(SB), AX
+	MOVQ AX, 1288(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -17443,4 +17457,248 @@ TEXT ·goCallKernel(SB), NOSPLIT, $0-8
 TEXT ·labRefillKernel(SB), NOSPLIT, $0-8
 	MOVQ $·labRefill(SB), AX
 	MOVQ AX, ret+0(FP)
+	RET
+
+// handPyCountedSwap: HandPyCountedSwap, entered by CALL, returning by RET. The old value is BX, R8,
+// the new one R12, R13. Uses R11.
+TEXT ·handPyCountedSwap(SB), NOSPLIT|NOFRAME, $0-0
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(BX*1)
+	JEQ  incref
+	TESTQ R8, R8
+	JEQ  incref
+	MOVQ -const_hkCellPrefix(SI)(R8*1), R11
+	TESTQ $const_hkPyRCImmortal, R11
+	JNE  incref
+	CMPQ R11, $(2*const_hkPyRCOne)
+	JCS  fail
+incref:
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R12*1)
+	JEQ  decref
+	TESTQ R13, R13
+	JEQ  decref
+	MOVQ -const_hkCellPrefix(SI)(R13*1), R11
+	TESTQ $const_hkPyRCImmortalDead, R11
+	JNE  special
+	ADDQ $const_hkPyRCOne, R11
+	MOVQ R11, -const_hkCellPrefix(SI)(R13*1)
+	JMP  decref
+special:
+	TESTQ $const_hkPyRCImmortal, R11
+	JEQ  fail
+decref:
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(BX*1)
+	JEQ  done
+	TESTQ R8, R8
+	JEQ  done
+	MOVQ -const_hkCellPrefix(SI)(R8*1), R11
+	TESTQ $const_hkPyRCImmortal, R11
+	JNE  done
+	SUBQ $const_hkPyRCOne, R11
+	MOVQ R11, -const_hkCellPrefix(SI)(R8*1)
+done:
+	XORL R11, R11
+	RET
+fail:
+	TESTQ SP, SP
+	RET
+
+// handPyIncRef: HandPyIncRef, entered by CALL, returning by RET. Uses no register.
+TEXT ·handPyIncRef(SB), NOSPLIT|NOFRAME, $0-0
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R12*1)
+	JEQ  done
+	TESTQ R13, R13
+	JEQ  done
+	TESTQ $const_hkPyRCImmortalDead, -const_hkCellPrefix(SI)(R13*1)
+	JNE  special
+	ADDQ $const_hkPyRCOne, -const_hkCellPrefix(SI)(R13*1)
+done:
+	CMPQ R13, R13
+	RET
+special:
+	TESTQ $const_hkPyRCImmortal, -const_hkCellPrefix(SI)(R13*1)
+	JNE  done
+	TESTQ SP, SP
+	RET
+
+// handPyAlloc: HandPyAlloc, entered by CALL, returning by RET.
+TEXT ·handPyAlloc(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ const_hkBirthLog(SI), AX
+	MOVQ AX, CX
+	SHRQ $32, CX
+	MOVL AX, R9
+	CMPL CX, const_hkBirthLogRoom(SI)(R9*1)
+	JAE  fail
+	CMPQ const_hkPrefixLimit(SI), $0
+	JEQ  fail
+again:
+	// R12: the bytes the buffer gives, for the blocks no free list has.
+	XORL R12, R12
+	MOVQ R10, R13
+	SHRQ $3, R13
+	CMPQ R13, $const_hkFreeArenaMin
+	JB   bufA
+	CMPQ R13, $const_hkFreeArenaMax
+	JA   bufA
+	LEAQ const_hkFreeHeadsBase(R9)(R13*4), R13
+	CMPL (SI)(R13*1), $0
+	JNE  needB
+bufA:
+	ADDQ R10, R12
+needB:
+	TESTQ R11, R11
+	JEQ  room
+	MOVQ R11, R13
+	SHRQ $3, R13
+	CMPQ R13, $const_hkFreeArenaMin
+	JB   bufB
+	CMPQ R13, $const_hkFreeArenaMax
+	JA   bufB
+	LEAQ const_hkFreeHeadsBase(R9)(R13*4), R13
+	CMPL (SI)(R13*1), $0
+	JNE  room
+bufB:
+	ADDQ R11, R12
+room:
+	ADDQ const_hkHeapNext(SI), R12
+	CMPQ R12, const_hkPrefixLimit(SI)
+	JHI  refill
+	MOVQ R10, R13
+	SHRQ $3, R13
+	CMPQ R13, $const_hkFreeArenaMin
+	JB   bumpA
+	CMPQ R13, $const_hkFreeArenaMax
+	JA   bumpA
+	LEAQ const_hkFreeHeadsBase(R9)(R13*4), R13
+	MOVL (SI)(R13*1), R12
+	TESTL R12, R12
+	JEQ  bumpA
+	ADDQ R10, const_hkFreePopped(SI)(R9*1)
+	MOVL const_hkFreeLink(SI)(R12*1), R10
+	MOVL R10, (SI)(R13*1)
+	MOVQ R12, R10
+	JMP  takeB
+bumpA:
+	MOVQ const_hkHeapNext(SI), R12
+	ADDQ R10, const_hkHeapNext(SI)
+	MOVQ R12, R10
+takeB:
+	TESTQ R11, R11
+	JEQ  done
+	MOVQ R11, R13
+	SHRQ $3, R13
+	CMPQ R13, $const_hkFreeArenaMin
+	JB   bumpB
+	CMPQ R13, $const_hkFreeArenaMax
+	JA   bumpB
+	LEAQ const_hkFreeHeadsBase(R9)(R13*4), R13
+	MOVL (SI)(R13*1), R12
+	TESTL R12, R12
+	JEQ  bumpB
+	ADDQ R11, const_hkFreePopped(SI)(R9*1)
+	MOVL const_hkFreeLink(SI)(R12*1), R11
+	MOVL R11, (SI)(R13*1)
+	MOVQ R12, R11
+	JMP  done
+bumpB:
+	MOVQ const_hkHeapNext(SI), R12
+	ADDQ R11, const_hkHeapNext(SI)
+	MOVQ R12, R11
+done:
+	CMPQ AX, AX
+	RET
+refill:
+	CALL ·labRefill(SB)
+	JEQ  again
+fail:
+	TESTQ SP, SP
+	RET
+
+// handPyAliveRange: HandPyAliveRange, entered by CALL, returning by RET.
+TEXT ·handPyAliveRange(SB), NOSPLIT|NOFRAME, $0-0
+loop:
+	MOVQ (DI)(R12*1), R9
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R9*1)
+	JEQ  next
+	MOVQ 8(DI)(R12*1), R9
+	TESTQ R9, R9
+	JEQ  next
+	MOVQ -const_hkCellPrefix(SI)(R9*1), R9
+	ANDQ $const_hkPyRCImmortalDead, R9
+	CMPQ R9, $const_hkPyRCDead
+	JEQ  dead
+next:
+	ADDQ $16, R12
+	DECQ R13
+	JNE  loop
+	RET
+dead:
+	TESTQ SP, SP
+	RET
+
+// handPyFillElems: HandPyFillElems, entered by CALL, returning by RET.
+TEXT ·handPyFillElems(SB), NOSPLIT|NOFRAME, $0-0
+	LEAQ const_hkPyElemKind(SI)(R11*1), R11
+loop:
+	MOVQ (DI)(R12*1), AX
+	MOVQ 8(DI)(R12*1), CX
+	SHRQ $1, R9
+	JCS  moved
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(AX*1)
+	JEQ  store
+	TESTQ CX, CX
+	JEQ  store
+	MOVQ -const_hkCellPrefix(SI)(CX*1), R8
+	TESTQ $const_hkPyRCImmortal, R8
+	JNE  store
+	ADDQ $const_hkPyRCOne, R8
+	MOVQ R8, -const_hkCellPrefix(SI)(CX*1)
+	JMP  store
+moved:
+	MOVQ $0, (DI)(R12*1)
+	MOVQ $0, 8(DI)(R12*1)
+store:
+	MOVQ AX, (R11)
+	MOVQ CX, 8(R11)
+	ADDQ $16, R11
+	ADDQ $16, R12
+	DECQ R13
+	JNE  loop
+	RET
+
+// handPyDeathAlive: HandPyDeathAlive, entered by CALL, returning by RET.
+TEXT ·handPyDeathAlive(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ  (DI)(R12*1), R11
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R11*1)
+	JEQ   alive
+	MOVQ  8(DI)(R12*1), R11
+	TESTQ R11, R11
+	JEQ   alive
+	MOVQ  -const_hkCellPrefix(SI)(R11*1), R11
+	TESTQ $const_hkPyRCImmortal, R11
+	JNE   alive
+	CMPQ  R11, R13
+	JCS   dying
+alive:
+	CMPQ AX, AX
+	RET
+dying:
+	TESTQ SP, SP
+	RET
+
+// handPyDeathRelease: HandPyDeathRelease, entered by CALL, returning by RET.
+TEXT ·handPyDeathRelease(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ  (DI)(R12*1), R11
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R11*1)
+	JEQ   unbind
+	MOVQ  8(DI)(R12*1), R13
+	TESTQ R13, R13
+	JEQ   unbind
+	MOVQ  -const_hkCellPrefix(SI)(R13*1), R11
+	TESTQ $const_hkPyRCImmortal, R11
+	JNE   unbind
+	SUBQ  $const_hkPyRCOne, R11
+	MOVQ  R11, -const_hkCellPrefix(SI)(R13*1)
+unbind:
+	MOVQ $0, (DI)(R12*1)
+	MOVQ $0, 8(DI)(R12*1)
 	RET

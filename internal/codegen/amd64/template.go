@@ -3,7 +3,9 @@
 package amd64
 
 import (
+	"encoding/binary"
 	"math"
+	"slices"
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/jitcore"
@@ -28,6 +30,8 @@ type Template struct {
 	// HostCalls is the exits of Exits that are a host function's call (mem.HdrHostCall), whose exit
 	// code names the call's continuation (Resume) for the trampoline's hook to go on at.
 	HostCalls []int
+	// Done is the exits of Exits past a Python call's return, its CALL-DONE: the callee returned.
+	Done []int
 	// Resume is where a call's or a construct's callee returns to, its call record's offset (0: no
 	// call).
 	Resume int
@@ -331,7 +335,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.fwdBool = true
 		t.a.emit(0xE9) // jmp rel32: the next instruction
 		t.edge(EdgeToNext)
-		t.a.patchRel32At(slow, t.a.label())
+		t.coldFrom([]int{slow})
 		if op == bytecode.OpLt || op == bytecode.OpLte {
 			t.call(jitcore.HandCompare, jitcore.Ops(a, b, c, uint8(op-bytecode.OpLt)))
 		} else {
@@ -346,7 +350,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.edge(EdgeToNext)
 		t.a.emit(0xE9) // jmp rel32: the target
 		t.edge(EdgeToTarget)
-		t.a.patchRel32At(slow, t.a.label())
+		t.coldFrom([]int{slow})
 		if op == bytecode.OpJumpIfNotLt || op == bytecode.OpJumpIfNotLte {
 			t.call(jitcore.HandCompare, jitcore.Ops(0, b, c, 2|uint8(op-bytecode.OpJumpIfNotLt)))
 		} else {
@@ -395,7 +399,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.fwdBool = true
 		t.a.emit(0xE9) // jmp rel32: the next instruction
 		t.edge(EdgeToNext)
-		t.a.patchRel32At(slow, t.a.label())
+		t.coldFrom([]int{slow})
 		t.call(jitcore.HandTruthy, jitcore.Ops(a, b, 0, 1))
 		t.boolTail(a)
 	case bytecode.OpEq, bytecode.OpNeq:
@@ -547,7 +551,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.a.dispSIB(uint32(mem.CellHeaderSize) + 4*uint32(a))
 			t.barrierFree(b, &slow)
 			t.storeBoxLive(b, c&1 == 0, &slow)
-			t.patchAll(slow)
+			t.coldFrom(slow)
 			t.call(jitcore.HandSetUpval, jitcore.Ops(b, fnObj, a, 0))
 			break
 		}
@@ -569,7 +573,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.dispSIB(birthObjTotal + birthCellTotal + uint32(mem.CellHeaderSize) + 4*uint32(a))
 		t.barrierFree(b, &slow)
 		t.storeBoxLive(b, c&1 == 0, &slow)
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		t.call(jitcore.HandSetUpval, jitcore.Ops(b, fnObj, a, 0))
 	case bytecode.OpLoadUpvals:
 		// The running closure's upvalue array, its ref the payload of a Number; 0 when it has none.
@@ -624,7 +628,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit(0x85, 0xC0) // test eax, eax
 		slow = append(slow, t.a.jLongCond(0x84))
 		t.ctxResult(a)
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		t.handoff()
 	case bytecode.OpLoadClosureCtx:
 		// The running closure's context, through its function cell; none hands off.
@@ -641,7 +645,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			slow = append(slow, t.a.jLongCond(0x84))
 		}
 		t.ctxResult(a)
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		t.handoff()
 	case bytecode.OpCall:
 		if t.site.Callee != 0 {
@@ -1000,9 +1004,21 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.handoff()
 		}
 	}
+	if len(t.later) > 0 {
+		t.a.emit(0xE9) // jmp rel32: the next instruction, from the end of the code before, cold or not
+		t.edge(EdgeToNext)
+		t.coldTail()
+	}
 	t.t.Code = t.a.buf
 	return t.t, true
 }
+
+// identityKinds and plainKinds are jitcore's kind masks as u32 immediates: every kind they hold is
+// below 32, which the conversions check.
+const (
+	identityKinds = uint32(jitcore.IdentityKinds)
+	plainKinds    = uint32(jitcore.PlainKinds)
+)
 
 // strictEq compares slots b and c the way handStrictEq does where no call is needed, leaving AL 1
 // exactly when they are equal: the same identity kind by payload and two Numbers as doubles (NaN
@@ -1017,11 +1033,11 @@ func (t *tmpl) strictEq(b, c uint16) (differ int, slow []int) {
 	differ = t.a.jLongCond(0x85)
 	t.a.emit(0x48, 0x85, 0xC0) // test rax, rax: a Number
 	number := t.a.jLongCond(0x84)
-	t.a.emit(0x48, 0x83, 0xF8, 63) // cmp rax, 63
+	t.a.emit(0x48, 0x83, 0xF8, 31) // cmp rax, 31
 	slow = append(slow, t.a.jLongCond(0x87))
-	t.a.emit(0x49, 0xB8) // mov r8, the identity kinds
-	t.a.u64(jitcore.IdentityKinds)
-	t.a.emit(0x49, 0x0F, 0xA3, 0xC0) // bt r8, rax
+	t.a.emit(0x41, 0xB8) // mov r8d, the identity kinds
+	t.a.u32(identityKinds)
+	t.a.emit(0x41, 0x0F, 0xA3, 0xC0) // bt r8d, eax
 	slow = append(slow, t.a.jLongCond(0x83))
 	t.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+b payload]
 	t.a.disp(slot(b) + payloadOff)
@@ -1046,15 +1062,15 @@ func (t *tmpl) strictEq(b, c uint16) (differ int, slow []int) {
 // plainKindsOrSlow follows strictEq's different-kinds jump (RAX and RCX the kinds): two kinds the kernel
 // would answer unequal for (handStrictEq's plain kinds) fall through, any other pair joins slow.
 func (t *tmpl) plainKindsOrSlow(slow *[]int) {
-	t.a.emit(0x48, 0x83, 0xF8, 63) // cmp rax, 63
+	t.a.emit(0x48, 0x83, 0xF8, 31) // cmp rax, 31
 	*slow = append(*slow, t.a.jLongCond(0x87))
-	t.a.emit(0x48, 0x83, 0xF9, 63) // cmp rcx, 63
+	t.a.emit(0x48, 0x83, 0xF9, 31) // cmp rcx, 31
 	*slow = append(*slow, t.a.jLongCond(0x87))
-	t.a.emit(0x49, 0xB8) // mov r8, the plain kinds
-	t.a.u64(jitcore.PlainKinds)
-	t.a.emit(0x49, 0x0F, 0xA3, 0xC0) // bt r8, rax
+	t.a.emit(0x41, 0xB8) // mov r8d, the plain kinds
+	t.a.u32(plainKinds)
+	t.a.emit(0x41, 0x0F, 0xA3, 0xC0) // bt r8d, eax
 	*slow = append(*slow, t.a.jLongCond(0x83))
-	t.a.emit(0x49, 0x0F, 0xA3, 0xC8) // bt r8, rcx
+	t.a.emit(0x41, 0x0F, 0xA3, 0xC8) // bt r8d, ecx
 	*slow = append(*slow, t.a.jLongCond(0x83))
 }
 
@@ -1359,12 +1375,58 @@ func (t *tmpl) patchAll(sites []int) {
 	}
 }
 
-// coldFrom starts the template's cold part here, the jumps at slow its only way in, and points them
-// to it (TemplateBuf.Cold). The code before it must end in an unconditional jump and reach nothing
-// past it but through slow; nothing in the part may jump back before it.
+// coldFrom starts the template's cold part here, the jumps at slow its way in, and points them to it
+// (TemplateBuf.Cold). The code before it must end in an unconditional jump.
 func (t *tmpl) coldFrom(slow []int) {
-	t.cold, t.coldRefs = len(t.a.buf), append(t.coldRefs[:0], slow...)
+	if t.cold == 0 {
+		t.cold = len(t.a.buf)
+	}
 	t.patchAll(slow)
+}
+
+// A coldBlock is code outOfLine leaves for the cold part, which the jumps at sites enter, and the
+// Python deaths state it is written with.
+type coldBlock struct {
+	sites                []int
+	emit                 func()
+	deaths, loose, check []uint16
+	done                 bool
+}
+
+// outOfLine leaves emit's code, which the rel32 jumps at sites enter and which ends in a jump or an
+// exit, for the template's cold part (coldTail): V8's deferred code.
+func (t *tmpl) outOfLine(sites []int, emit func()) {
+	t.later = append(t.later, coldBlock{slices.Clone(sites), emit, t.deaths, slices.Clone(t.pyLoose), slices.Clone(t.pyCheck), t.done})
+}
+
+// coldTail starts the cold part here, unless it has started, past the unconditional jump the code
+// before ends in, and places in it the blocks outOfLine left, those they leave included.
+func (t *tmpl) coldTail() {
+	if t.cold == 0 {
+		t.cold = len(t.a.buf)
+	}
+	for i := 0; i < len(t.later); i++ {
+		c := t.later[i]
+		d, l, k, done := t.deaths, t.pyLoose, t.pyCheck, t.done
+		t.deaths, t.pyLoose, t.pyCheck, t.done = c.deaths, c.loose, c.check, c.done
+		t.patchAll(c.sites)
+		c.emit()
+		t.deaths, t.pyLoose, t.pyCheck, t.done = d, l, k, done
+	}
+	t.later = t.later[:0]
+}
+
+// finish ends a Python template: the blocks outOfLine left go to its cold part, past a jump to the
+// next instruction when the cold part has not started.
+func (t *tmpl) finish() {
+	if len(t.later) > 0 {
+		if t.cold == 0 {
+			t.a.emit(0xE9) // jmp rel32: the next instruction
+			t.edge(EdgeToNext)
+		}
+		t.coldTail()
+	}
+	t.t.Code = t.a.buf
 }
 
 // boolBit is the Boolean payload of "unequal" under the operator: true for !==.
@@ -1386,8 +1448,11 @@ type tmpl struct {
 	// rel32's reach of the kernels; kernels is the kernel jmps of the function being linked, the
 	// template's code at kbase in it (TemplateBuf.KernelsAt).
 	indirect bool
-	kernels  []KernelRef
-	kbase    int32
+	// inline has the Python templates count inline in place of calling the shared kernels, for an
+	// instruction in a loop, whose call and return would run every iteration (TemplateBuf.SetInline).
+	inline  bool
+	kernels []KernelRef
+	kbase   int32
 	// site is the recording site the next template is (TemplateBuf.SiteTemplate), zero for none.
 	site Site
 	// ic is the base of the next property template's own inline cache entry (TemplateBuf.SetIC), 0
@@ -1411,9 +1476,13 @@ type tmpl struct {
 	fwdOut, fwdBool bool
 	reload          int
 	// cold, when it is not 0, is where the template's cold part starts, the code only its slow paths
-	// run, and coldRefs the rel32s of the jumps to it, its only way in (coldFrom, TemplateBuf.Cold).
+	// run, and coldRefs the rel32s of the jumps between it and the rest (coldFrom, TemplateBuf.Cold).
+	// later is the blocks outOfLine left for the cold part.
 	cold     int
 	coldRefs []int
+	// done is whether the exits being written are a Python call's CALL-DONE (Template.Done).
+	done  bool
+	later []coldBlock
 	// deaths is the temporaries a Python template lets go of after its instruction (PyTemplate), and
 	// pyLoose those of them it counts one fewer (pyDeathsCheck).
 	deaths, pyLoose []uint16
@@ -1496,6 +1565,9 @@ func (t *tmpl) handoffUnlessKind(s uint32, kind uint8) {
 func (t *tmpl) handoff() {
 	t.a.emit(0x48, 0xB8) // mov rax, the exit code (HandoffExit)
 	t.t.Exits = append(t.t.Exits, len(t.a.buf))
+	if t.done {
+		t.t.Done = append(t.t.Done, len(t.a.buf))
+	}
 	t.a.u64(0)
 	t.a.emit(0xC3) // ret
 }
@@ -1980,8 +2052,9 @@ type TemplateBuf struct{ t tmpl }
 
 func (b *TemplateBuf) reset() *tmpl {
 	b.t.a.buf = b.t.a.buf[:0]
+	b.t.a.rel = b.t.a.rel[:0]
 	b.t.t = Template{Edges: b.t.t.Edges[:0], Exits: b.t.t.Exits[:0], Owed: b.t.t.Owed[:0], Returns: b.t.t.Returns[:0],
-		HostCalls: b.t.t.HostCalls[:0]}
+		HostCalls: b.t.t.HostCalls[:0], Done: b.t.t.Done[:0]}
 	b.t.owe = false
 	b.t.pySite = 0
 	b.t.pyKw = 0
@@ -1992,7 +2065,7 @@ func (b *TemplateBuf) reset() *tmpl {
 	b.t.sw = b.t.sw[:0]
 	b.t.fin, b.t.fbool, b.t.ftail = 0, false, false
 	b.t.fwdOut, b.t.fwdBool, b.t.reload = false, false, 0
-	b.t.cold, b.t.coldRefs = 0, b.t.coldRefs[:0]
+	b.t.cold, b.t.coldRefs, b.t.later, b.t.done = 0, b.t.coldRefs[:0], b.t.later[:0], false
 	return &b.t
 }
 
@@ -2000,11 +2073,30 @@ func (b *TemplateBuf) reset() *tmpl {
 // to it: the linker may place the part, the code from there to the template's end, apart from the
 // rest, out of the way of the code the instructions run (docs/84). The code before the part ends in
 // an unconditional jump, so nothing falls into it; the part's end goes on to the next instruction.
-func (b *TemplateBuf) Cold() (int, []int) { return b.t.cold, b.t.coldRefs }
+func (b *TemplateBuf) Cold() (int, []int) {
+	t := &b.t
+	if t.cold == 0 {
+		return 0, nil
+	}
+	t.coldRefs = t.coldRefs[:0]
+	for _, at := range t.a.rel {
+		target := at + 4 + int(int32(binary.LittleEndian.Uint32(t.a.buf[at:])))
+		if (at < t.cold) != (target < t.cold) && !slices.Contains(t.coldRefs, at) {
+			t.coldRefs = append(t.coldRefs, at)
+		}
+	}
+	return t.cold, t.coldRefs
+}
 
 // SetIndirect has b's templates enter kernels through the kernel table (on) or by a jmp their
 // placement sets (off, the default).
 func (b *TemplateBuf) SetIndirect(on bool) { b.t.indirect = on }
+
+// SetInline has b's Python templates count inline (on) or in the shared kernels (off, the default).
+func (b *TemplateBuf) SetInline(on bool) { b.t.inline = on }
+
+// shared reports whether t calls the shared Python kernels: entered directly and not inline.
+func (t *tmpl) shared() bool { return !t.indirect && !t.inline }
 
 // SetShapes has b's property templates probe the receiver's shape against their inline cache's shape
 // ways first (on), or not at all (off, the default: the templates of a VM without shapes).
@@ -2055,4 +2147,19 @@ func (b *TemplateBuf) Switch(disc, temp uint16, values []int16) (Template, bool)
 // Stubs is BaselineStubs' code, in b's buffers.
 func (b *TemplateBuf) Stubs(metaBase uint16, end jitcore.HandKernel) (code []byte, retStub, intrStub int) {
 	return b.reset().a.stubs(metaBase, end)
+}
+
+// jmpTo jumps to label, code the template has placed.
+func (t *tmpl) jmpTo(label int) {
+	t.a.emit(0xE9) // jmp rel32
+	at := t.a.label()
+	t.a.u32(0)
+	t.a.patchRel32At(at, label)
+}
+
+// patchTo points the rel32s at sites to label.
+func (t *tmpl) patchTo(sites []int, label int) {
+	for _, at := range sites {
+		t.a.patchRel32At(at, label)
+	}
 }

@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"encoding/binary"
+	"errors"
 	"testing"
 
 	"github.com/samyfodil/warp/internal/bytecode"
@@ -11,9 +12,26 @@ import (
 )
 
 // runTemplate runs Python op's baseline template, which lets go of deaths, on window, in the arena: 0
-// when it hands off, 1 when it goes on to the next instruction, 2 to its branch target.
+// when it hands off, 1 when it goes on to the next instruction, 2 to its branch target. Placed out of
+// its kernels' reach, the template enters them through the kernel table, as the linker does.
 func runTemplate(t *testing.T, op bytecode.Op, a, b, c uint16, deaths []uint16, window, arena []byte) uint64 {
+	fn, err := placeTemplate(t, op, a, b, c, deaths, false)
+	if errors.Is(err, arm64.ErrFar) {
+		fn, err = placeTemplate(t, op, a, b, c, deaths, true)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fn.Free()
+	if arena == nil {
+		arena = pyHeader()
+	}
+	return arm64.RunAt(fn, 0, window, arena, -1)
+}
+
+func placeTemplate(t *testing.T, op bytecode.Op, a, b, c uint16, deaths []uint16, indirect bool) (*arm64.CompiledFn, error) {
 	var tb arm64.TemplateBuf
+	tb.SetIndirect(indirect)
 	tm, ok := tb.PyTemplate(op, a, b, c, deaths)
 	if !ok {
 		t.Fatalf("%v: no template", op)
@@ -35,13 +53,5 @@ func runTemplate(t *testing.T, op bytecode.Op, a, b, c uint16, deaths []uint16, 
 	for _, at := range tm.Owed {
 		arm64.PatchChain(code, at, owedExit)
 	}
-	fn, err := arm64.NewBaselineFn(code, nil, nil, 0, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer fn.Free()
-	if arena == nil {
-		arena = pyHeader()
-	}
-	return arm64.RunAt(fn, 0, window, arena, -1)
+	return arm64.NewBaselineFn(code, tb.Kernels(), nil, 0, 0)
 }

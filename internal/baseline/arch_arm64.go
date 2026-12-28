@@ -110,15 +110,17 @@ var nextJmp = [...]byte{0, 0, 0, 0x14}
 
 const nextJmpEdge = 0
 
-// patchCold points the B.cond, CBZ or CBNZ at code[at:], a branch to a template's cold part, to
-// code[target:], false when that is past its 19-bit reach.
-func patchCold(code []byte, at, target int) bool {
-	if d := target - at; d >= 1<<20 || d < -1<<20 {
-		return false
-	}
-	arm64.PatchCbnz(code, at, target) // the three keep their offset alike
-	return true
-}
+// islandSpan is the most code the instructions run between islands, and the most an island gathers
+// before it is placed: a TBZ (32 KiB) and a B.cond (1 MiB) between a part and its island stay in
+// reach, and the code the instructions run stays dense.
+const islandSpan = 12 << 10
+
+// patchCold points the branch at code[at:], between a template's cold part and the rest, to
+// code[target:], false when that is past its reach.
+func patchCold(code []byte, at, target int) bool { return arm64.PatchBranch(code, at, target) }
+
+// coldTarget is where the branch at code[at:] of a template's code goes.
+func coldTarget(code []byte, at int) int { return arm64.BranchTarget(code, at) }
 
 // patchSkip overwrites the instruction at code[at:] with a B to code[target:].
 func patchSkip(code []byte, at, target int) { patchEdge(code, at, target) }

@@ -42,15 +42,19 @@ func (t *tmpl) pyMove(a, b uint16, pool bool) bool {
 	t.ldrAbs(15, base, d+payloadOff)
 	t.ldrAbs(9, regWindow, t.slot(a))
 	t.ldrAbs(11, regWindow, t.slot(a)+payloadOff)
-	t.pyIncRef(13, 15, &s)
+	t.pyIncRefShared(&s)
 	t.strX(13, t.slot(a))
 	t.strX(15, t.slot(a)+payloadOff)
 	// An old value this write would leave at zero goes to Go, which lets go of it and then of the
 	// deaths, as the interpreter's slot write and loop do.
 	var last pySlow
 	t.pyAliveDecRef(9, 11, 2, &last)
+	// The moved source is unbound with its reference let go of: pyRelease may still leave the deaths
+	// to Go at an owed exit, which would let go of it again.
 	if moved {
 		t.pyDecRef(13, 15)
+		t.strX(31, t.slot(b))
+		t.strX(31, t.slot(b)+payloadOff)
 	}
 	t.pyRelease()
 	t.edge(EdgeToNext)
@@ -62,6 +66,8 @@ func (t *tmpl) pyMove(a, b uint16, pool bool) bool {
 			t.ldrAbs(13, regWindow, t.slot(b))
 			t.ldrAbs(15, regWindow, t.slot(b)+payloadOff)
 			t.pyDecRef(13, 15)
+			t.strX(31, t.slot(b))
+			t.strX(31, t.slot(b)+payloadOff)
 		}
 	}
 	t.pyDropOwed(then)
@@ -153,11 +159,10 @@ func (b *TemplateBuf) PyProgGlobalTemplate(x uint16, deaths []uint16, at, site, 
 	}
 	t.ldrAbs(9, regWindow, t.slot(x))
 	t.ldrAbs(11, regWindow, t.slot(x)+payloadOff)
-	t.pyDecRefCheck(9, 11, &s)
-	t.pyIncRef(13, 15, &s)
-	t.strX(13, t.slot(x))
-	t.strX(15, t.slot(x)+payloadOff)
-	t.pyDecRef(9, 11)
+	t.pySwapCounts(9, 11, &s, func() {
+		t.strX(13, t.slot(x))
+		t.strX(15, t.slot(x)+payloadOff)
+	})
 	t.pyRelease()
 	t.edge(EdgeToNext)
 	t.pyHandoff(&s)
@@ -165,6 +170,6 @@ func (b *TemplateBuf) PyProgGlobalTemplate(x uint16, deaths []uint16, at, site, 
 	if t.a.far {
 		return Template{}, false
 	}
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }

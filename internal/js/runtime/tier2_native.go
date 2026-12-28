@@ -31,6 +31,9 @@ type tier2State struct {
 	// ticks of each function with tier-2 code (tier2MaxReturns).
 	cells   map[int]mem.Ref
 	returns map[int]int
+	// wentHot has the functions that ticked hot while their recording body still compiled: they are
+	// hot for the profile record (saveProfiles) whether or not the body got installed.
+	wentHot map[int]bool
 
 	mu      sync.Mutex
 	queue   []*tier2Job
@@ -113,7 +116,7 @@ func (vm *VM) initTier2() {
 	if c == nil {
 		return
 	}
-	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, returns: map[int]int{}}
+	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, returns: map[int]int{}, wentHot: map[int]bool{}}
 	if sync {
 		t.warm, t.hot = calls, max(tier2Forced.hot, calls)
 	}
@@ -207,6 +210,8 @@ func (vm *VM) tier2Tick(idx int, at mem.Ref) {
 		}
 		// No calls between warm and hot to record (SetTier2ForTest): straight to the compile.
 		vm.tier2Queue(idx, false)
+	case t2Recording:
+		t.wentHot[idx] = true
 	case t2Warm:
 		vm.tier2Queue(idx, false)
 	case t2Done:

@@ -460,6 +460,38 @@ const (
 	// for its *args register (mem.FnTabFlagPyVarArgs): R9 (X4) the callee's entry, R10 (X10) the
 	// window offset of the call's first argument and R12 (X11) the argument count.
 	HandPyPackArgs
+	// HandPyCountedSwap is a Python slot write's counts, entered by a call (amd64) or with its return in R17
+	// (arm64): the new value (amd64 R12, R13; arm64 R13, R15) counted one more, the old one (RBX, R8; R7,
+	// R8) one fewer. It answers with the zero flag set, or clear with nothing changed when the old value's
+	// count would reach zero or the new value is dead (codegen pyWriteCounted).
+	HandPyCountedSwap
+	// HandPyIncRef counts one more reference to the value of kind R12 and payload R13 (arm64 R13, R15),
+	// entered as HandPyCountedSwap: the zero flag clear, with nothing changed, for a dead object.
+	HandPyIncRef
+	// HandPyAlloc is codegen's pyAllocCells, entered as HandPyCountedSwap: blocks of R10's and R11's
+	// bytes (arm64 R13, R14; the second 0 for none, the two of different sizes) into those registers,
+	// the births log's word in AX (R9) and the cells logged in CX (R11), the zero flag set; clear,
+	// with nothing taken, for a full births log or allocation off or out. Uses R9, R12 and R13 (R12,
+	// R15 and R16).
+	HandPyAlloc
+	// HandPyAliveRange checks the R13 (arm64 R10) values from window displacement R12 on, entered as
+	// HandPyCountedSwap: the zero flag clear when one is a dead object, which one more reference
+	// would revive (codegen pyIncRefCheck). Uses R9, R12 and R13 (R7, R8, R10 and R12).
+	HandPyAliveRange
+	// HandPyFillElems copies the R13 (arm64 R10) values from window displacement R12 on into the
+	// slots of the elements cell R11 names (arm64: whose block starts at address R15), each counted one
+	// more, or, for a set bit of the mask in R9 (arm64 R11), its source slot emptied instead (a
+	// move). The values must be live. Entered as HandPyCountedSwap; uses AX, CX, R8, R9 and R11 to
+	// R13 (R7 to R12, R15 and R16).
+	HandPyFillElems
+	// HandPyDeathAlive checks the value at window displacement R12 (arm64 R12) as codegen pyAlive does, the
+	// bound in R13 (arm64 R10), entered as HandPyCountedSwap: the zero flag clear when it is a mortal
+	// object counted below the bound. Uses R11 (R7, R8 and R12).
+	HandPyDeathAlive
+	// HandPyDeathRelease lets go of the value at window displacement R12 (arm64 R12), which
+	// HandPyDeathAlive found stays alive: a mortal object counted one fewer, the slot unbound. Entered
+	// as HandPyCountedSwap; uses R11 and R13 (R7, R8, R10 and R12).
+	HandPyDeathRelease
 	NumHand
 )
 
@@ -584,8 +616,12 @@ const (
 	hkPyCountedHigh    = model.CountedHigh
 	hkPyRCImmortal     = 1 << 8
 	hkPyRCImmortalDead = 1<<8 | 1<<9
+	hkPyRCDead         = 1 << 9
+	hkPyElemKind       = mem.CellHeaderSize + value.ElemSlotsOff
 	hkPyRCOne          = 1 << 16
 	hkCellPrefix       = mem.CellPrefixSize
+	hkHdrPyCounted     = mem.HdrPyCounted
+	hkPyKindCounted    = model.KindCounted
 	hkPyKObj           = model.KObj
 	hkPyKClass         = model.KClass
 	hkPyKType          = model.KType

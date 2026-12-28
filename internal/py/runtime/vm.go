@@ -788,9 +788,12 @@ func (r *Runtime) Run() error {
 	}
 	_, err = r.call(main, nil)
 	// A file or standard input runs through pyrun_simple_file, which flushes the streams before it
-	// reports the exception; a -c program does not.
+	// reports the exception; a -c program does not. A stream's flush can run code, where the
+	// exception, which nothing counts, stays alive.
 	if r.mainFile() != "<string>" {
+		pe := r.fly(err)
 		r.flushIO()
+		r.landed(pe)
 	}
 	if err == nil || r.opts.Config.Flags.Inspect == 0 {
 		return r.finish(err)
@@ -1520,6 +1523,9 @@ func (r *Runtime) collect(cycles bool) {
 		r.dropMarking()
 		finishing = false
 	}
+	// What the zero table names dies by count first, in its order, as collectYoung's does: the
+	// marking would take it for garbage and finalize it in heap order.
+	r.deaths()
 	if minor && r.minorVerifyDue() {
 		if c, bad := r.m.OldFlagMismatch(); bad {
 			panic(fmt.Sprintf("py: cell %d (tag %d, flags %#x, marked %v) has an old bit that is not its generation",
@@ -1772,7 +1778,7 @@ func (r *Runtime) goRoots(mark func(Value), unitPass bool) {
 func (r *Runtime) invoke(fi int, frame mem.Ref) (Value, error) {
 	u := r.unitOf(fi)
 	k := fi - u.base
-	if u.natDone == nil || !u.natDone[k] || r.tracers != 0 || len(r.zero) > r.zeroKept || r.zeroDue || r.zeroKept != 0 || r.gcDue() {
+	if u.natDone == nil || !u.natDone[k] || r.tracers != 0 || len(r.zero) > r.zeroKept || r.zeroDue || r.zeroKept != 0 || r.gcDue() || r.gil.drop.Load() {
 		return r.run(fi, frame, 0)
 	}
 	f := &r.frames[len(r.frames)-1]
@@ -1868,7 +1874,11 @@ func (r *Runtime) runFrom(fi int, frame mem.Ref, pc int, handlers *[]handler, pe
 	if r.tracers != 0 {
 		top := len(r.frames) - 1
 		r.frames[top].pc = pc
-		if err := r.traceEnter(top); err != nil {
+		// The call event runs code, where the exception to raise, which nothing counts, stays alive.
+		pe := r.fly(pending)
+		err := r.traceEnter(top)
+		r.landed(pe)
+		if err != nil {
 			pending = err
 		}
 		if r.frames[top].jumping {
@@ -2012,7 +2022,9 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 		// instructions between its islands run so too.
 		untraced := r.tracers == 0
 		fast := deaths != nil && untraced
-		if nat != nil && pc != hand && nat.start[pc] && untraced && !r.gcDue() {
+		// A switch or signal request made in Go reaches machine code only through a Go preemption,
+		// which Go's own calls since may have used up: the interpreter runs on to its next safe point.
+		if nat != nil && pc != hand && nat.start[pc] && untraced && !r.gcDue() && !r.gil.drop.Load() {
 			h, exit, err := r.runNative(nat, u, frame, pc)
 			if nat.hmap != nil {
 				at := h

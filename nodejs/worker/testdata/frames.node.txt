@@ -31,5 +31,5 @@ after exit -1 {} undefined undefined undefined
 terminate after exit undefined
 snapshot ERR_WORKER_NOT_RUNNING Worker instance not running at node:internal/worker:456:45 | at Worker.getHeapSnapshot (node:internal/worker:455:12)
 channel true at new Worker (node:internal/worker:295:28)
-warning DEP0132 at Worker.terminate (node:internal/worker:390:15)
-terminate cb null 0 at Worker.<anonymous> (node:internal/worker:395:39) | at Object.onceWrapper (node:events:622:26) | at Worker.emit (node:events:519:35) | at [kOnExit] (node:internal/worker:316:10) | at Worker.<computed>.onexit (node:internal/worker:230:20)
+warning DEP0132 at Worker.terminate (node:internal/worker:390:15) | at Object.onceWrapper (node:events:621:28) | at Worker.emit (node:events:507:28) | at [kOnMessage] (node:internal/worker:334:21) | at MessagePort.<anonymous> (node:internal/worker:233:57)
+terminate cb null 1 at Worker.<anonymous> (node:internal/worker:395:39) | at Object.onceWrapper (node:events:622:26) | at Worker.emit (node:events:519:35) | at [kOnExit] (node:internal/worker:316:10) | at Worker.<computed>.onexit (node:internal/worker:230:20)

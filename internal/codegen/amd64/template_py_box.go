@@ -24,7 +24,7 @@ func (b *TemplateBuf) PyGetBoxTemplate(a, box uint16, deaths []uint16) (Template
 	t.pcMem(false, []byte{0x8B}, pcRAX, pcRDI, slot(box)+payloadOff) // mov eax, the box
 	t.pyBoxWrite(a, slow)
 	t.deaths = nil
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 
@@ -45,7 +45,7 @@ func (b *TemplateBuf) PyGetUpvalTemplate(a, fn uint16, idx int, deaths []uint16)
 	t.pyArenaMem(false, []byte{0x8B}, pcRAX, pcRSI, pcRAX, uint32(mem.CellHeaderSize+4*idx))        // the box
 	t.pyBoxWrite(a, slow)
 	t.deaths = nil
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 

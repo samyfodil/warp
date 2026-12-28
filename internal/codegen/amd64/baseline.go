@@ -451,7 +451,12 @@ func PatchImm32(code []byte, at int, x uint32) { binary.LittleEndian.PutUint32(c
 func PatchImm64(code []byte, at int, x uint64) { binary.LittleEndian.PutUint64(code[at:], x) }
 
 // asm accumulates encoded instructions.
-type asm struct{ buf []byte }
+// rel is the rel32s patchRel32At pointed within buf: the jumps TemplateBuf.Cold finds crossing a
+// template's cold part.
+type asm struct {
+	buf []byte
+	rel []int
+}
 
 func (a *asm) emit(b ...byte) { a.buf = append(a.buf, b...) }
 
@@ -489,6 +494,7 @@ func (a *asm) jLongCond(cc byte) int {
 
 // patchRel32At points the rel32 at offset at to offset target.
 func (a *asm) patchRel32At(at, target int) {
+	a.rel = append(a.rel, at)
 	binary.LittleEndian.PutUint32(a.buf[at:], uint32(int32(target-(at+4))))
 }
 
