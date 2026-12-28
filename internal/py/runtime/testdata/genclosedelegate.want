@@ -1,0 +1,62 @@
+sub exit
+closed None
+sub exit
+GeneratorExit out
+close
+gen exit
+close
+gen caught close failed
+close
+gen exit
+thrown Exit
+throw 'k'
+KeyError 'k'
+close
+gen exit
+close
+gen caught close failed
+close
+gen exit
+thrown Exit
+throw 'k'
+KeyError 'k'
+close
+gen exit
+close
+gen caught close failed
+close
+gen exit
+thrown Exit
+throw 'k'
+KeyError 'k'
+close
+gen exit
+close
+gen caught close failed
+close
+gen exit
+thrown Exit
+throw 'k'
+KeyError 'k'
+close
+gen exit
+close
+gen caught close failed
+close
+gen exit
+thrown Exit
+throw 'k'
+KeyError 'k'
+plain finally
+waiting
+await got GeneratorExit
+coro finally
+anext 1
+aclose step waiting
+agen finally done
+aclose done
+anext 1
+step waiting
+await got GeneratorExit
+inner exit
+anext throw GeneratorExit out

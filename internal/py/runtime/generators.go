@@ -207,12 +207,12 @@ func (r *Runtime) resume(g, sent Value, thrown error) (Value, bool, error) {
 // resumeW is resume that also reports whether the value came from an async generator's yield
 // (wrapped) rather than from an await it suspended in.
 func (r *Runtime) resumeW(g, sent Value, thrown error) (Value, bool, bool, error) {
-	return r.resumeStep(g, sent, thrown, nil)
+	return r.resumeStep(g, sent, thrown, nil, true)
 }
 
 // resumeStep is resumeW, given for a generator suspended in yield from the step its delegate took,
-// when that ran without it (runParked).
-func (r *Runtime) resumeStep(g, sent Value, thrown error, step *delegateStep) (Value, bool, bool, error) {
+// when that ran without it (runParked). closeOnExit is _gen_throw's close_on_genexit.
+func (r *Runtime) resumeStep(g, sent Value, thrown error, step *delegateStep, closeOnExit bool) (Value, bool, bool, error) {
 	ref := r.genCell(g)
 	if g.Kind == model.KGen && r.pyFunc(r.genFunc(ref)).Coroutine {
 		g.Kind = model.KCoro // the generator a coroutine's __await__ returns runs the coroutine
@@ -267,14 +267,14 @@ func (r *Runtime) resumeStep(g, sent Value, thrown error, step *delegateStep) (V
 	if err != nil {
 		return Value{}, false, false, err
 	}
-	v, done, wrapped, err := r.resumeIn(g, sent, thrown, step, ref, state, fi, n, pc, regs, code, frame)
+	v, done, wrapped, err := r.resumeIn(g, sent, thrown, step, closeOnExit, ref, state, fi, n, pc, regs, code, frame)
 	r.genStopped(ref, frame)
 	r.popFrame(frame)
 	return v, done, wrapped, err
 }
 
 // resumeIn runs generator g, its frame pushed.
-func (r *Runtime) resumeIn(g, sent Value, thrown error, step *delegateStep, ref mem.Ref, state uint32, fi, n, pc int, regs mem.Ref, code []byte, frame mem.Ref) (Value, bool, bool, error) {
+func (r *Runtime) resumeIn(g, sent Value, thrown error, step *delegateStep, closeOnExit bool, ref mem.Ref, state uint32, fi, n, pc int, regs mem.Ref, code []byte, frame mem.Ref) (Value, bool, bool, error) {
 	// A throw runs the delegate before the frame executes: a collection there bounds the frame's live
 	// registers, and its traceback line, at the suspension point.
 	r.frames[len(r.frames)-1].pc = pc
@@ -314,7 +314,7 @@ func (r *Runtime) resumeIn(g, sent Value, thrown error, step *delegateStep, ref 
 		default:
 			if step == nil {
 				// The delegate gets the throw first: it may handle it and yield again, or finish.
-				v, done, err := r.awaitThrow(sub, thrown)
+				v, done, err := r.delegateThrow(sub, thrown, closeOnExit)
 				step = &delegateStep{v, done, err}
 			}
 			switch {
@@ -400,10 +400,10 @@ func (r *Runtime) runParked(g, sent Value) (Value, bool, bool, error) {
 			continue
 		}
 		if len(t.parked) == base {
-			return r.resumeStep(l.g, None, nil, &step)
+			return r.resumeStep(l.g, None, nil, &step, true)
 		}
 		var err error
-		step.v, step.done, _, err = r.resumeStep(l.g, None, nil, &step)
+		step.v, step.done, _, err = r.resumeStep(l.g, None, nil, &step, true)
 		step.err = err
 	}
 	return step.v, false, false, nil
@@ -531,6 +531,48 @@ func (r *Runtime) genClose(g Value) error {
 	if err == nil && !done {
 		return raise("RuntimeError", "generator ignored GeneratorExit")
 	}
+	return err
+}
+
+// delegateThrow is _gen_throw's turn for a yield from's delegate. GeneratorExit closes the delegate
+// and is then raised at the yield from, or what closing raised is. Without closeOnExit (an async
+// generator's athrow() or aclose(), which may await while it finishes) the delegate gets it thrown
+// in, and a generator or coroutine delegate passes the same on.
+func (r *Runtime) delegateThrow(sub Value, thrown error, closeOnExit bool) (Value, bool, error) {
+	if !r.errIs(thrown, "GeneratorExit") {
+		return r.awaitThrow(sub, thrown)
+	}
+	if !closeOnExit {
+		if isGenLike(sub) {
+			v, done, _, err := r.resumeStep(sub, None, thrown, nil, false)
+			return v, done, err
+		}
+		return r.awaitThrow(sub, thrown)
+	}
+	// Closing runs code, where the exception, which nothing counts, stays alive.
+	pe := r.fly(thrown)
+	err := r.closeIter(sub)
+	r.landed(pe)
+	if err != nil {
+		return Value{}, false, err
+	}
+	return Value{}, false, thrown
+}
+
+// closeIter is gen_close_iter: a generator or coroutine is closed; another iterator's close(), when
+// it has one, is called, and a lookup that fails is unraisable.
+func (r *Runtime) closeIter(it Value) error {
+	if isGenLike(it) {
+		return r.genClose(it)
+	}
+	fn, ok, err := r.lookupAttr(it, "close")
+	if err != nil {
+		r.unraisable(it, err)
+	}
+	if !ok {
+		return nil
+	}
+	_, err = r.call(fn, nil)
 	return err
 }
 

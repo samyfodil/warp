@@ -611,6 +611,9 @@ func lazyInit30() {
 		}
 		closeFn, _ := r.lookup(base, "close")
 		_, cerr := r.call(closeFn, []Value{self})
+		// The warning runs code (the file's repr, the warnings machinery), where close's exception,
+		// which nothing counts, stays alive.
+		pe := r.fly(cerr)
 		if fd := r.ioInt(st, fioFD); fd >= 0 {
 			if r.ioInt(st, fioCloseFD) != 0 {
 				if r.ioInt(st, fioFinalizing) != 0 {
@@ -622,6 +625,7 @@ func lazyInit30() {
 			}
 			r.ioSetInt(st, fioFD, -1)
 		}
+		r.landed(pe)
 		return None, cerr
 	})
 	ioDef("FileIO", "seekable", func(r *Runtime, args []Value) (Value, error) {
