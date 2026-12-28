@@ -553,8 +553,16 @@ func (r *Runtime) textTell(self Value, st mem.Ref) (Value, error) {
 		}
 		return r.packCookie(startPos, startFlags, bytesFed, needEOF, charsToSkip)
 	}()
-	if rerr := restore(); rerr != nil && err == nil {
-		err = rerr
+	// The decoder's setstate runs code, where the exception, which nothing counts, stays alive. One
+	// setstate raises goes up with it as its context, as _PyErr_ChainExceptions1 does.
+	pe := r.fly(err)
+	rerr := restore()
+	if rerr != nil && err != nil {
+		r.chainContext(rerr, err)
+	}
+	r.landed(pe)
+	if rerr != nil {
+		return Value{}, rerr
 	}
 	return cookie, err
 }
@@ -767,7 +775,7 @@ func (r *Runtime) checkNewline(newline Value) error {
 // localeEncoding is what encoding "locale" means: warp runs in a UTF-8 locale.
 func (r *Runtime) localeEncoding() (Value, error) { return r.newStr("UTF-8") }
 
-func init() {
+func lazyInit33() {
 	ioNewDef("TextIOWrapper", func(r *Runtime, args []Value) (Value, error) {
 		if len(args) == 0 {
 			return Value{}, raise("TypeError", "TextIOWrapper.__new__(): not enough arguments")
@@ -1067,10 +1075,14 @@ func init() {
 			}
 		}
 		_, ferr := r.callMethod(self, "flush")
+		pe := r.fly(ferr)
 		_, cerr := r.callMethod(r.textBuf(st), "close")
+		if ferr != nil && cerr != nil {
+			r.chainContext(cerr, ferr)
+		}
+		r.landed(pe)
 		if ferr != nil {
 			if cerr != nil {
-				r.chainContext(cerr, ferr)
 				return Value{}, cerr
 			}
 			return Value{}, ferr
@@ -1435,3 +1447,5 @@ func init() {
 		return nil
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit33) }

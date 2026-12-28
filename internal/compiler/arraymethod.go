@@ -685,6 +685,31 @@ func (fc *funcCompiler) compileArrayMethodNamedSplice(n *ast.CallExpr, m *ast.Me
 	return g
 }
 
+// spreadRoom is the argument count up to which OpCallSpread's machine code copies the arguments into
+// the frame (jitcore.HandCallSpread), its C: this, the function and the arguments from slot base+3 on,
+// slots the frame keeps for it.
+const spreadRoom = 16
+
+// defaultCtorArgs names the default derived constructor's rest parameter.
+const defaultCtorArgs = "%args"
+
+// emitSuperCallSpread emits OpSuperCallSpread of the array in slot src into slot dst, its arguments
+// copied from slot dst+1 on (jitcore.HandSuperCallSpread); src is below dst.
+func (fc *funcCompiler) emitSuperCallSpread(dst, src uint16) {
+	mark := fc.top
+	fc.reserveTo(dst + 1 + spreadRoom)
+	fc.popTo(mark)
+	fc.e.Emit(bytecode.OpSuperCallSpread, dst, src, spreadRoom)
+}
+
+// emitCallSpread emits OpCallSpread over the call frame at base.
+func (fc *funcCompiler) emitCallSpread(base uint16) {
+	mark := fc.top
+	fc.reserveTo(base + 4 + spreadRoom)
+	fc.popTo(mark)
+	fc.e.Emit(bytecode.OpCallSpread, base, base, spreadRoom)
+}
+
 // maxSpreadArity is the largest spread length compileTrailingSpreadCall dispatches to a fixed-arity call.
 const maxSpreadArity = 4
 
@@ -754,7 +779,7 @@ func (fc *funcCompiler) compileTrailingSpreadCall(n *ast.CallExpr, base uint16) 
 		// A lone `f(...x)` past the guard but not dispatched (longer, or not plain): x itself is the
 		// argument array -- OpCallSpread's unpacking (vm.spreadArgs) is the iterator's semantics,
 		// re-reading the length each step and reading each index through [[Get]] -- so no copy.
-		fc.e.Emit(bytecode.OpCallSpread, base, base, 0)
+		fc.emitCallSpread(base)
 		jEnds = append(jEnds, fc.e.Emit(bytecode.OpJump, 0, 0, 0))
 	}
 	// The general path: a fresh argument array [a0, …, an-1, ...x] at base+2 for OpCallSpread.
@@ -767,7 +792,7 @@ func (fc *funcCompiler) compileTrailingSpreadCall(n *ast.CallExpr, base uint16) 
 	}
 	fc.e.Emit(bytecode.OpAppendSpread, arr, src, 0)
 	fc.e.Emit(bytecode.OpMov, base+2, arr, 0)
-	fc.e.Emit(bytecode.OpCallSpread, base, base, 0)
+	fc.emitCallSpread(base)
 	for _, j := range jEnds {
 		fc.e.PatchTarget(j, fc.here())
 	}

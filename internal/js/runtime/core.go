@@ -54,6 +54,7 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 	if err := vm.ensureSweepMirror(); err != nil {
 		return value.Undefined, err
 	}
+	pend := vm.takeCorePending(k)
 	var buf [10]value.Value
 	callee := value.Undefined // a construct's new.target, as an object where a compiled call has the function
 	if nt := vm.hostNewTarget; nt.IsFunction() {
@@ -96,6 +97,11 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 	var answer, first value.Value
 	var room uintptr
 	collect := value.Undefined
+	if pend.set {
+		state, aux, answer, first = pend.state, pend.aux, pend.answer, pend.first
+		holdFirst(first)
+		holdLast(answer)
+	}
 	for {
 		vm.mem.WriteUint64(mem.HdrCoreResume, state)
 		vm.mem.WriteUint64(mem.HdrCoreResumeAux, aux)
@@ -179,6 +185,31 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 			}
 			region[i] = v
 			hold(v)
+		case coreout.OutCallJS:
+			if !vm.kernelContTried {
+				// Making the function runs script, past the stack top the call is laid out at: the run is
+				// made again.
+				vm.installKernelCont()
+				if vm.kernelContTried {
+					continue
+				}
+			}
+			slot := func(i int) value.Value { return value.FromPair(vm.mem.ReadSlot(vm.mem.OutSlot(i))) }
+			state, aux, first = slot(coreout.CallJSState).Payload, slot(coreout.CallJSAux).Payload, slot(coreout.CallJSFirst)
+			holdFirst(first)
+			// The call (this, the function, the arguments), copied off the out slots its frames take.
+			call, mark := vm.argTake(2 + int(w>>32))
+			for i := range call {
+				call[i] = slot(coreout.CallJSThis + i)
+			}
+			vm.coreCalls++
+			v, err := vm.Call(call[1], call[0], call[2:])
+			vm.argRelease(mark)
+			if err != nil {
+				return value.Undefined, err
+			}
+			holdLast(v)
+			answer = v
 		case coreout.OutCall:
 			x := value.FromPair(vm.mem.ReadSlot(mem.HdrCoreCallX))
 			y := value.FromPair(vm.mem.ReadSlot(mem.HdrCoreCallY))
@@ -416,6 +447,8 @@ func (vm *VM) coreCall(c coreout.Call, x, y value.Value, region []value.Value, c
 		return value.Bool(has), err
 	case coreout.CallArrayGet:
 		return vm.idxGet(region[0].Ref(), int64(y.Payload))
+	case coreout.CallFromGet:
+		return vm.idxGet(region[2].Ref(), int64(y.Payload))
 	case coreout.CallStrictEq:
 		return value.Bool(vm.strictEquals(x, y)), nil
 	case coreout.CallSameValueZero:
@@ -434,6 +467,7 @@ func (vm *VM) coreCall(c coreout.Call, x, y value.Value, region []value.Value, c
 	case coreout.CallArraySwap:
 		return value.Undefined, vm.arraySwap(region[0].Ref(), int64(y.Payload), int64(y.Kind))
 	case coreout.CallArraySpecies:
+		vm.armArray()
 		return value.Bool(vm.plainArraySpecies(region[0].Ref())), nil
 	case coreout.CallArraySliceGeneric:
 		return vm.arraySliceGeneric(region[0].Ref(), int64(y.Payload), int64(y.Kind))
@@ -553,12 +587,16 @@ func (vm *VM) whole(which uint64, this value.Value, args []value.Value) (value.V
 		return hostTAof(vm, this, args)
 	case coreout.WholeArrayToReversed:
 		return hostArrayToReversed(vm, this, args)
+	case coreout.WholeArrayFrom:
+		return hostArrayFrom(vm, this, args)
 	case coreout.WholeArrayWith:
 		return hostArrayWith(vm, this, args)
 	case coreout.WholeArrayCopyWithin:
 		return hostArrayCopyWithin(vm, this, args)
 	case coreout.WholeArrayToSpliced:
 		return hostArrayToSpliced(vm, this, args)
+	case coreout.WholeArraySplice:
+		return hostArraySplice(vm, this, args)
 	case coreout.WholeTypedArrayLength:
 		return hostTAlength(vm, this, args)
 	case coreout.WholeTypedArrayByteLength:
@@ -793,4 +831,24 @@ func (vm *VM) whole(which uint64, this value.Value, args []value.Value) (value.V
 		return hostAtomicsCompareExchange(vm, this, args)
 	}
 	return value.Undefined, vm.throwType("no array builtin " + strconv.FormatUint(which, 10))
+}
+
+// corePending is where a builtin call goes on in Go when the run machine code made again past one
+// of its kernel's CallJS declined (mem.HdrCorePending, docs/94): that run's state, aux, answer and
+// first operand, which the Go entry runs the kernel with, as the next run of its loop.
+type corePending struct {
+	set           bool
+	state, aux    uint64
+	answer, first value.Value
+}
+
+// takeCorePending takes the pending run of kernel k, if any: the header words the run machine code
+// made read, as it found them.
+func (vm *VM) takeCorePending(k jitcore.HandKernel) corePending {
+	if vm.mem.ReadUint32(mem.HdrCorePending) != uint32(k)+1 {
+		return corePending{}
+	}
+	vm.mem.WriteUint32(mem.HdrCorePending, 0)
+	return corePending{set: true, state: vm.mem.ReadUint64(mem.HdrCoreResume), aux: vm.mem.ReadUint64(mem.HdrCoreResumeAux),
+		answer: value.FromPair(vm.mem.ReadSlot(mem.HdrCoreCallX)), first: value.FromPair(vm.mem.ReadSlot(mem.HdrCoreCallY))}
 }

@@ -268,10 +268,8 @@ func (r *Runtime) warnShow(filename Value, lineno int, text, category, sourcelin
 		}
 	}
 	if sourceline.Kind != 0 {
-		// CPython strips the indentation into a copy it then does not write.
-		if write(sourceline) {
-			write(str("\n"))
-		}
+		// 3.12.3 writes no source line it was given: its PyUnicode_READY(sourceline) < 1 check, 0
+		// for every str since 3.12, always takes the error exit.
 		return
 	}
 	file, _ := r.strValue(filename)
@@ -565,7 +563,12 @@ func (r *Runtime) warnSourceLine(globals Value, lineno int) (Value, error) {
 		return Value{}, err
 	}
 	r.hold(src)
-	lines, err := r.callMethod(src, "splitlines")
+	// str's own splitlines, whatever a subclass defines (PyUnicode_Splitlines).
+	text, ok := r.strValue(src)
+	if !ok {
+		return Value{}, raise("TypeError", "must be str, not %s", r.typeName(src))
+	}
+	lines, err := r.strSplitlines(text, false)
 	if err != nil {
 		return Value{}, err
 	}
@@ -576,7 +579,7 @@ func (r *Runtime) warnSourceLine(globals Value, lineno int) (Value, error) {
 	return r.listAt(ref, lineno-1), nil
 }
 
-func init() {
+func lazyInit113() {
 	spec("_warnings").consts = func(r *Runtime) ([]moduleConst, error) {
 		if err := r.warningsState(); err != nil {
 			return nil, err
@@ -673,3 +676,5 @@ func init() {
 		return None, nil
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit113) }

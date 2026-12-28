@@ -114,6 +114,8 @@ type Options struct {
 	Out      io.Writer
 	GCStress bool      // collect at every call and back edge (tests: makes a missing root fail every time)
 	Err      io.Writer // sys.stderr; discarded when nil
+	// StartedUp, when set, runs once start-up (the import system, site) is done, before the program.
+	StartedUp func()
 	// GCStressFull makes every collection of GCStress a full one, over a start-up heap sealed as the
 	// tenured prefix (tenure.go), with no generations in the arena. Without it the stress option's
 	// collections are minor ones (younggen.go), of what was allocated since the last, but every
@@ -570,6 +572,8 @@ type Runtime struct {
 	// without the native tier or under GC stress.
 	goCode *load.CompiledFn
 	goOffs []int
+	// goGenOff is the way genIn enters, a generator's step (-1: none).
+	goGenOff int
 	// defaultCells holds the pinned cell of each published function's positional defaults
 	// (linkDefaults); ownDefaults marks the functions an object of which has held defaults of its own.
 	defaultCells map[int]mem.Ref
@@ -657,6 +661,7 @@ type Stats struct {
 
 // New loads a Python artifact.
 func New(art *bytecode.Artifact, opts Options) (*Runtime, error) {
+	registered()
 	if art.Lang != bytecode.LangPy {
 		return nil, fmt.Errorf("py: a %v artifact", art.Lang)
 	}
@@ -698,8 +703,12 @@ func New(art *bytecode.Artifact, opts Options) (*Runtime, error) {
 	r := &Runtime{m: mem.New(opts.MemCap, opts.MaxStack), art: art, opts: opts, modules: map[string]Value{},
 		csvFieldLimit: 128 * 1024, sigWake: make(chan struct{}, 1), attrEpoch: 1, dictEpoch: 1}
 	r.hook.Handler = r
+	r.goGenOff = -1
 	if !opts.NoNative && !opts.GCStress {
 		r.goCode, r.goOffs = goEntryCode()
+		if n := len(r.goOffs); n > 0 {
+			r.goOffs, r.goGenOff = r.goOffs[:n-1], r.goOffs[n-1]
+		}
 	}
 	r.m.SetCellPrefix() // the reference count's word (docs/65)
 	if !opts.GCStress || !opts.GCStressFull {
@@ -779,9 +788,12 @@ func (r *Runtime) Run() error {
 	}
 	_, err = r.call(main, nil)
 	// A file or standard input runs through pyrun_simple_file, which flushes the streams before it
-	// reports the exception; a -c program does not.
+	// reports the exception; a -c program does not. A stream's flush can run code, where the
+	// exception, which nothing counts, stays alive.
 	if r.mainFile() != "<string>" {
+		pe := r.fly(err)
 		r.flushIO()
+		r.landed(pe)
 	}
 	if err == nil || r.opts.Config.Flags.Inspect == 0 {
 		return r.finish(err)
@@ -878,6 +890,10 @@ func (r *Runtime) startUp() error {
 		}
 	}
 	r.tenureStartup()
+	if f := r.opts.StartedUp; f != nil {
+		r.opts.StartedUp = nil
+		f()
+	}
 	return nil
 }
 
@@ -1507,6 +1523,9 @@ func (r *Runtime) collect(cycles bool) {
 		r.dropMarking()
 		finishing = false
 	}
+	// What the zero table names dies by count first, in its order, as collectYoung's does: the
+	// marking would take it for garbage and finalize it in heap order.
+	r.deaths()
 	if minor && r.minorVerifyDue() {
 		if c, bad := r.m.OldFlagMismatch(); bad {
 			panic(fmt.Sprintf("py: cell %d (tag %d, flags %#x, marked %v) has an old bit that is not its generation",
@@ -1759,7 +1778,7 @@ func (r *Runtime) goRoots(mark func(Value), unitPass bool) {
 func (r *Runtime) invoke(fi int, frame mem.Ref) (Value, error) {
 	u := r.unitOf(fi)
 	k := fi - u.base
-	if u.natDone == nil || !u.natDone[k] || r.tracers != 0 || len(r.zero) > r.zeroKept || r.zeroDue || r.zeroKept != 0 || r.gcDue() {
+	if u.natDone == nil || !u.natDone[k] || r.tracers != 0 || len(r.zero) > r.zeroKept || r.zeroDue || r.zeroKept != 0 || r.gcDue() || r.gil.drop.Load() {
 		return r.run(fi, frame, 0)
 	}
 	f := &r.frames[len(r.frames)-1]
@@ -1855,7 +1874,11 @@ func (r *Runtime) runFrom(fi int, frame mem.Ref, pc int, handlers *[]handler, pe
 	if r.tracers != 0 {
 		top := len(r.frames) - 1
 		r.frames[top].pc = pc
-		if err := r.traceEnter(top); err != nil {
+		// The call event runs code, where the exception to raise, which nothing counts, stays alive.
+		pe := r.fly(pending)
+		err := r.traceEnter(top)
+		r.landed(pe)
+		if err != nil {
 			pending = err
 		}
 		if r.frames[top].jumping {
@@ -1999,7 +2022,9 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 		// instructions between its islands run so too.
 		untraced := r.tracers == 0
 		fast := deaths != nil && untraced
-		if nat != nil && pc != hand && nat.start[pc] && untraced && !r.gcDue() {
+		// A switch or signal request made in Go reaches machine code only through a Go preemption,
+		// which Go's own calls since may have used up: the interpreter runs on to its next safe point.
+		if nat != nil && pc != hand && nat.start[pc] && untraced && !r.gcDue() && !r.gil.drop.Load() {
 			h, exit, err := r.runNative(nat, u, frame, pc)
 			if nat.hmap != nil {
 				at := h
@@ -2024,7 +2049,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				if fast && len(r.roots) == rootMark && len(r.pend) == pendMark && len(r.zero) == 0 && !r.zeroDue && r.zeroKept == 0 && r.tracers == 0 {
 					fr = &r.frames[top]
 					fr.pc = pc
-					if exit == nativeReturned {
+					if exit == nativeReturned && bytecode.WordOp(words[pc]) == bytecode.OpReturn {
 						return r.get(frame, int(uint16(words[pc]>>16))), nil
 					}
 					last = pc
@@ -2762,7 +2787,12 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 			r.set(frame, int(a), v)
 		case bytecode.OpPyYield:
-			return Value{}, r.yielded(yieldSignal{v: r.get(frame, int(b)), pc: pc, wrapped: c == 1})
+			y := yieldSignal{v: r.get(frame, int(b)), pc: pc, wrapped: c == 1}
+			if nat != nil && nat.native[at] && len(*hs) == 0 && r.tracers == 0 && pf.Generator && !pf.Coroutine {
+				// Its template parks the frame so too: machine code can resume it there.
+				y.native, y.dst = uint32(nat.offs[pc]), a
+			}
+			return Value{}, r.yielded(y)
 		case bytecode.OpPyYieldFrom:
 			sub := r.get(frame, int(b))
 			v, done, err := r.delegate(sub, r.get(frame, int(a)))

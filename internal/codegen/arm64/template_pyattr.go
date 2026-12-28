@@ -37,10 +37,10 @@ func (b *TemplateBuf) PyAttrTemplate(op bytecode.Op, x, y, z uint16, deaths []ui
 		return Template{}, false
 	}
 	t.deaths = nil
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 
@@ -357,61 +357,28 @@ func (t *tmpl) pyLoadMethod(a, b uint16, site uint32) {
 	mega := t.pyKindIs(value.PyICMega)
 	plain := t.pyKindIs(value.PyICClassValue)
 	t.pyKindNot(value.PyICClassValue|value.PyICShaped, &s)
+	// A shaped class's function runs inline; the entry's other kinds, in the cold part, come back to
+	// classValue (the class entry at X9), found (X13 the value's kind), loaded (X13 and X15 the value,
+	// X8 and X11 the receiver) or released (the slots written), their misses to handoff.
+	var handoff, classValue, found, loaded, released, tail int
+	cold := func(sites []int, emit func(*pySlow)) {
+		t.outOfLine(pySlow{conds: sites}, func() {
+			var s pySlow
+			emit(&s)
+			t.patchTo(&s, handoff)
+		})
+	}
 	t.pyShapeGuard(value.PyICIndexOff, &s)
-	classValue := t.a.bUncond()
-	t.a.patchBCond(plain, len(t.a.buf))
-	t.pyPlainGuard(&s)
-	t.pyNoOwnEntry(&s)
-	t.a.patchBUncond(classValue, len(t.a.buf))
+	classValue = len(t.a.buf)
 	t.a.ldrW(12, 9, value.PyICAuxOff)
 	s.cbs = append(s.cbs, len(t.a.buf))
 	t.a.emit32(0x35000000 | 12) // cbnz w12: a class attribute that is an instance, a descriptor maybe
 	t.a.ldrX(13, 9, value.PyICValueOff)
 	t.a.cmpXImm(13, uint32(value.KindFunction))
-	function := t.a.bCond(condEQ)
-	t.a.cmpXImm(13, uint32(model.KBuiltin))
-	s.conds = append(s.conds, t.a.bCond(condNE))
-	t.a.ldrW(12, 9, value.PyICKindOff)
-	t.a.emit32(0x7204019F) // tst w12, #PyICSelfMethod: a builtin method
-	s.conds = append(s.conds, t.a.bCond(condEQ))
-	t.a.patchBCond(function, len(t.a.buf))
-	found := t.a.bUncond()
-	t.a.patchBCond(mega, len(t.a.buf))
-	t.pyMegaMethod(&s)
-	megaDone := t.a.bUncond()
-	t.a.patchBCond(typeMethod, len(t.a.buf))
-	t.a.ldrW(12, 9, value.PyICOwnerOff)
-	t.a.emit32(0xEB0C011F) // cmp x8, x12: the receiver's kind
-	s.conds = append(s.conds, t.a.bCond(condNE))
-	t.a.ldrX(13, 9, value.PyICValueOff)
-	// An instance's own attribute is the value its shaped entry locates, unbound (loadMethod's).
-	ownValue := func() {
-		t.a.patchBCond(inst, len(t.a.buf))
-		t.pyShapeGuard(value.PyICAuxOff, &s)
-		t.pyEntryValue(&s)
-		t.a.ldrX(13, 12, 0)
-		t.a.ldrX(15, 12, payloadOff)
-	}
-	moduleDone := -1
-	if self {
-		// A module's attribute or an instance's own: no self, slot a+1 takes KUnbound.
-		notModule := t.a.bUncond()
-		t.a.patchBCond(module, len(t.a.buf))
-		t.pyModuleValue(&s)
-		unbound := t.a.bUncond()
-		ownValue()
-		t.a.patchBUncond(unbound, len(t.a.buf))
-		t.a.movImm64(8, 0)
-		t.a.movImm64(11, 0)
-		moduleDone = t.a.bUncond()
-		t.a.patchBUncond(notModule, len(t.a.buf))
-	}
-	t.a.patchBUncond(found, len(t.a.buf))
+	builtin := t.a.bCond(condNE)
+	found = len(t.a.buf)
 	t.a.ldrX(15, 9, value.PyICValueOff+payloadOff)
-	if moduleDone >= 0 {
-		t.a.patchBUncond(moduleDone, len(t.a.buf))
-	}
-	t.a.patchBUncond(megaDone, len(t.a.buf))
+	loaded = len(t.a.buf)
 	t.ldrAbs(10, regWindow, t.slot(a))
 	t.pyUncounted(&s)
 	if self {
@@ -423,39 +390,78 @@ func (t *tmpl) pyLoadMethod(a, b uint16, site uint32) {
 		t.pyIncRefCheck(8, 11, &s)
 	}
 	// Every check before the first write.
-	t.pyIncRef(13, 15, &s)
+	t.pyIncRefShared(&s)
 	t.strX(13, t.slot(a))
 	t.strX(15, t.slot(a)+payloadOff)
 	if self {
 		t.pyIncRef(8, 11, &s)
 		t.strX(8, t.slot(a+1))
 		t.strX(11, t.slot(a+1)+payloadOff)
-	} else {
-		// A module's attribute or an instance's own, the receiver in slot a+1: no self, the slot lets
-		// go of the receiver and takes KUnbound.
-		release := t.a.bUncond()
-		t.a.patchBCond(module, len(t.a.buf))
-		t.pyModuleValue(&s)
-		unbound := t.a.bUncond()
-		ownValue()
-		t.a.patchBUncond(unbound, len(t.a.buf))
+	}
+	released = len(t.a.buf)
+	t.pyRelease()
+	t.edge(EdgeToNext)
+	t.pyColdFrom(&s)
+	handoff = len(t.a.buf)
+	t.handoff()
+
+	cold([]int{plain}, func(s *pySlow) {
+		t.pyPlainGuard(s)
+		t.pyNoOwnEntry(s)
+		t.jmpTo(classValue)
+	})
+	cold([]int{builtin}, func(s *pySlow) {
+		t.a.cmpXImm(13, uint32(model.KBuiltin))
+		s.conds = append(s.conds, t.a.bCond(condNE))
+		t.a.ldrW(12, 9, value.PyICKindOff)
+		t.a.emit32(0x7204019F) // tst w12, #PyICSelfMethod: a builtin method
+		s.conds = append(s.conds, t.a.bCond(condEQ))
+		t.jmpTo(found)
+	})
+	cold([]int{mega}, func(s *pySlow) {
+		t.pyMegaMethod(s)
+		t.jmpTo(loaded)
+	})
+	cold([]int{typeMethod}, func(s *pySlow) {
+		t.a.ldrW(12, 9, value.PyICOwnerOff)
+		t.a.emit32(0xEB0C011F) // cmp x8, x12: the receiver's kind
+		s.conds = append(s.conds, t.a.bCond(condNE))
+		t.a.ldrX(13, 9, value.PyICValueOff)
+		t.jmpTo(found)
+	})
+	// A module's attribute or an instance's own (the value its shaped entry locates, unbound:
+	// loadMethod's): no self, slot a+1 takes KUnbound.
+	cold([]int{module}, func(s *pySlow) {
+		t.pyModuleValue(s)
+		tail = len(t.a.buf)
+		if self {
+			t.a.movImm64(8, 0)
+			t.a.movImm64(11, 0)
+			t.jmpTo(loaded)
+			return
+		}
+		// The receiver in slot a+1: the slot lets go of it.
 		t.ldrAbs(11, regWindow, t.slot(a+1)+payloadOff)
 		t.ldrAbs(10, regWindow, t.slot(a))
-		t.pyUncounted(&s)
-		t.pyIncRefCheck(13, 15, &s)
-		t.pyDecRefCheck(8, 11, &s)
-		t.pyIncRef(13, 15, &s)
+		t.pyUncounted(s)
+		t.pyIncRefCheck(13, 15, s)
+		t.pyDecRefCheck(8, 11, s)
+		t.pyIncRef(13, 15, s)
 		t.strX(13, t.slot(a))
 		t.strX(15, t.slot(a)+payloadOff)
 		t.pyDecRef(8, 11)
 		t.a.movImm64(10, 0)
 		t.strX(10, t.slot(a+1))
 		t.strX(10, t.slot(a+1)+payloadOff)
-		t.a.patchBUncond(release, len(t.a.buf))
-	}
-	t.pyRelease()
-	t.edge(EdgeToNext)
-	t.pyHandoff(&s)
+		t.jmpTo(released)
+	})
+	cold([]int{inst}, func(s *pySlow) {
+		t.pyShapeGuard(value.PyICAuxOff, s)
+		t.pyEntryValue(s)
+		t.a.ldrX(13, 12, 0)
+		t.a.ldrX(15, 12, payloadOff)
+		t.jmpTo(tail)
+	})
 }
 
 // pySuperMethod is OpPySuperMethod from a PyICSuperMethod entry (py/runtime superHit): slot b the
@@ -496,7 +502,7 @@ func (t *tmpl) pySuperMethod(a, b uint16, site uint32) {
 	t.pyIncRefCheck(13, 15, &s)
 	t.pyIncRefCheck(8, 11, &s)
 	// Every check before the first write.
-	t.pyIncRef(13, 15, &s)
+	t.pyIncRefShared(&s)
 	t.strX(13, t.slot(a))
 	t.strX(15, t.slot(a)+payloadOff)
 	t.pyIncRef(8, 11, &s)
@@ -539,57 +545,71 @@ func (t *tmpl) pyGetAttr(a, b uint16, site uint32) {
 	t.a.movImm64(13, uint64(value.PyICInstValue|value.PyICShaped))
 	t.a.emit32(0x6B0D019F) // cmp w12, w13
 	miss := t.a.bCond(condNE)
+	// A shaped instance's value runs inline; the entry's other kinds, in the cold part, come back to
+	// found (the entry's value at X12) or done (the value in X13 and X15), their misses to handoff.
+	var handoff, found, done, direct, class int
+	cold := func(sites []int, emit func(*pySlow)) {
+		t.outOfLine(pySlow{conds: sites}, func() {
+			var s pySlow
+			emit(&s)
+			t.patchTo(&s, handoff)
+		})
+	}
 	t.pyShapeGuard(value.PyICAuxOff, &s)
 	entry := len(t.a.buf)
 	t.pyEntryValue(&s)
-	found := t.a.bUncond()
-	t.a.patchBCond(shapedShadow, len(t.a.buf))
-	t.pyShapeGuard(value.PyICAuxOff, &s)
-	t.pyShadowGuard(&s)
-	t.a.emit32(0x14000000 | uint32((entry-len(t.a.buf))/4)&0x3FFFFFF) // b entry
-	t.a.patchBCond(plainShadow, len(t.a.buf))
-	t.pyPlainGuard(&s)
-	t.pyShadowGuard(&s)
-	shadowHolds := t.a.bUncond()
-	t.a.patchBCond(plain, len(t.a.buf))
-	t.pyPlainGuard(&s)
-	t.a.patchBUncond(shadowHolds, len(t.a.buf))
-	t.pyDirectEntry(&s, false)
-	own := t.a.bUncond()
-	t.a.patchBCond(classShaped, len(t.a.buf))
-	t.pyShapeGuard(value.PyICIndexOff, &s)
-	class := t.a.bUncond()
-	t.a.patchBCond(classPlain, len(t.a.buf))
-	t.pyPlainGuard(&s)
-	t.pyNoOwnEntry(&s)
-	t.a.patchBUncond(class, len(t.a.buf))
-	t.a.ldrW(12, 9, value.PyICAuxOff)
-	s.cbs = append(s.cbs, len(t.a.buf))
-	t.a.emit32(0x35000000 | 12) // cbnz w12: a class attribute that is an instance
-	t.a.ldrX(13, 9, value.PyICValueOff)
-	t.a.ldrX(15, 9, value.PyICValueOff+payloadOff)
-	t.a.cmpXImm(13, 63)
-	s.conds = append(s.conds, t.a.bCond(condHI))
-	t.a.movImm64(12, pyClassConstKinds)
-	t.a.emit32(0x9AC02400 | 13<<16 | 12<<5 | 12) // lsr x12, x12, x13
-	t.a.emit32(0xF240019F)                       // tst x12, #1
-	s.conds = append(s.conds, t.a.bCond(condEQ))
-	done := t.a.bUncond()
-	t.a.patchBCond(member, len(t.a.buf))
-	t.pyPlainGuard(&s)
-	t.pyMemberValue(&s)
-	memberDone := t.a.bUncond()
-	t.a.patchBCond(module, len(t.a.buf))
-	t.pyModuleValue(&s)
-	moduleDone := t.a.bUncond()
-	t.a.patchBUncond(found, len(t.a.buf))
-	t.a.patchBUncond(own, len(t.a.buf))
+	found = len(t.a.buf)
 	t.a.ldrX(13, 12, 0)
 	t.a.ldrX(15, 12, payloadOff)
-	t.a.patchBUncond(done, len(t.a.buf))
-	t.a.patchBUncond(memberDone, len(t.a.buf))
-	t.a.patchBUncond(moduleDone, len(t.a.buf))
+	done = len(t.a.buf)
 	t.pyWriteCounted(a, &s)
+	handoff = t.cold // pyWriteCounted's handoff starts the cold part
+	cold([]int{shapedShadow}, func(s *pySlow) {
+		t.pyShapeGuard(value.PyICAuxOff, s)
+		t.pyShadowGuard(s)
+		t.jmpTo(entry)
+	})
+	cold([]int{plain}, func(s *pySlow) {
+		t.pyPlainGuard(s)
+		direct = len(t.a.buf)
+		t.pyDirectEntry(s, false)
+		t.jmpTo(found)
+	})
+	cold([]int{plainShadow}, func(s *pySlow) {
+		t.pyPlainGuard(s)
+		t.pyShadowGuard(s)
+		t.jmpTo(direct)
+	})
+	cold([]int{classPlain}, func(s *pySlow) {
+		t.pyPlainGuard(s)
+		t.pyNoOwnEntry(s)
+		class = len(t.a.buf)
+		t.a.ldrW(12, 9, value.PyICAuxOff)
+		s.cbs = append(s.cbs, len(t.a.buf))
+		t.a.emit32(0x35000000 | 12) // cbnz w12: a class attribute that is an instance
+		t.a.ldrX(13, 9, value.PyICValueOff)
+		t.a.ldrX(15, 9, value.PyICValueOff+payloadOff)
+		t.a.cmpXImm(13, 63)
+		s.conds = append(s.conds, t.a.bCond(condHI))
+		t.a.movImm64(12, pyClassConstKinds)
+		t.a.emit32(0x9AC02400 | 13<<16 | 12<<5 | 12) // lsr x12, x12, x13
+		t.a.emit32(0xF240019F)                       // tst x12, #1
+		s.conds = append(s.conds, t.a.bCond(condEQ))
+		t.jmpTo(done)
+	})
+	cold([]int{classShaped}, func(s *pySlow) {
+		t.pyShapeGuard(value.PyICIndexOff, s)
+		t.jmpTo(class)
+	})
+	cold([]int{member}, func(s *pySlow) {
+		t.pyPlainGuard(s)
+		t.pyMemberValue(s)
+		t.jmpTo(done)
+	})
+	cold([]int{module}, func(s *pySlow) {
+		t.pyModuleValue(s)
+		t.jmpTo(done)
+	})
 	t.a.patchBCond(miss, len(t.a.buf))
 	if !t.pyCalls {
 		t.handoff()
@@ -613,12 +633,11 @@ func (t *tmpl) pyGetAttr(a, b uint16, site uint32) {
 	t.pyWriteOver(a)
 }
 
-// pyMemberValue loads into X13 and X15 the slot member's value a PyICDataDesc cache entry at X9
-// locates (its aux the member's index plus one) in the slot values of the receiver, cell address X14,
-// a plain instance of the entry's class (py/runtime memberGet); an entry of another descriptor, slot
-// values at another entry or too short, or a member with no value joins slow. It uses X10, X12 to
-// X14.
-func (t *tmpl) pyMemberValue(s *pySlow) {
+// pyMemberSlot leaves in X10 the slot member's slot of a PyICDataDesc cache entry at X9 (its aux the
+// member's index plus one) less the elements' header and slots offset, in the slot values of the
+// receiver (cell address X14), whose cell address it leaves in X14; an entry of another descriptor
+// or slot values at another entry or too short join slow. It uses X12 and X13.
+func (t *tmpl) pyMemberSlot(s *pySlow) {
 	t.a.ldrW(12, 9, value.PyICAuxOff)
 	s.cbs = append(s.cbs, len(t.a.buf))
 	t.a.emit32(0x34000000 | 12) // cbz w12: another descriptor
@@ -632,7 +651,17 @@ func (t *tmpl) pyMemberValue(s *pySlow) {
 	t.a.ldrW(13, 10, mem.CellHeaderSize+value.ElemLengthOff)
 	t.a.emit32(0x6B0D019F) // cmp w12, w13
 	s.conds = append(s.conds, t.a.bCond(condHS))
+	t.a.emit32(0xAA0A03EE)                               // mov x14, x10
 	t.a.emit32(0x8B000000 | 12<<16 | 4<<10 | 10<<5 | 10) // add x10, x10, x12, lsl #4
+}
+
+// pyMemberValue loads into X13 and X15 the slot member's value a PyICDataDesc cache entry at X9
+// locates (its aux the member's index plus one) in the slot values of the receiver, cell address X14,
+// a plain instance of the entry's class (py/runtime memberGet); an entry of another descriptor, slot
+// values at another entry or too short, or a member with no value joins slow. It uses X10, X12 to
+// X14.
+func (t *tmpl) pyMemberValue(s *pySlow) {
+	t.pyMemberSlot(s)
 	t.a.ldrX(13, 10, mem.CellHeaderSize+value.ElemSlotsOff)
 	t.a.ldrX(15, 10, mem.CellHeaderSize+value.ElemSlotsOff+payloadOff)
 	t.a.cmpXImm(13, uint32(value.KindMissing))
@@ -657,47 +686,68 @@ func (t *tmpl) pySetAttr(a, c uint16, site uint32) {
 	t.a.cmpXImm(8, uint32(model.KObj))
 	s.conds = append(s.conds, t.a.bCond(condNE))
 	plain := t.pyKindIs(value.PyICInstStore)
+	member := t.pyKindIs(value.PyICDataDesc)
 	t.pyKindNot(value.PyICInstStore|value.PyICShaped, &s)
 	t.a.ldrW(12, 9, value.PyICAuxOff)
 	t.a.ldrW(13, 14, mem.CellHeaderSize+value.ObjShapeOff)
 	t.a.emit32(0x6B0D019F)        // cmp w12, w13
 	appended := t.a.bCond(condNE) // of another shape, the shape before the append maybe
+	// A shaped instance's store to an entry it has runs inline; a plain instance's and an append, in
+	// the cold part, come back to found (the entry's value at X12) or stored, their misses to handoff.
+	var handoff, found, stored int
+	cold := func(sites []int, emit func(*pySlow)) {
+		t.outOfLine(pySlow{conds: sites}, func() {
+			var s pySlow
+			emit(&s)
+			t.patchTo(&s, handoff)
+		})
+	}
 	t.pyShapeGuard(value.PyICAuxOff, &s)
 	t.pyEntryValue(&s)
 	t.pyAttrBarrier(c, &s)
-	found := t.a.bUncond()
-	t.a.patchBCond(plain, len(t.a.buf))
-	t.pyPlainGuard(&s)
-	t.pyAttrBarrier(c, &s)
-	t.pyDirectEntry(&s, false)
-	t.a.patchBUncond(found, len(t.a.buf))
+	found = len(t.a.buf)
 	t.a.emit32(0xAA0C03EE) // mov x14, x12: the entry's value
 	t.a.ldrX(9, 14, 0)
 	t.a.ldrX(11, 14, payloadOff)
 	t.ldrAbs(13, regWindow, t.slot(c))
 	t.ldrAbs(15, regWindow, t.slot(c)+payloadOff)
-	t.pyDecRefCheck(9, 11, &s)
-	t.pyIncRef(13, 15, &s)
-	t.a.strX(13, 14, 0)
-	t.a.strX(15, 14, payloadOff)
-	t.pyDecRef(9, 11)
-	stored := t.a.bUncond()
-	t.a.patchBCond(appended, len(t.a.buf))
-	t.pyShapeGuard(value.PyICPrevOff, &s)
-	var ext []int
-	t.pyAppendEntry(a, c, &s, &ext)
-	appendDone := t.a.bUncond()
-	for _, at := range ext {
-		t.a.patchCbz(at, len(t.a.buf))
-	}
-	t.a.movz(10, uint16(model.KInt), 0)
-	t.a.emit32(0xCB000000 | uint32(regArena)<<16 | 9<<5 | 11) // sub x11, x9, arena: the entry
-	t.pyKernelCall(jitcore.GenPyAttrAppend, &s, [][2]byte{{10, 11}}, []uint16{a, c}, t.handoff)
-	t.a.patchBUncond(stored, len(t.a.buf))
-	t.a.patchBUncond(appendDone, len(t.a.buf))
+	t.pySwapCounts(9, 11, &s, func() {
+		t.a.strX(13, 14, 0)
+		t.a.strX(15, 14, payloadOff)
+	})
+	stored = len(t.a.buf)
 	t.pyRelease()
 	t.edge(EdgeToNext)
-	t.pyHandoff(&s)
+	t.pyColdFrom(&s)
+	handoff = len(t.a.buf)
+	t.handoff()
+	cold([]int{plain}, func(s *pySlow) {
+		t.pyPlainGuard(s)
+		t.pyAttrBarrier(c, s)
+		t.pyDirectEntry(s, false)
+		t.jmpTo(found)
+	})
+	cold([]int{member}, func(s *pySlow) {
+		// A slot member's: its slot in the slot values, the cell the barrier sees.
+		t.pyPlainGuard(s)
+		t.pyMemberSlot(s)
+		t.pyAttrBarrier(c, s)
+		t.a.emit32(0x91000000 | (mem.CellHeaderSize+value.ElemSlotsOff)<<10 | 10<<5 | 12) // add x12, x10, the slots
+		t.jmpTo(found)
+	})
+	cold([]int{appended}, func(s *pySlow) {
+		t.pyShapeGuard(value.PyICPrevOff, s)
+		var ext []int
+		t.pyAppendEntry(a, c, s, &ext)
+		t.jmpTo(stored)
+		for _, at := range ext {
+			t.a.patchCbz(at, len(t.a.buf))
+		}
+		t.a.movz(10, uint16(model.KInt), 0)
+		t.a.emit32(0xCB000000 | uint32(regArena)<<16 | 9<<5 | 11) // sub x11, x9, arena: the entry
+		t.pyKernelCall(jitcore.GenPyAttrAppend, s, [][2]byte{{10, 11}}, []uint16{a, c}, t.handoff)
+		t.jmpTo(stored)
+	})
 }
 
 // pyEntryFlags are the flags of an instance's entry a store appends (py/runtime dictEntryFlags).
@@ -767,10 +817,10 @@ func (b *TemplateBuf) PyGlobalTemplate(x uint16, deaths []uint16, site, g, bi, e
 	t.owe = true
 	t.pyGetGlobal(x, site, g, bi, epoch)
 	t.deaths = nil
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 
@@ -801,28 +851,33 @@ func (t *tmpl) pyGetGlobal(a uint16, site, g, bi, epoch uint32) {
 	t.a.ldrW(13, 14, mem.CellHeaderSize+value.ObjInternalOff)
 	t.a.emit32(0x6B0D017F) // cmp w11, w13
 	s.conds = append(s.conds, t.a.bCond(condNE))
-	table := t.a.bUncond()
-	t.a.patchBCond(builtin, len(t.a.buf))
-	t.a.movImm64(13, uint64(epoch))
-	t.a.addX(13, regArena, 13)
-	t.a.ldrW(13, 13, 0)
-	t.a.ldrW(12, 9, value.PyICVersionOff)
-	t.a.emit32(0x6B0D019F) // cmp w12, w13
-	s.conds = append(s.conds, t.a.bCond(condNE))
-	t.a.ldrW(13, 14, mem.CellHeaderSize+value.ObjFlagsOff)
-	t.a.movImm64(12, value.ObjAppendProto)
-	t.a.emit32(0x6A0C01BF) // tst w13, w12: g watched
-	s.conds = append(s.conds, t.a.bCond(condEQ))
-	t.a.ldrW(12, 9, value.PyICAuxOff)
-	t.a.movImm64(13, uint64(bi))
-	t.a.emit32(0x6B0D019F) // cmp w12, w13
-	s.conds = append(s.conds, t.a.bCond(condNE))
-	t.a.addX(13, regArena, 13) // bi's cell
-	t.a.ldrW(11, 9, value.PyICTableOff)
-	t.a.ldrW(13, 13, mem.CellHeaderSize+value.ObjInternalOff)
-	t.a.emit32(0x6B0D017F) // cmp w11, w13
-	s.conds = append(s.conds, t.a.bCond(condNE))
-	t.a.patchBUncond(table, len(t.a.buf))
+	// A builtin's entry, in the cold part, comes back to table; its misses go to pyWriteCounted's
+	// handoff, where the cold part starts.
+	table := len(t.a.buf)
+	t.outOfLine(pySlow{conds: []int{builtin}}, func() {
+		var s pySlow
+		t.a.movImm64(13, uint64(epoch))
+		t.a.addX(13, regArena, 13)
+		t.a.ldrW(13, 13, 0)
+		t.a.ldrW(12, 9, value.PyICVersionOff)
+		t.a.emit32(0x6B0D019F) // cmp w12, w13
+		s.conds = append(s.conds, t.a.bCond(condNE))
+		t.a.ldrW(13, 14, mem.CellHeaderSize+value.ObjFlagsOff)
+		t.a.movImm64(12, value.ObjAppendProto)
+		t.a.emit32(0x6A0C01BF) // tst w13, w12: g watched
+		s.conds = append(s.conds, t.a.bCond(condEQ))
+		t.a.ldrW(12, 9, value.PyICAuxOff)
+		t.a.movImm64(13, uint64(bi))
+		t.a.emit32(0x6B0D019F) // cmp w12, w13
+		s.conds = append(s.conds, t.a.bCond(condNE))
+		t.a.addX(13, regArena, 13) // bi's cell
+		t.a.ldrW(11, 9, value.PyICTableOff)
+		t.a.ldrW(13, 13, mem.CellHeaderSize+value.ObjInternalOff)
+		t.a.emit32(0x6B0D017F) // cmp w11, w13
+		s.conds = append(s.conds, t.a.bCond(condNE))
+		t.jmpTo(table)
+		t.patchTo(&s, t.cold)
+	})
 	t.pyTableValue(&s)
 	t.pyWriteCounted(a, &s)
 }

@@ -161,7 +161,7 @@ var langinfoNames = map[string]int64{"RADIXCHAR": 65536, "THOUSEP": 65537, "CODE
 	"ALT_DIGITS": 131119, "ERA_D_T_FMT": 131120, "ERA_T_FMT": 131121, "_DATE_FMT": 131180, "CRNCYSTR": 262159,
 	"YESEXPR": 327680, "NOEXPR": 327681}
 
-func init() {
+func lazyInit35() {
 	for i, d := range []string{"DAY_1", "DAY_2", "DAY_3", "DAY_4", "DAY_5", "DAY_6", "DAY_7"} {
 		langinfoNames[d] = int64(131079 + i)
 		langinfoNames["AB"+d] = int64(131072 + i)
@@ -467,3 +467,5 @@ func init() {
 		return consts, nil
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit35) }

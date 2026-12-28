@@ -86,7 +86,12 @@ func (t *tmpl) recordCallee(base uint16, fb uint32) {
 	t.a.ldrW(12, 11, 4)
 	t.a.emit32(0x71000400 | 12<<5 | 12) // subs w12, w12, #1
 	t.a.emit32(0xB9000400 | 11<<5 | 12) // str w12, [x11, #4]
-	skip := t.a.bCond(condPL)
+	rec := t.a.bCond(condMI)            // record, in the cold part
+	back := len(t.a.buf)
+	t.outOfLine(pySlow{conds: []int{rec}}, func() { t.recordCalleeCold(base, fb, back) })
+}
+
+func (t *tmpl) recordCalleeCold(base uint16, fb uint32, back int) {
 	t.a.movz(12, RecordEvery-1, 0)
 	t.a.emit32(0xB9000400 | 11<<5 | 12) // str w12, [x11, #4]
 	t.ldrAbs(9, regWindow, t.slot(base+1))
@@ -110,7 +115,7 @@ func (t *tmpl) recordCallee(base uint16, fb uint32) {
 	t.a.patchCbz(first, len(t.a.buf))
 	t.a.emit32(0xB9000000 | 11<<5 | 10) // .store: str w10, [x11]
 	t.a.patchBCond(done, len(t.a.buf))
-	t.a.patchBCond(skip, len(t.a.buf))
+	t.jmpTo(back)
 }
 
 // recordKinds ors the kinds of slots b and c into the u32 masks at ref fb and fb+4 (Site.Kinds), once
@@ -121,7 +126,12 @@ func (t *tmpl) recordKinds(b, c uint16, fb uint32) {
 	t.a.ldrW(15, 14, 8)
 	t.a.emit32(0x71000400 | 15<<5 | 15) // subs w15, w15, #1
 	t.a.emit32(0xB9000800 | 14<<5 | 15) // str w15, [x14, #8]
-	skip := t.a.bCond(condPL)
+	rec := t.a.bCond(condMI)            // record, in the cold part
+	back := len(t.a.buf)
+	t.outOfLine(pySlow{conds: []int{rec}}, func() { t.recordKindsCold(b, c, fb, back) })
+}
+
+func (t *tmpl) recordKindsCold(b, c uint16, fb uint32, back int) {
 	t.a.movz(15, RecordEvery-1, 0)
 	t.a.emit32(0xB9000800 | 14<<5 | 15) // str w15, [x14, #8]
 	for i, r := range [2]uint16{b, c} {
@@ -143,7 +153,7 @@ func (t *tmpl) recordKinds(b, c uint16, fb uint32) {
 		t.a.emit32(0x2A000000 | 12<<16 | 15<<5 | 15)        // orr w15, w15, w12
 		t.a.emit32(0xB9000000 | uint32(i)<<10 | 14<<5 | 15) // str w15, [x14, 4*i]
 	}
-	t.a.patchBCond(skip, len(t.a.buf))
+	t.jmpTo(back)
 }
 
 // recordRecv ors into the u32 word at ref fb what the receiver in slot b is (Site.Recv).

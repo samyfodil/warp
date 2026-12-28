@@ -55,3 +55,9 @@ func (vm *VM) releaseFnCode(idx int) {
 		vm.nat.Fns[idx] = nil
 	}
 }
+
+type profiledUnit struct{}
+
+func (vm *VM) noteProfiled(*bytecode.Artifact, UnitCache, evalCacheKey) {}
+
+func (vm *VM) saveProfiles() {}

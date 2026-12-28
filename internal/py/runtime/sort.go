@@ -195,8 +195,13 @@ func (r *Runtime) sortGo(x, key Value, reverse, sorted bool) (Value, error) {
 	}
 	mark := len(r.roots)
 	err = r.mergePasses(s, func(a, b Value) (bool, error) {
-		defer r.loopPoint(mark)
-		return r.less(a, b)
+		lt, err := r.less(a, b)
+		// A collection there would take the exception, which nothing counts: sortClose's safe
+		// point keeps it alive.
+		if err == nil {
+			r.loopPoint(mark)
+		}
+		return lt, err
 	})
 	if err != nil {
 		return r.sortClose(run, s.left(), err)

@@ -41,6 +41,9 @@ type tier2State struct {
 	recompiles map[int]int
 	// waits counts the windows a warm function's recording body recorded nothing in (tier2MaxWaits).
 	waits map[int]int
+	// wentHot has the functions that ticked hot while their recording body still compiled: they are
+	// hot for the profile record (saveProfiles) whether or not the body got installed.
+	wentHot map[int]bool
 
 	mu      sync.Mutex
 	queue   []*tier2Job
@@ -127,7 +130,7 @@ func (vm *VM) initTier2() {
 		return
 	}
 	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, returns: map[int]int{},
-		deopts: map[int]mem.Ref{}, generic: map[int][]bool{}, recompiles: map[int]int{}, waits: map[int]int{}}
+		deopts: map[int]mem.Ref{}, generic: map[int][]bool{}, recompiles: map[int]int{}, waits: map[int]int{}, wentHot: map[int]bool{}}
 	if sync {
 		t.warm, t.hot = calls, max(tier2Forced.hot, calls)
 	}
@@ -155,7 +158,11 @@ func (vm *VM) tier2Counters(art *bytecode.Artifact) (value.Value, error) {
 	}
 	vm.pinOwned(cell)
 	for i := range n {
-		vm.mem.WriteUint32(cell+mem.CellHeaderSize+mem.Ref(i)*4, vm.t2.warm-1)
+		c := vm.t2.warm - 1
+		if p, ok := vm.profiledCounter(art, i); ok {
+			c = p
+		}
+		vm.mem.WriteUint32(cell+mem.CellHeaderSize+mem.Ref(i)*4, c)
 	}
 	return value.NewObject(uint32(cell)), nil
 }
@@ -218,6 +225,8 @@ func (vm *VM) tier2Tick(idx int, at mem.Ref) {
 		}
 		// No calls between warm and hot to record (SetTier2ForTest): straight to the compile.
 		vm.tier2Queue(idx, false)
+	case t2Recording:
+		t.wentHot[idx] = true
 	case t2Warm:
 		// A long activation that ticked on its baseline code moves onto its recording body (OSR) only
 		// now: it records the next window.

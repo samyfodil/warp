@@ -117,7 +117,7 @@ func digitValue(c byte) int {
 	return 37
 }
 
-func init() {
+func lazyInit95() {
 	// breakpoint(*args, **kws) calls sys.breakpointhook.
 	def("breakpoint", 0, nil)
 	setKw(globalBuiltins["breakpoint"], "breakpoint", nil, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
@@ -495,3 +495,5 @@ func (r *Runtime) parkedFrame(t *pyThread) (Value, error) {
 	}
 	return back, nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit95) }

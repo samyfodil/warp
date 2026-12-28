@@ -6,7 +6,7 @@ import "github.com/samyfodil/warp/hostos"
 const ngroupsMax = 65536
 
 // getresuid, getresgid, setresuid and setresgid, which Linux has.
-func init() {
+func lazyInit54() {
 	idCall("setresuid", []string{"uid", "uid", "uid"}, func(c hostos.Credentials, ids []int) error { return c.Setresuid(ids[0], ids[1], ids[2]) })
 	idCall("setresgid", []string{"gid", "gid", "gid"}, func(c hostos.Credentials, ids []int) error { return c.Setresgid(ids[0], ids[1], ids[2]) })
 	for _, uid := range []bool{true, false} {
@@ -31,3 +31,5 @@ func init() {
 		})
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit54) }

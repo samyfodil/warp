@@ -1,0 +1,7 @@
+ValueError bad ["Error calling __set_name__ on 'D' instance 'attr' in 'C'"]
+  context: None
+Loud loud ["Error calling __set_name__ on 'D' instance 'attr' in 'C'"]
+  context: None
+TypeError Cannot add note: __notes__ is not a list None
+  context: BadNotes('bad notes')
+["Error calling __set_name__ on 'D' instance 'y' in 'Other'"]

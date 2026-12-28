@@ -24,7 +24,7 @@ const failedSpawnBase = 1 << 30
 // failedSpawnStatus is the wait status child_exec leaves after it reports an error: _exit(255).
 const failedSpawnStatus = 255 << 8
 
-func init() {
+func lazyInit70() {
 	spec("_posixsubprocess").present = func(r *Runtime) bool { return r.platform() != "windows" }
 	modFn("_posixsubprocess", "fork_exec", func(r *Runtime, args []Value) (Value, error) {
 		if len(args) != 23 {
@@ -434,3 +434,5 @@ func (r *Runtime) childFiles(closeFds bool, keep map[int]bool, errpipeWrite int,
 	}
 	return files, pumps, nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit70) }

@@ -57,7 +57,7 @@ func (b *TemplateBuf) Hot(op bytecode.Op, x, y, z uint16, s HotSite) (Template, 
 		return Template{}, false
 	}
 	t.t.Code = t.a.buf
-	return t.t, !t.far
+	return t.t, !t.a.far
 }
 
 // hotGetProp reads name const c of the plain object in slot b into slot a: from the receiver's entry

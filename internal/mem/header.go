@@ -235,6 +235,11 @@ const (
 	// HdrRawJSONKey is the interned ref of the private key an object JSON.rawJSON makes has its
 	// [[IsRawJSON]] slot under (u32).
 	HdrRawJSONKey = HdrStringIterKeys + 8
+	// HdrCorePending is the jitcore builtin (u32, its function cell's native field: its HandKernel one
+	// more) whose run machine code made again past a CallJS (docs/94) declined: its Go entry runs the
+	// kernel with the header words that run found, as the next run of its loop, and does not start the
+	// builtin again. 0 for none.
+	HdrCorePending = HdrRawJSONKey + 4
 	// HdrMathRandom is the two u64 words of Math.random's xorshift128+ state, seeded with the realm's
 	// Math.
 	HdrMathRandom = HdrRawJSONKey + 8
@@ -302,8 +307,13 @@ const (
 	// HdrShapeRoots is the heap's shape root table's cell ref (u32, value.TagShapeRoots), 0 until made,
 	// where a kernel finds the root of a prototype and layout or puts the one it makes.
 	HdrShapeRoots = HdrMegaIC + 4
+	// HdrKernelCont is one more than the flat id of the function a kernel's continuation frame is a
+	// frame of (u32, docs/94): while it is 0, machine code leaves a kernel's CallJS to Go.
+	HdrKernelCont = HdrShapeMeta + 16
+	// HdrIteratorSym is @@iterator's ref (u32), as HdrToStringTagSym is @@toStringTag's.
+	HdrIteratorSym = HdrKernelCont + 4
 	// HeaderSize is the machine-visible header's size, where the reserved zone ends.
-	HeaderSize = HdrShapeMeta + 16
+	HeaderSize = HdrKernelCont + 16
 	// StrCursorMin is the bytes of the shortest string the string cursor is kept for: a shorter one
 	// is walked from its start.
 	StrCursorMin = 64
@@ -417,6 +427,11 @@ const (
 	// FnTabRealmShift places the callee's realm number (HdrRealmID) in the flags word's bits 8-15:
 	// the call stub enters it only from code of the same realm.
 	FnTabRealmShift = 8
+	// FnTabFlagPyVarArgs: a Python entry (which has no realm) with FnTabFlagNoDirect for its *args
+	// parameter alone (no **kwargs, no keyword-only parameter, neither a generator nor a coroutine).
+	// A plain call template enters it with more arguments than its parameters: those past them make
+	// the tuple in the register after the parameters (jitcore's HandPyPackArgs).
+	FnTabFlagPyVarArgs = 1 << 8
 	// FnTabUpvalShift: for a callee with neither FnTabFlagArgc nor FnTabFlagRest, the flags word's
 	// high 16 bits are 1 + the upvalue whose value is all its code returns (get() { return v; }), 0
 	// for any other: a getter call answers that upvalue's value without a frame.
@@ -449,9 +464,19 @@ const (
 	PyTabDefaultsNOff = 44
 )
 
+// PyTabCodeOff is a Python entry's u64 start address of its code (FnTabCallOff, which Python entries
+// have no other use for): the offsets a plain generator's park leaves (value.GenNativeOff) count from
+// it, which machine code resumes the generator at.
+const PyTabCodeOff = FnTabCallOff
+
 // PyTabSlotsOff is a Python entry's u32 frame slot count, its registers and call record, as
 // PushFrameNoZero writes it in the frame's header.
 const PyTabSlotsOff = 48
+
+// PyTabKwOnlyOff is a Python entry's u32 count of keyword-only parameters, the last of its parameters
+// (FnTabParamsOff), which no positional argument binds: a call template fills them from the linked
+// defaults.
+const PyTabKwOnlyOff = 52
 
 // A Python call record is the two slots after the callee's registers (at FnTabMetaOff in its window),
 // written by the call template: the caller's HdrCurrent word, the address the return jumps to, the
@@ -463,17 +488,23 @@ const (
 	PyRecPCOff     = 16
 	PyRecConstsOff = 20
 	PyRecFuncOff   = 24
-	PyRecSlots     = 2
+	// PyRecGenOff is the u32 ref of the generator object a resume in machine code runs the frame for
+	// (jitcore's HandPyGenResume), 0 for a call's frame.
+	PyRecGenOff = 28
+	PyRecSlots  = 2
 )
 
 // A Python class's plan (value.PyClsPlanOff) is a pinned raw cell the templates read to make an
 // instance in machine code and to call its special methods: the class's version tag it holds for, the
 // __init__ function object a construct calls (0: the class is not constructed so), the class, the
-// bytes of an instance's block (prefix included), the offset of the free list of such blocks' head
+// bytes of an instance's block (prefix included; its slot values' too), the offset of the free list of such blocks' head
 // from the births log's body (0: none), the __getitem__ and __setitem__ functions a subscript and a
 // store to one call (0: none such), how a call with no __init__ to call constructs (PyCtorKind*), the
-// __getattribute__ function an attribute load calls (0: none such), then the instance's cell as one
-// is born, from its header on, uncounted. The plan holds a count of each function it names.
+// __getattribute__ function an attribute load calls (0: none such), the instance's slot values (0: none;
+// else the offset from the instance of its entry's payload word in the low half and the offset from
+// the instance of the slot values' tuple in the high half), then the instance's cell as one is born,
+// from its header on, uncounted, and, with slot values, the tuple's block, its prefix counted once.
+// The plan holds a count of each function it names.
 const (
 	PyCtorVersionOff = 0
 	PyCtorInitOff    = 4
@@ -484,6 +515,7 @@ const (
 	PyCtorSetItemOff = 24
 	PyCtorKindOff    = 28
 	PyCtorGetAttrOff = 32
+	PyCtorSlotsOff   = 36
 	PyCtorMoldOff    = 40
 )
 

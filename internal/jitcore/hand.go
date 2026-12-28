@@ -2,6 +2,7 @@ package jitcore
 
 import (
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/coreout"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
@@ -218,9 +219,10 @@ const (
 	// HandStringCall is String called as a function, a native builtin: a String first argument is the
 	// answer; everything else, and a construct, hands off.
 	HandStringCall
-	// HandStrCall is OpStrCall, String(b) as a value into slot a: b itself for a String b while the
-	// global name const c is an intrinsic %String% (a function whose native kernel is HandStringCall),
-	// read through the module's global box cache, whose cell's ref is in a register.
+	// HandStrCall is OpStrCall, String(b) as a value into out slot 0, the template's landing copying it
+	// into slot a, while the global name const c is an intrinsic %String% (a function whose native
+	// kernel is HandStringCall), read through the module's global box cache, whose cell's ref is in a
+	// register: b itself for a String b, HandToString's answer for a Number, undefined, null or a Boolean.
 	HandStrCall
 	// HandArrayCtor is Array called or constructed, a native builtin: Array(n) of a Number n, an array
 	// of n holes, or Array(...items) of no item, several, or one that is not a Number, an array of the
@@ -291,10 +293,6 @@ const (
 	// HandPromiseResolve is Promise.resolve with this the realm's %Promise% (its function's data:
 	// %Promise%, %Promise.prototype%) while the realm's promise protector holds.
 	HandPromiseResolve
-	// HandArraySplice is Array.prototype.splice, a native builtin removing from an array whose
-	// species is %Array% (its data: the array slice fold's refs, bytecode.SliceRef*, set by its first
-	// call in Go).
-	HandArraySplice
 	// HandEncodeURIComponent is encodeURIComponent, a native builtin answering a String with nothing
 	// to escape with itself.
 	HandEncodeURIComponent
@@ -425,6 +423,19 @@ const (
 	// stub (code 0) or an await's park (the park's code): the code in AX (arm64 R0), the record's
 	// word1 in R10 (arm64 R6).
 	HandAsyncEnd
+	// HandCallSpread is OpCallSpread, R[a] = R[b+1](...R[b+2]) with this R[b], R[b+2] an array of at most c
+	// elements in 16-byte slots, none a hole or an accessor: this, the function and the elements
+	// copied into the frame from slot b+3 on (the compiler keeps c+2 slots free there), then HandCall
+	// of that region. Anything else hands off, slots b to b+2 as they were.
+	HandCallSpread
+	// HandSuperCallSpread is OpSuperCallSpread, super(...R[b]) into slot a, R[b] an array as HandCallSpread
+	// takes one: its elements copied into the frame from slot a+1 on (the compiler keeps c slots free
+	// there), then HandSuperCall of them. Anything else hands off, slot b as it was.
+	HandSuperCallSpread
+	// HandPow is OpPow of two Numbers into out slot 0, the template's landing copying it into slot a:
+	// the MathPow kernel over a copy of the two past the stack pointer, so the answer is Math.pow's.
+	// Anything else, a full stack too, hands off.
+	HandPow
 	// HandGenEnd is the end of a generator's resume machine code made (handGenResume: its frame's
 	// record names the resume's charge frame, AsyncCall* with GenCallFlag), from its return stub (code
 	// 0) or a yield's park (the park's code): the code in AX (arm64 R0), the record's word1 in R10
@@ -438,6 +449,49 @@ const (
 	// new iterator result object in slot a and status 0 in slot a+1, the module's for-of table cell's
 	// ref in a register.
 	HandYieldStarResume
+	// HandPyGenResume is a Python for loop's step of a plain generator parked at a yield machine code
+	// can resume (value.GenNativeOff): its frame pushed as a call template pushes a callee's, its
+	// registers moved in from its parked window, its call record naming the generator
+	// (mem.PyRecGenOff), and its code entered at the park; its yield's or return's template pops it
+	// back to the continuation in R11 (arm64 R17, a decline returning 4 bytes past it). R13 (arm64 R4)
+	// holds the generator, R10 (arm64 R6) the consumer's instruction.
+	HandPyGenResume
+	// HandPyPackArgs is a call template's tuple of the arguments past a Python callee's parameters,
+	// for its *args register (mem.FnTabFlagPyVarArgs): R9 (X4) the callee's entry, R10 (X10) the
+	// window offset of the call's first argument and R12 (X11) the argument count.
+	HandPyPackArgs
+	// HandPyCountedSwap is a Python slot write's counts, entered by a call (amd64) or with its return in R17
+	// (arm64): the new value (amd64 R12, R13; arm64 R13, R15) counted one more, the old one (RBX, R8; R7,
+	// R8) one fewer. It answers with the zero flag set, or clear with nothing changed when the old value's
+	// count would reach zero or the new value is dead (codegen pyWriteCounted).
+	HandPyCountedSwap
+	// HandPyIncRef counts one more reference to the value of kind R12 and payload R13 (arm64 R13, R15),
+	// entered as HandPyCountedSwap: the zero flag clear, with nothing changed, for a dead object.
+	HandPyIncRef
+	// HandPyAlloc is codegen's pyAllocCells, entered as HandPyCountedSwap: blocks of R10's and R11's
+	// bytes (arm64 R13, R14; the second 0 for none, the two of different sizes) into those registers,
+	// the births log's word in AX (R9) and the cells logged in CX (R11), the zero flag set; clear,
+	// with nothing taken, for a full births log or allocation off or out. Uses R9, R12 and R13 (R12,
+	// R15 and R16).
+	HandPyAlloc
+	// HandPyAliveRange checks the R13 (arm64 R10) values from window displacement R12 on, entered as
+	// HandPyCountedSwap: the zero flag clear when one is a dead object, which one more reference
+	// would revive (codegen pyIncRefCheck). Uses R9, R12 and R13 (R7, R8, R10 and R12).
+	HandPyAliveRange
+	// HandPyFillElems copies the R13 (arm64 R10) values from window displacement R12 on into the
+	// slots of the elements cell R11 names (arm64: whose block starts at address R15), each counted one
+	// more, or, for a set bit of the mask in R9 (arm64 R11), its source slot emptied instead (a
+	// move). The values must be live. Entered as HandPyCountedSwap; uses AX, CX, R8, R9 and R11 to
+	// R13 (R7 to R12, R15 and R16).
+	HandPyFillElems
+	// HandPyDeathAlive checks the value at window displacement R12 (arm64 R12) as codegen pyAlive does, the
+	// bound in R13 (arm64 R10), entered as HandPyCountedSwap: the zero flag clear when it is a mortal
+	// object counted below the bound. Uses R11 (R7, R8 and R12).
+	HandPyDeathAlive
+	// HandPyDeathRelease lets go of the value at window displacement R12 (arm64 R12), which
+	// HandPyDeathAlive found stays alive: a mortal object counted one fewer, the slot unbound. Entered
+	// as HandPyCountedSwap; uses R11 and R13 (R7, R8, R10 and R12).
+	HandPyDeathRelease
 	NumHand
 )
 
@@ -562,8 +616,12 @@ const (
 	hkPyCountedHigh    = model.CountedHigh
 	hkPyRCImmortal     = 1 << 8
 	hkPyRCImmortalDead = 1<<8 | 1<<9
+	hkPyRCDead         = 1 << 9
+	hkPyElemKind       = mem.CellHeaderSize + value.ElemSlotsOff
 	hkPyRCOne          = 1 << 16
 	hkCellPrefix       = mem.CellPrefixSize
+	hkHdrPyCounted     = mem.HdrPyCounted
+	hkPyKindCounted    = model.KindCounted
 	hkPyKObj           = model.KObj
 	hkPyKClass         = model.KClass
 	hkPyKType          = model.KType
@@ -576,6 +634,7 @@ const (
 	hkCtorTotal    = mem.PyCtorTotalOff
 	hkCtorFree     = mem.PyCtorFreeOff
 	hkCtorMold     = mem.PyCtorMoldOff
+	hkCtorSlots    = mem.PyCtorSlotsOff
 	hkBirthLog     = mem.HdrBirthLog
 	hkBirthLogRoom = mem.BirthLogRoom
 	hkPrefixLimit  = mem.HdrPrefixLimit
@@ -592,6 +651,13 @@ const (
 	hkFreeArenaMin  = mem.FreeArenaMin
 	hkFreeArenaMax  = mem.FreeArenaMax
 	hkFreeHeadsBase = mem.BirthLogFreeHeads - 4*mem.FreeArenaMin
+
+	// A tuple (an elements cell of holey format), as a call template's: its block's bytes but its
+	// slots', its header word but the size, and a newborn's prefix, the one reference of its slot.
+	hkPyKTuple      = model.KTuple
+	hkPyElemsBase   = mem.CellPrefixSize + mem.CellHeaderSize + value.ElemSlotsOff
+	hkPyElemsHeader = uint64(value.TagElements) | uint64(value.ElemFmtHoley)<<value.ElemFmtAuxShift<<16
+	hkPyPrefixOne   = uint64(mem.TagPrefix) | hkPyRCOne
 )
 
 // PyPlanBits is the log of the attribute plan table's entries, and of the method plan table's, whose
@@ -811,6 +877,25 @@ const (
 	hkScratch3     = mem.HdrScratch3
 	// handPropWalk's way key past the receiver: its shape, or its prototype's ref (docs/91 §8).
 	hkWayKey = mem.HdrScratch3 + 4
+	// A builtin kernel's call of a JavaScript function machine code makes (docs/94): the core header
+	// words, the outcome and the run's word, and the byte displacements of the continuation frame's
+	// window slots.
+	hkCoreOut       = mem.HdrCoreOut
+	hkCoreResume    = mem.HdrCoreResume
+	hkCoreResumeAux = mem.HdrCoreResumeAux
+	hkCoreCallX     = mem.HdrCoreCallX
+	hkCoreCallY     = mem.HdrCoreCallY
+	hkCorePending   = mem.HdrCorePending
+	hkKernelCont    = mem.HdrKernelCont
+	hkOutCallJS     = uint32(coreout.OutCallJS)
+	hkInResume      = uint32(coreout.InResume)
+	hkCJState       = coreout.CallJSState * mem.SlotSize
+	hkCJAux         = coreout.CallJSAux * mem.SlotSize
+	hkCJFirst       = coreout.CallJSFirst * mem.SlotSize
+	hkCJOps         = coreout.CallJSOps * mem.SlotSize
+	hkCJThis        = coreout.CallJSThis * mem.SlotSize
+	hkCJFn          = coreout.CallJSFn * mem.SlotSize
+	hkCJArgs        = coreout.CallJSArgs * mem.SlotSize
 	// An object's flags; the flags under which a define takes the bytecode tier
 	// (defineOwnProp's non-extensible refusal, a scope object's shared slots, a typed array's length, an
 	// object a protector watches); a literal's attributes.
@@ -944,7 +1029,9 @@ const (
 	hkKeyComputedBit  = 2
 	hkABNoWrite       = hkABNotInline | value.ABImmutable
 	hkHandMapNew      = HandMapNew
+	hkGenMathPow      = GenMathPow
 	hkHandFuncCall    = HandFuncCall
+	hkHandGenNext     = HandGenNext
 	hkHandFuncApply   = HandFuncApply
 	hkHandReflect     = HandReflectApply
 	hkHandStringCall  = HandStringCall
@@ -1067,6 +1154,7 @@ const (
 	hkArrayProto      = mem.HdrArrayProto
 	hkElemFmtDouble   = value.ElemFmtDouble
 	hkElemFmtHoley    = value.ElemFmtHoley
+	hkElemFmtInt32    = value.ElemFmtInt32
 	hkElemCellBase    = mem.CellHeaderSize + value.ElemSlotsOff
 	hkNewArrayMax     = 64
 	hkTagPropExt      = value.TagPropExt

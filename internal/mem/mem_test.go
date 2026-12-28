@@ -200,14 +200,14 @@ func TestAllocBestFitLargerBlock(t *testing.T) {
 	// Alloc a 32-byte-body cell, free it, then alloc a 16-byte-body cell.
 	// The allocator must reuse the larger freed block (split it) rather than bumping.
 	m := New(1<<20, 0)
-	nextBefore := m.heapNext()
+	nextBefore := m.frontier()
 	big := mustAlloc(t, m, 1, 32)
 	m.Free(big)
 
 	small := mustAlloc(t, m, 2, 16)
-	if m.heapNext() != nextBefore+align8(cellHeaderSize+32) {
-		// heapNext advanced only for the original big alloc; small must come from free-list
-		t.Fatalf("small alloc bumped heapNext unexpectedly")
+	if m.frontier() != nextBefore+align8(cellHeaderSize+32) {
+		// the frontier advanced only for the original big alloc; small must come from the free block
+		t.Fatalf("small alloc bumped the frontier unexpectedly")
 	}
 	if small != big {
 		// The split takes the front of the freed block.
@@ -216,8 +216,8 @@ func TestAllocBestFitLargerBlock(t *testing.T) {
 }
 
 func TestAllocSplitReturnRemainder(t *testing.T) {
-	// After splitting a large free block, the remainder must be on the free-list
-	// and reusable for a subsequent alloc of the remainder's body size.
+	// After a small alloc from a larger free block, the remainder must serve a
+	// subsequent alloc of the remainder's body size without growing the heap.
 	m := New(1<<20, 0)
 	big := mustAlloc(t, m, 1, 64) // total = 8+64 = 72 bytes
 	m.Free(big)
@@ -226,10 +226,10 @@ func TestAllocSplitReturnRemainder(t *testing.T) {
 	_ = first
 
 	// Now alloc 48-byte body → total = 56 bytes → should come from the remainder.
-	heapBefore := m.heapNext()
+	heapBefore := m.frontier()
 	second := mustAlloc(t, m, 3, 48)
-	if m.heapNext() != heapBefore {
-		t.Fatalf("second alloc bumped heapNext; remainder not reused (second=%d)", second)
+	if m.frontier() != heapBefore {
+		t.Fatalf("second alloc bumped the frontier; remainder not reused (second=%d)", second)
 	}
 }
 
@@ -249,12 +249,12 @@ func TestAllocNoBumpWhenFreeListSuffices(t *testing.T) {
 	m.Mark(anchor)
 	m.Sweep()
 
-	hnAfterSweep := m.heapNext()
+	hnAfterSweep := m.frontier()
 	// The coalesced dead block is n*16 = 64 bytes. Alloc something that fits it.
 	big := mustAlloc(t, m, 3, uint32(n*bodyEach+(n-1)*cellHeaderSize))
 	_ = big
-	if m.heapNext() != hnAfterSweep {
-		t.Fatalf("alloc bumped heapNext after Sweep: %d → %d", hnAfterSweep, m.heapNext())
+	if m.frontier() != hnAfterSweep {
+		t.Fatalf("alloc bumped the frontier after Sweep: %d → %d", hnAfterSweep, m.frontier())
 	}
 }
 

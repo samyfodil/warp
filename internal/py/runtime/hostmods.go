@@ -12,7 +12,7 @@ import (
 // schedule (the memory budget), so collect() is a no-op returning 0 and
 // enable/disable only record the state.
 
-func init() {
+func lazyInit25() {
 	spec("builtins").consts = builtinsConsts
 	modFn("_html", "unescape", func(r *Runtime, args []Value) (Value, error) {
 		if err := arity("unescape", args, 1, 1); err != nil {
@@ -63,3 +63,5 @@ func builtinsConsts(r *Runtime) ([]moduleConst, error) {
 		moduleConst{"__debug__", Bool(true)})
 	return out, nil
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit25) }

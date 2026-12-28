@@ -1285,7 +1285,7 @@ func moduleFn(mod, name string) int {
 	panic("no " + mod + "." + name)
 }
 
-func init() { posixModule() }
+func init() { lazyInits = append(lazyInits, posixModule) }
 
 // cLongSize is sizeof(long) in the C ABI of this run's platform: 4 on Windows (LLP64), 8 on the
 // LP64 systems.

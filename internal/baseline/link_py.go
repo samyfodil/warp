@@ -33,6 +33,14 @@ type pyLink struct {
 	// handlers is set when the function's handler stacks are static (bytecode.HandlerStacks): its
 	// push and pop templates are no code, as the driver gives exec the stack at each exit.
 	handlers bool
+	// loop is, per instruction, whether it lies in a loop: between a back edge's target and the back
+	// edge. Its templates count inline in place of calling the shared kernels.
+	loop []bool
+	// gen is set for a plain generator's code (not a coroutine's or an async generator's), whose
+	// yields park where the handler stack is empty (parks) and whose return ends a resume machine code
+	// made (jitcore's HandPyGenResume).
+	gen   bool
+	parks []bool
 }
 
 // PyGlobals is what a Python function's global loads read: the arena offsets of the globals and the
@@ -53,7 +61,11 @@ func (k *Linker) LinkPy(art *bytecode.Artifact, fi int, deaths [][]uint16, sites
 	fn := &art.Funcs[fi]
 	n := int(fn.Length) / bytecode.InstrSize
 	words := bytecode.Words(art.Code[fn.Entry : fn.Entry+fn.Length])
-	k.py = pyLink{deaths: deaths, sites: sites, names: names, glob: glob, defs: defs, native: make([]bool, n), handlers: bytecode.HandlerStacks(words) != nil}
+	hmap := bytecode.HandlerStacks(words)
+	k.py = pyLink{deaths: deaths, sites: sites, names: names, glob: glob, defs: defs, native: make([]bool, n), handlers: hmap != nil, loop: pyLoops(art.Code[fn.Entry:fn.Entry+fn.Length], n)}
+	if fi < len(art.PyFuncs) && art.PyFuncs[fi].Generator && !art.PyFuncs[fi].Coroutine {
+		k.py.gen, k.py.parks = true, pyParks(words, hmap)
+	}
 	defer func() { k.py = pyLink{} }()
 	l, err := k.link(art, fi, fi, nil, false)
 	if err != nil {
@@ -86,6 +98,8 @@ func (k *Linker) pyTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 	if pc < len(k.py.deaths) {
 		deaths = k.py.deaths[pc]
 	}
+	k.tb.SetInline(pc < len(k.py.loop) && k.py.loop[pc])
+	defer k.tb.SetInline(false)
 	var t template
 	ok := false
 	switch op {
@@ -139,8 +153,12 @@ func (k *Linker) pyTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 		if int(b) < len(k.py.defs) && !k.py.defs[b] {
 			t, ok = k.tb.PyTemplate(op, a, b, c, deaths)
 		}
+	case bytecode.OpPyForIter:
+		t, ok = k.tb.PyForIterTemplate(a, b, c, deaths, uint32(pc))
+	case bytecode.OpPyYield:
+		t, ok = k.tb.PyYieldTemplate(a, b, c, uint32(pc), k.at.fn.NumRegs, k.py.gen && pc < len(k.py.parks) && k.py.parks[pc])
 	case bytecode.OpReturn:
-		t, ok = k.tb.PyReturnTemplate(a, k.at.fn.NumRegs)
+		t, ok = k.tb.PyReturnTemplate(a, k.at.fn.NumRegs, k.py.gen)
 	case bytecode.OpPyGetGlobal:
 		switch g := k.py.glob; {
 		case pc < len(k.py.sites) && k.py.sites[pc] != 0 && g.Dict != 0:
@@ -175,4 +193,34 @@ func pyBackEdge(body []byte, pc int, op bytecode.Op) bool {
 		return true
 	}
 	return op >= pyOps && op.HasTarget() && bytecode.TargetAt(body, pc*bytecode.InstrSize) <= pc*bytecode.InstrSize
+}
+
+// pyLoops is, per instruction of body, which has n, whether it lies between a back branch's target
+// and the branch.
+func pyLoops(body []byte, n int) []bool {
+	loop := make([]bool, n)
+	for pc := range n {
+		op, _, _, _ := bytecode.DecodeAt(body, pc*bytecode.InstrSize)
+		if !op.HasTarget() {
+			continue
+		}
+		if to := bytecode.TargetAt(body, pc*bytecode.InstrSize) / bytecode.InstrSize; to <= pc {
+			for i := to; i <= pc; i++ {
+				loop[i] = true
+			}
+		}
+	}
+	return loop
+}
+
+// pyParks is, per instruction of words, whether it runs with no handler installed: always in a
+// function that installs none, else where its static stack (hmap) is empty.
+func pyParks(words []uint64, hmap *bytecode.HandlerMap) []bool {
+	parks := make([]bool, len(words))
+	none := !slices.ContainsFunc(words, func(w uint64) bool { return bytecode.WordOp(w) == bytecode.OpPushHandler })
+	var sites [8]bytecode.HandlerSite
+	for pc := range words {
+		parks[pc] = none || hmap != nil && len(hmap.Stack(sites[:0], pc)) == 0
+	}
+	return parks
 }

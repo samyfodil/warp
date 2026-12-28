@@ -235,7 +235,7 @@ func (r *Runtime) zlibSelf(self Value, kind int, method string) (mem.Ref, error)
 	return 0, raise("TypeError", "descriptor '%s' for '%s' objects doesn't apply to a '%s' object", method, cls, r.typeName(self))
 }
 
-func init() {
+func lazyInit118() {
 	checksum := func(name string, dflt uint32, update func(uint32, []byte) uint32) {
 		modFn("zlib", name, func(r *Runtime, args []Value) (Value, error) {
 			if len(args) < 1 || len(args) > 2 {
@@ -1031,3 +1031,5 @@ func (r *Runtime) zlibDecompressBuf(st mem.Ref, in []byte, maxLength int) (Value
 	v, err := r.newBytes(string(buf[:n]))
 	return v, in, err
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit118) }

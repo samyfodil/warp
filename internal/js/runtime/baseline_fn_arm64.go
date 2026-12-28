@@ -5,6 +5,7 @@ import (
 
 	"github.com/samyfodil/warp/internal/baseline"
 	"github.com/samyfodil/warp/internal/codegen/arm64"
+	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/load"
 )
 
@@ -22,6 +23,12 @@ func placedFar(err error) bool { return errors.Is(err, arm64.ErrFar) }
 
 // kernelsNear reports whether baseline code is placed in a direct jump's reach of the kernels.
 func kernelsNear() bool { return arm64.KernelsNear() }
+
+// newKernelContFn makes the code of the function a kernel's continuation frame is a frame of
+// (jitcore.KernelContCode) executable, in a frame of frameSlots.
+func newKernelContFn(frameSlots uint32) (*load.CompiledFn, error) {
+	return arm64.NewBaselineFn(jitcore.KernelContCode(), nil, nil, frameSlots, 0)
+}
 
 // newTier2Fn makes a compiled hot function's code executable (newBaselineFn), in a frame of frameSlots.
 func newTier2Fn(c *baseline.Tier2Code, frameSlots uint32) (*load.CompiledFn, error) {

@@ -3,7 +3,6 @@
 package arm64
 
 import (
-	"encoding/binary"
 	"slices"
 
 	"github.com/samyfodil/warp/internal/bytecode"
@@ -28,21 +27,22 @@ func (b *TemplateBuf) PyCallTemplate(op bytecode.Op, x, y, z uint16, pc uint32, 
 	t.deaths = deaths
 	t.pyCall(op == bytecode.OpPyCallMethod, x, y, z, pc, nlocals)
 	t.deaths = nil
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 
 // PyCallKwTemplate is the template of keyword call instruction pc (OpPyCallKw x, y, z) whose cache
 // entry is at arena offset site: a plain function of the code the entry holds (value.PyICCallKw),
-// whose keywords name the parameters after the positionals in order, is called as PyCallTemplate's
-// call of the positionals and the keyword values in register order, letting go of the names after.
+// whose keywords name parameters past the positionals, is called as PyCallTemplate's call of the
+// positionals, each keyword value moved to the parameter the entry maps it to, letting go of the
+// names after.
 func (b *TemplateBuf) PyCallKwTemplate(x, y, z uint16, pc uint32, nlocals uint16, deaths []uint16, site uint32) (Template, bool) {
 	npos, nkw, method := z&0xFF, z>>8&0x7F, z&0x8000 != 0
 	c := npos + nkw
-	if c > 16 || nkw == 0 || method && npos == 0 || x >= y && x <= y+c+nkw || x < nlocals && slices.Contains(deaths, x) {
+	if c > 16 || nkw == 0 || nkw > value.PyCallKwMax || method && npos == 0 || x >= y && x <= y+c+nkw || x < nlocals && slices.Contains(deaths, x) {
 		return Template{}, false
 	}
 	t := b.reset()
@@ -56,13 +56,13 @@ func (b *TemplateBuf) PyCallKwTemplate(x, y, z uint16, pc uint32, nlocals uint16
 	for r := y + c + 1; r <= y+c+nkw; r++ {
 		t.pyHeld = append(t.pyHeld, r)
 	}
-	t.pySite = site
+	t.pySite, t.pyKw = site, nkw
 	t.pyCallKw(method, x, y, c, pc, nlocals)
 	t.deaths, t.pyHeld = nil, t.pyHeld[:0]
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 
@@ -70,17 +70,95 @@ func (b *TemplateBuf) PyCallKwTemplate(x, y, z uint16, pc uint32, nlocals uint16
 // call template pushed lets go of its registers, but for a, whose reference goes to the caller in the
 // out slot, pops itself and jumps to the caller's continuation; a frame Go entered returns to Go
 // (returned), which takes the result and lets go of the registers as the interpreter's return does.
-func (b *TemplateBuf) PyReturnTemplate(a, numRegs uint16) (Template, bool) {
+func (b *TemplateBuf) PyReturnTemplate(a, numRegs uint16, gen bool) (Template, bool) {
 	if a >= numRegs {
 		return Template{}, false
 	}
 	t := b.reset()
-	t.pyReturn(a, numRegs)
-	if t.far {
+	t.pyReturn(a, numRegs, gen)
+	if t.a.far {
+		return Template{}, false
+	}
+	t.finish()
+	return t.t, true
+}
+
+// PyYieldTemplate is amd64's: OpPyYield a, b, c, instruction pc of a function of numRegs registers. A
+// frame Go entered exits to Go's yield (returned); a plain generator's frame machine code resumed,
+// where no handler is installed (park), parks (pyPark). Anything else hands off.
+func (b *TemplateBuf) PyYieldTemplate(a, v, c uint16, pc uint32, numRegs uint16, park bool) (Template, bool) {
+	if a >= numRegs || v >= numRegs {
+		return Template{}, false
+	}
+	t := b.reset()
+	t.ldrWAt(9, regArena, mem.HdrPyDepth)
+	nested := len(t.a.buf)
+	t.a.emit32(0x35000000 | 9) // cbnz w9: a frame machine code pushed
+	t.returned()
+	t.a.patchCbz(nested, len(t.a.buf))
+	if park && c == 0 {
+		t.pyPark(a, v, pc, numRegs)
+	}
+	t.handoff()
+	if t.a.far {
 		return Template{}, false
 	}
 	t.t.Code = t.a.buf
 	return t.t, true
+}
+
+// pyPark is PyYieldTemplate's park of a frame machine code resumed: slot b's value counted one more
+// for the out slot, then pyParkFrame. Its checks join the handoff after it with nothing changed.
+func (t *tmpl) pyPark(a, v uint16, pc uint32, numRegs uint16) {
+	var s pySlow
+	t.ldrWAt(9, regWindow, uint32(numRegs)*16+mem.PyRecGenOff)
+	s.cbs = append(s.cbs, len(t.a.buf))
+	t.a.emit32(0x34000000 | 9) // cbz w9: no generator's frame
+	t.ldrAbs(9, regWindow, t.slot(v))
+	t.ldrAbs(11, regWindow, t.slot(v)+payloadOff)
+	t.pyIncRef(9, 11, &s)
+	t.pyParkFrame(a, pc+1, value.GenSuspended, numRegs, 9, 11, func() {
+		// The next instruction's code offset, the low word of the exit code the linker patches in.
+		t.t.Exits = append(t.t.Exits, len(t.a.buf))
+		t.a.movImm64Full(15, 0)
+	})
+	t.pyLand(&s)
+}
+
+// pyParkFrame is amd64's: the frame of numRegs registers machine code resumed parked for the
+// generator its record names, the code offset native leaves in W15, the value of kind X k and payload
+// X p, one reference, into the out slot, and the frame popped back to the resume's continuation. It
+// uses X10 and X13 to X15.
+func (t *tmpl) pyParkFrame(a uint16, at, state uint32, numRegs uint16, k, p byte, native func()) {
+	meta := uint32(numRegs) * 16
+	t.ldrWAt(13, regWindow, meta+mem.PyRecGenOff)
+	t.a.addX(13, regArena, 13)
+	t.ldrWAt(13, 13, mem.CellHeaderSize+value.ObjInternalOff)
+	t.a.addX(13, regArena, 13) // the generator's cell
+	t.ldrWAt(14, 13, mem.CellHeaderSize+value.GenFrameOff)
+	t.a.addX(14, regArena, 14)
+	t.a.emit32(0x91000000 | mem.CellHeaderSize<<10 | 14<<5 | 14) // add x14, x14, #CellHeaderSize: its parked registers
+	for i := range numRegs {
+		t.a.emit32(0x3DC00000 | t.slot(i)/16<<10 | uint32(regWindow)<<5) // ldr q0, [x0, i]
+		t.a.emit32(0x3D800000 | t.slot(i)/16<<10 | 14<<5)                // str q0, [x14, i]
+	}
+	cell := func(off, x uint32) {
+		r := byte(31) // wzr
+		if x != 0 {
+			r = 10
+			t.a.movImm64(10, uint64(x))
+		}
+		t.strWAt(r, 13, mem.CellHeaderSize+off)
+	}
+	cell(value.GenPcOff, at)
+	cell(value.GenYieldOff, uint32(a))
+	cell(value.GenHandlerSPOff, 0)
+	cell(value.GenHandlersOff, 0)
+	native()
+	t.strWAt(15, 13, mem.CellHeaderSize+value.GenNativeOff)
+	cell(value.GenStateOff, state)
+	t.a.emit32(0xA9000000 | uint32(p)<<10 | regWindow<<5 | uint32(k)) // stp k, p, [x0]: the out slot
+	t.pyPop(regWindow, meta)
 }
 
 // pyCallExits is a call template's branches to its handoff (its TBZs and TBNZs apart) and its ADRs
@@ -106,8 +184,24 @@ type pyCallExits struct {
 // continuation (Template.Resume), which finishes the call as vm.go's OpPyCall does.
 func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	var x pyCallExits
-	fn, builtin, typed := t.pyBuiltinCall(method, b, c, &x.slow)
-	t.a.patchBCond(fn, len(t.a.buf))
+	// A builtin's call and a class's construct are in the cold part.
+	t.ldrAbs(9, regWindow, t.slot(b))
+	t.a.cmpXImm(9, uint32(model.KBuiltin))
+	toBuiltin := []int{t.a.bCond(condEQ)}
+	t.a.cmpXImm(9, uint32(model.KType))
+	toBuiltin = append(toBuiltin, t.a.bCond(condEQ))
+	fnAt, tailAt, ctorAt, typed, entry, boundB := len(t.a.buf), 0, 0, 0, 0, -1
+	t.outOfLine(pySlow{conds: toBuiltin}, func() {
+		var s pySlow
+		var fn, tail int
+		fn, tail, typed, entry = t.pyBuiltinCall(method, b, c, &s)
+		t.a.patchBCond(fn, fnAt)
+		t.a.patchBUncond(tail, tailAt)
+		if boundB >= 0 {
+			t.a.patchBUncond(boundB, entry)
+		}
+		t.pyHandoff(&s)
+	})
 	if !method {
 		// A host function's call (x9 the callee's kind) is made in place, X17 the B to the
 		// continuation, the call's handoff past it (jitcore's handGoCall, through mem.HdrGoCall),
@@ -117,6 +211,24 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		// arguments let go of and the result in the out slot, and go on at the continuation.
 		t.a.cmpXImm(9, uint32(model.KMeth))
 		notMeth := t.a.bCond(condNE)
+		// A bound builtin's call runs the builtin's kernel on the method's self (pyBuiltinCall).
+		t.ldrWAt(10, regWindow, t.slot(b)+payloadOff)
+		t.a.addX(10, regArena, 10)
+		t.ldrAbs(17, 10, pyMethodField(0))
+		t.a.cmpXImm(17, uint32(model.KBuiltin))
+		host := t.a.bCond(condNE)
+		t.ldrAbs(11, 10, pyMethodField(0)+payloadOff) // x11: the builtin's id
+		t.ldrAbs(16, regArena, mem.HdrPyBuiltinKernels)
+		t.a.movImm64(3, 1) // bound
+		boundB = t.a.bUncond()
+		t.a.patchBCond(host, len(t.a.buf))
+		// A bound Python function's: self, then the arguments.
+		t.a.cmpXImm(17, value.KindFunction)
+		host = t.a.bCond(condNE)
+		t.pyBound = true
+		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, false)
+		t.pyBound = false
+		t.a.patchBCond(host, len(t.a.buf))
 		t.a.movImm64(17, uint64(b)|uint64(c)<<16)
 		t.a.emit32(0xF9000000 | uint32(mem.HdrScratch0)/8<<10 | regArena<<5 | 17) // str x17, [x1, HdrScratch0]
 		t.a.emit32(0xCB000000 | regArena<<16 | regConsts<<5 | 17)                 // sub x17, x2, x1: the constant pool's offset
@@ -136,13 +248,25 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		// __init__ takes object's kernel entry.
 		t.ldrAbs(9, regWindow, t.slot(b))
 		t.a.cmpXImm(9, uint32(model.KClass))
-		notCls := t.a.bCond(condNE)
-		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, true)
-		t.a.patchCbz(x.noInit, len(t.a.buf))
-		t.ldrAbs(16, regArena, mem.HdrPyBuiltinKernels)
-		t.a.movImm64(11, 0)
-		t.a.patchBUncond(t.a.bUncond(), typed)
-		t.a.patchBCond(notCls, len(t.a.buf))
+		t.outOfLine(pySlow{conds: []int{t.a.bCond(condEQ)}}, func() {
+			var y pyCallExits
+			t.pyCallWith(a, b, b+1, c, pc, nlocals, &y, true)
+			t.a.patchCbz(y.noInit, len(t.a.buf))
+			t.ldrAbs(16, regArena, mem.HdrPyBuiltinKernels)
+			t.a.movImm64(11, 0)
+			t.a.movImm64(3, 0) // not bound
+			t.a.patchBUncond(t.a.bUncond(), typed)
+			for _, at := range y.tbs {
+				t.a.patchTbz(at, len(t.a.buf))
+			}
+			t.pyHandoff(&y.slow)
+			for _, at := range y.continueAt {
+				t.a.patchAdr(at, t.t.Resume)
+			}
+			for _, at := range y.ctorAt {
+				t.a.patchAdr(at, ctorAt)
+			}
+		})
 	}
 	if method {
 		t.ldrAbs(9, regWindow, t.slot(b+1))
@@ -156,7 +280,7 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	}
 	t.pyCallResume(&x)
 	t.pyCallReturned(a, b, c, nlocals, true)
-	t.a.patchBUncond(builtin, len(t.a.buf))
+	tailAt = len(t.a.buf)
 	t.pyBuiltinTail(a, b, c)
 	if method {
 		return
@@ -164,11 +288,7 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	// A construct's continuation: __init__ returned None, the call's result is the instance, moved
 	// from slot b to the out slot, and the call finishes with no callee to let go of; anything else
 	// leaves the TypeError to Go.
-	for _, at := range x.ctorAt {
-		to := len(t.a.buf) - at
-		w := binary.LittleEndian.Uint32(t.a.buf[at:])
-		binary.LittleEndian.PutUint32(t.a.buf[at:], w|uint32(to&3)<<29|uint32(to>>2&0x7FFFF)<<5)
-	}
+	ctorAt = len(t.a.buf)
 	sb := t.slot(b)
 	t.ldrAbs(9, regArena, mem.HdrStackSP)
 	t.a.addX(9, regArena, 9)
@@ -192,29 +312,30 @@ func (t *tmpl) pyCallResume(x *pyCallExits) {
 	}
 	t.pyHandoff(&x.slow)
 	t.t.Resume = len(t.a.buf)
+	t.done = true
 	for _, at := range x.continueAt {
-		to := t.t.Resume - at
-		w := binary.LittleEndian.Uint32(t.a.buf[at:])
-		binary.LittleEndian.PutUint32(t.a.buf[at:], w|uint32(to&3)<<29|uint32(to>>2&0x7FFFF)<<5)
+		t.a.patchAdr(at, t.t.Resume)
 	}
 	for _, at := range x.hostB {
 		t.a.patchBUncond(at, t.t.Resume)
 	}
 }
 
-// pyCallKw is PyCallKwTemplate's code: pyCall's of a function, c arguments, each way checking the
-// cache entry (pyKwGuard).
+// pyCallKw is PyCallKwTemplate's code: pyCall's of a function, c arguments of which the last t.pyKw
+// are the keyword values pyCallWith moves to their parameters, each way checking the cache entry
+// (pyKwGuard).
 func (t *tmpl) pyCallKw(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	var x pyCallExits
+	pos := c - t.pyKw
 	if method {
 		t.ldrAbs(9, regWindow, t.slot(b+1))
 		noSelf := len(t.a.buf)
 		t.a.emit32(0xB4000000 | 9) // cbz x9: no self
-		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+1, pos, pc, nlocals, &x, false)
 		t.a.patchCbz(noSelf, len(t.a.buf))
-		t.pyCallWith(a, b, b+2, c-1, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+2, pos-1, pc, nlocals, &x, false)
 	} else {
-		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, false)
+		t.pyCallWith(a, b, b+1, pos, pc, nlocals, &x, false)
 	}
 	t.pyCallResume(&x)
 	t.pyCallReturned(a, b, c, nlocals, true)
@@ -262,7 +383,9 @@ func (b *TemplateBuf) PyGoEntry(n uint16) []byte {
 		t.ldrAbs(11, regWindow, t.slot(2+i)+payloadOff)
 		t.pyIncRefLive(9, 11)
 	}
+	t.pyGoEntry = true
 	t.pyCallWith(0, 1, 2, n, 0, 1, &x, false)
+	t.pyGoEntry = false
 	if len(t.t.Exits) != 0 {
 		panic("arm64: a Go entry's way in exits")
 	}
@@ -273,24 +396,56 @@ func (b *TemplateBuf) PyGoEntry(n uint16) []byte {
 	t.a.movImm64(0, PyGoEntryDeclined)
 	t.a.emit32(0xD65F03C0) // ret
 	for _, at := range x.continueAt {
-		to := len(t.a.buf) - at
-		w := binary.LittleEndian.Uint32(t.a.buf[at:])
-		binary.LittleEndian.PutUint32(t.a.buf[at:], w|uint32(to&3)<<29|uint32(to>>2&0x7FFFF)<<5)
+		t.a.patchAdr(at, len(t.a.buf))
 	}
 	t.a.movImm64(0, PyGoEntryDone)
 	t.a.emit32(0xD65F03C0) // ret
 	return t.a.buf
 }
 
-// NewPyGoEntry is the code of the Go entries (PyGoEntry), the one of n arguments at offs[n].
+// PyGoGenEntry is amd64's: Go's way into a generator's step in machine code, the generator in slot 1
+// of the window in X0. It exits PyGoEntryDone once the step yielded or returned, its value in the out
+// slot (unbound: None returned), or PyGoEntryDeclined with the frame pushed.
+func (b *TemplateBuf) PyGoGenEntry() []byte {
+	t := b.reset()
+	t.a.emit32(0xCB000000 | regArena<<16 | regWindow<<5 | 17)                  // sub x17, x0, x1
+	t.a.emit32(0xD1000000 | mem.FrameHeaderSize<<10 | 17<<5 | 17)              // sub x17, x17, #8: the frame
+	t.a.emit32(0xB8000000 | 0x1F8<<12 | regWindow<<5 | 17)                     // stur w17, [x0, #-8]: prevSP
+	t.a.movz(16, 2, 0)                                                         // movz w16, #2
+	t.a.emit32(0xB8000000 | 0x1FC<<12 | regWindow<<5 | 16)                     // stur w16, [x0, #-4]: numSlots
+	t.a.emit32(0x91000000 | (mem.FrameHeaderSize+2*slotSize)<<10 | 17<<5 | 16) // add x16, x17, #the frame's size
+	t.a.strX(16, regArena, mem.HdrStackSP)
+	t.a.movImm64(16, 0xFFFFFFFF<<32)             // Go's caller sentinel
+	t.a.emit32(0xAA000000 | 17<<16 | 16<<5 | 16) // orr x16, x16, x17
+	t.a.strX(16, regArena, mem.HdrCurrent)
+	t.a.emit32(0xA9000000 | 31<<10 | regWindow<<5 | 31) // stp xzr, xzr, [x0]
+	t.ldrAbs(4, regWindow, t.slot(1)+payloadOff)
+	t.a.movImm64(6, 0) // no instruction of Go's
+	t.ldrAbs(16, regArena, mem.HdrJitCore)
+	t.ldrAbs(16, 16, uint32(8*jitcore.HandIndex(jitcore.HandPyGenResume)))
+	t.a.emit32(0x10000000 | 2<<5 | 17) // adr x17, the B two instructions on
+	t.a.emit32(0xD61F0000 | 16<<5)     // br x16
+	cont := t.a.bUncond()
+	t.a.movImm64(0, PyGoEntryDeclined) // a decline comes back 4 bytes past the return address
+	t.a.emit32(0xD65F03C0)             // ret
+	t.a.patchBUncond(cont, len(t.a.buf))
+	t.a.movImm64(0, PyGoEntryDone)
+	t.a.emit32(0xD65F03C0) // ret
+	return t.a.buf
+}
+
+// NewPyGoEntry is the code of the Go entries (PyGoEntry), the one of n arguments at offs[n], and the
+// generator's step (PyGoGenEntry) at offs[PyGoEntryMax+1].
 func NewPyGoEntry() (c *CompiledFn, offs []int, err error) {
 	var b TemplateBuf
 	var code []byte
-	offs = make([]int, PyGoEntryMax+1)
-	for n := range offs {
+	offs = make([]int, PyGoEntryMax+2)
+	for n := range PyGoEntryMax + 1 {
 		offs[n] = len(code)
 		code = append(code, b.PyGoEntry(uint16(n))...)
 	}
+	offs[PyGoEntryMax+1] = len(code)
+	code = append(code, b.PyGoGenEntry()...)
 	c, err = NewBaselineFn(code, nil, nil, 0, 0)
 	return c, offs, err
 }
@@ -339,7 +494,7 @@ func (b *TemplateBuf) PyCallEntry(params, numRegs uint16, closure int) []byte {
 }
 
 // pyReturnUnroll is the most registers a return lets go of in straight code.
-const pyReturnUnroll = 16
+const pyReturnUnroll = 3
 
 // pyReleaseSlot counts the value in register r one reference fewer, unless it is the last, whose
 // B.LO it returns with the value's kind in X9 and payload in X11. It uses X10 and X12.
@@ -405,6 +560,11 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	sb := t.slot(b)
 	special := len(t.pySpecial) != 0
 	moved := n
+	bound := t.pyBound
+	kw := t.pyKw
+	if bound {
+		moved++
+	}
 	if ctor {
 		moved++
 		t.ldrWAt(14, regWindow, sb+payloadOff)
@@ -420,6 +580,8 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 		t.ldrWAt(14, 16, mem.PyCtorInitOff)
 		x.noInit = len(t.a.buf)
 		t.a.emit32(0x34000000 | 14) // cbz w14: no __init__
+	} else if bound {
+		t.ldrWAt(14, 10, pyMethodField(0)+payloadOff)
 	} else if special {
 		// pySpecialCall left the method in w14.
 	} else {
@@ -448,17 +610,35 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	s.cbs = append(s.cbs, len(t.a.buf))
 	t.a.emit32(0xB4000000 | 13) // cbz x13: no code
 	t.ldrWAt(5, 4, mem.FnTabFlagsOff)
-	x.tbs = append(x.tbs, len(t.a.buf))
+	// A plain call enters a callee whose *args alone keeps it from direct calls (pyVarArgs).
+	varargs := !ctor && !bound && !special && kw == 0 && !t.pyGoEntry
+	noDirect := len(t.a.buf)
+	if !varargs {
+		x.tbs = append(x.tbs, noDirect)
+	}
 	t.a.emit32(0x37000000 | 2<<19 | 5) // tbnz w5, #2 (FnTabFlagNoDirect)
 	// The n arguments bind the parameters, or the first of them when the linked defaults have the rest.
 	t.ldrWAt(16, 4, mem.FnTabParamsOff)
 	t.a.emit32(0x71000000 | uint32(moved)<<10 | 16<<5 | 16) // subs w16, w16, #moved: the parameters left
 	s.conds = append(s.conds, t.a.bCond(condLO))
-	all := t.a.bCond(condEQ)
+	t.ldrWAt(17, 4, mem.PyTabKwOnlyOff)
+	t.a.emit32(0x6B00001F | 17<<16 | 16<<5) // cmp w16, w17: no keyword-only parameter bound by position
+	s.conds = append(s.conds, t.a.bCond(condLO))
+	if kw != 0 {
+		// The parameters from the cache entry's first not named on take their linked defaults.
+		t.a.movImm64(9, uint64(t.pySite))
+		t.a.addX(9, regArena, 9)
+		t.ldrWAt(17, 9, value.PyICAuxOff)
+		t.ldrWAt(16, 4, mem.FnTabParamsOff)
+		t.a.emit32(0x6B000000 | 17<<16 | 16<<5 | 16) // subs w16, w16, w17
+		s.conds = append(s.conds, t.a.bCond(condLO))
+	}
+	all := len(t.a.buf)
+	t.a.emit32(0x34000000 | 16) // cbz w16
 	t.ldrWAt(17, 4, mem.PyTabDefaultsNOff)
 	t.a.emit32(0x6B00001F | 17<<16 | 16<<5) // cmp w16, w17
 	s.conds = append(s.conds, t.a.bCond(condHI))
-	t.a.patchBCond(all, len(t.a.buf))
+	t.a.patchCbz(all, len(t.a.buf))
 	// A callee linked for globals and builtins: the function's own must be the same, builtins the
 	// builtins module's.
 	dicts := len(t.a.buf)
@@ -510,8 +690,13 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	if ctor {
 		t.pyNewInstance(b)
 	}
+	pack := len(t.a.buf)
+	if varargs {
+		t.a.emit32(0x37000000 | 8<<19 | 5) // tbnz w5, #8 (FnTabFlagPyVarArgs)
+	}
 
 	// No way back from here.
+	pushed := len(t.a.buf)
 	if temp {
 		t.ldrAbs(9, regWindow, sa)
 		t.ldrAbs(11, regWindow, sa+payloadOff)
@@ -526,11 +711,23 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	t.a.emit32(0xAA000000 | 16<<16 | 32<<10 | 6<<5 | 16) // orr x16, x6, x16, lsl #32
 	t.strAt(16, 8, 0)
 	t.a.emit32(0x91000000 | mem.FrameHeaderSize<<10 | 8<<5 | 8) // add x8, x8, #frameHeaderSize
+	varMove := len(t.a.buf)
+	if varargs {
+		t.a.emit32(0x37000000 | 8<<19 | 5) // tbnz w5, #8 (FnTabFlagPyVarArgs)
+	}
 	// The arguments' references move, after self, the instance slot b keeps too.
 	at := uint32(0)
 	if ctor {
 		t.a.emit32(0x3DC00000 | sb/16<<10 | regWindow<<5) // ldr q0, [x0, b]
 		t.a.emit32(0x3D800000 | 8<<5)                     // str q0, [x8]
+		at = 1
+	}
+	if bound {
+		t.pyMethodRec(9, sb)
+		t.ldrAbs(11, 9, pyMethodField(1)+payloadOff)
+		t.ldrAbs(9, 9, pyMethodField(1))
+		t.pyIncRefLive(9, 11)
+		t.a.emit32(0xA9000000 | 11<<10 | 8<<5 | 9) // stp x9, x11, [x8]: self
 		at = 1
 	}
 	for i := range uint32(n) {
@@ -557,10 +754,20 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	}
 	// The parameters past the arguments: the last of the linked defaults, immortal or uncounted.
 	t.ldrWAt(16, 4, mem.FnTabParamsOff)
-	t.a.emit32(0x71000000 | uint32(moved)<<10 | 16<<5 | 16) // subs w16, w16, #moved
-	nofill := t.a.bCond(condEQ)
-	t.a.movImm64(9, uint64(moved)*16)
-	t.a.addX(9, 8, 9)
+	var nofill int
+	if kw != 0 {
+		t.a.movImm64(9, uint64(t.pySite))
+		t.a.addX(9, regArena, 9)
+		t.ldrWAt(10, 9, value.PyICAuxOff)
+		t.a.emit32(0x6B000000 | 10<<16 | 16<<5 | 16) // subs w16, w16, w10: from the first unnamed
+		nofill = t.a.bCond(condEQ)
+		t.a.emit32(0x8B000000 | 10<<16 | 4<<10 | 8<<5 | 9) // add x9, x8, x10, lsl #4
+	} else {
+		t.a.emit32(0x71000000 | uint32(moved)<<10 | 16<<5 | 16) // subs w16, w16, #moved
+		nofill = t.a.bCond(condEQ)
+		t.a.movImm64(9, uint64(moved)*16)
+		t.a.addX(9, 8, 9)
+	}
 	t.ldrWAt(14, 4, mem.PyTabDefaultsNOff)
 	t.a.emit32(0x4B000000 | 16<<16 | 14<<5 | 14) // sub w14, w14, w16: the first to copy
 	t.ldrWAt(12, 4, mem.PyTabDefaultsOff)
@@ -572,6 +779,21 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	t.a.emit32(0x71000400 | 16<<5 | 16) // subs w16, w16, #1
 	t.a.patchBCond(t.a.bCond(condNE), fill)
 	t.a.patchBCond(nofill, len(t.a.buf))
+	filled := len(t.a.buf)
+	if kw != 0 {
+		// Each keyword's value: to the parameter the cache entry names.
+		t.a.movImm64(9, uint64(t.pySite))
+		t.a.addX(9, regArena, 9)
+		for i := range uint32(kw) {
+			from := t.slot(first + n + uint16(i))
+			t.a.emit32(0x39400000 | (uint32(value.PyICKeyOff)+i)<<10 | 9<<5 | 10) // ldrb w10, [x9, its parameter]
+			t.a.emit32(0x8B000000 | 10<<16 | 4<<10 | 8<<5 | 11)                   // add x11, x8, x10, lsl #4
+			t.a.emit32(0x3DC00000 | from/16<<10 | regWindow<<5)                   // ldr q0, [x0, from]
+			t.a.emit32(0x3D800000 | 11<<5)                                        // str q0, [x11]
+			t.strX(31, from)
+			t.strX(31, from+payloadOff)
+		}
+	}
 	// The callee's entry (PyCallEntry) unbinds its other registers.
 	// A closure's register: the running function, counted once more; a special method's is its
 	// class's plan's.
@@ -580,7 +802,11 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 		t.a.emit32(0x34000000 | 17)                         // cbz w17
 		t.a.emit32(0x51000400 | 17<<5 | 17)                 // sub w17, w17, #1
 		t.a.emit32(0x8B000000 | 17<<16 | 4<<10 | 8<<5 | 17) // add x17, x8, x17, lsl #4
-		if special {
+		if bound {
+			t.pyMethodRec(11, sb)
+			t.ldrWAt(11, 11, pyMethodField(0)+payloadOff)
+			t.a.movImm64(9, value.KindFunction)
+		} else if special {
 			t.pySpecialFunc(11, sb)
 			t.a.movImm64(9, value.KindFunction)
 		} else {
@@ -617,6 +843,10 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 		t.a.addX(9, regArena, 9)
 		t.ldrWAt(9, 9, mem.PyCtorInitOff)
 		t.strAt(9, 10, mem.PyRecFuncOff)
+	} else if bound {
+		t.pyMethodRec(9, sb)
+		t.ldrWAt(9, 9, pyMethodField(0)+payloadOff)
+		t.strAt(9, 10, mem.PyRecFuncOff)
 	} else if special {
 		// The method the frame runs, from the instance's class's plan.
 		t.pySpecialFunc(9, sb)
@@ -634,6 +864,53 @@ func (t *tmpl) pyCallWith(a, b, first, n uint16, pc uint32, nlocals uint16, x *p
 	t.ldrWAt(regConsts, 4, mem.FnTabConstsOff)
 	t.a.addX(regConsts, regArena, regConsts)
 	t.a.emit32(0xD61F0000 | 13<<5) // br x13
+	if varargs {
+		t.pyVarArgs(first, n, noDirect, dicts, pack, pushed, varMove, filled, x)
+	}
+}
+
+// pyVarArgs is pyCallWith's way for a callee whose entry has FnTabFlagPyVarArgs (its NoDirect TBNZ
+// at noDirect), out of line: more than its parameters of the n arguments from slot first, the checks
+// from dicts on, the tuple of the arguments past the parameters made in the jitcore
+// (HandPyPackArgs, at pack) in the slot of the first of them, then from pushed the frame, and at
+// varMove the parameters and the tuple moved into it, going on at moved with no defaults to fill.
+func (t *tmpl) pyVarArgs(first, n uint16, noDirect, dicts, pack, pushed, varMove, moved int, x *pyCallExits) {
+	s := &x.slow
+	t.a.patchTbz(noDirect, len(t.a.buf))
+	x.tbs = append(x.tbs, len(t.a.buf))
+	t.a.emit32(0x36000000 | 8<<19 | 5) // tbz w5, #8 (FnTabFlagPyVarArgs)
+	t.ldrWAt(16, 4, mem.FnTabParamsOff)
+	t.a.emit32(0x7100001F | uint32(n)<<10 | 16<<5) // cmp w16, #n
+	s.conds = append(s.conds, t.a.bCond(condHS))
+	t.a.patchBUncond(t.a.bUncond(), dicts)
+
+	t.a.patchTbz(pack, len(t.a.buf))
+	t.a.movImm64(10, uint64(t.slot(first)))
+	t.a.movImm64(11, uint64(n))
+	t.ldrAbs(16, regArena, mem.HdrJitCore)
+	t.ldrAbs(16, 16, uint32(8*jitcore.HandIndex(jitcore.HandPyPackArgs)))
+	t.a.emit32(0x10000000 | 2<<5 | 17) // adr x17, the B two instructions on
+	t.a.emit32(0xD61F0000 | 16<<5)     // br x16
+	packed := t.a.bUncond()
+	s.conds = append(s.conds, t.a.bCond(condAL)) // the kernel's handoff: the call's
+	t.a.patchBUncond(packed, len(t.a.buf))
+	t.a.emit32(0x53007C00 | 16<<16 | 5<<5 | 17) // lsr w17, w5, #16: the closure's register, again
+	t.a.patchBUncond(t.a.bUncond(), pushed)
+
+	// The parameters and the tuple after them.
+	t.a.patchTbz(varMove, len(t.a.buf))
+	t.ldrWAt(16, 4, mem.FnTabParamsOff)
+	t.a.emit32(0x11000400 | 16<<5 | 16) // add w16, w16, #1
+	t.a.movImm64(9, uint64(t.slot(first)))
+	t.a.addX(9, regWindow, 9)
+	t.a.emit32(0xAA0803EC) // mov x12, x8
+	loop := len(t.a.buf)
+	t.a.emit32(0x3DC00000 | 9<<5)                       // ldr q0, [x9]
+	t.a.emit32(0x3C810400 | 12<<5)                      // str q0, [x12], #16
+	t.a.emit32(0xA8800000 | 2<<15 | 31<<10 | 9<<5 | 31) // stp xzr, xzr, [x9], #16
+	t.a.emit32(0x71000400 | 16<<5 | 16)                 // subs w16, w16, #1
+	t.a.patchBCond(t.a.bCond(condNE), loop)
+	t.a.patchBUncond(t.a.bUncond(), moved)
 }
 
 // pyCallReturned is a call's continuation, where the callee's return comes back with the window and
@@ -754,12 +1031,22 @@ func (t *tmpl) pyIncRefLive(k, p byte) {
 //
 // Registers: X3 the register being let go of, X4 the registers' end, X5 slot a, X6 where a release
 // stopped.
-func (t *tmpl) pyReturn(a, numRegs uint16) {
+func (t *tmpl) pyReturn(a, numRegs uint16, gen bool) {
 	var s pySlow
 	t.ldrWAt(9, regArena, mem.HdrPyDepth)
 	goFrame := len(t.a.buf)
 	t.a.emit32(0x34000000 | 9) // cbz w9: a frame of Go's
 	meta := uint32(numRegs) * 16
+	if gen {
+		// A generator's frame machine code resumed (its record names the generator) returning None
+		// ends the resume; any other return is Go's.
+		t.ldrWAt(9, regWindow, meta+mem.PyRecGenOff)
+		s.cbs = append(s.cbs, len(t.a.buf))
+		t.a.emit32(0x34000000 | 9) // cbz w9
+		t.ldrAbs(9, regWindow, t.slot(a))
+		t.a.cmpXImm(9, uint32(model.KNone))
+		s.conds = append(s.conds, t.a.bCond(condNE))
+	}
 	bounds := func() {
 		t.a.movImm64(4, uint64(meta))
 		t.a.addX(4, regWindow, 4)
@@ -767,128 +1054,162 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 		t.a.addX(5, regWindow, 5)
 	}
 	// Up to pyReturnUnroll registers are let go of in straight code, each last reference with X3 at
-	// its register; the loop goes on past one that died in the kernel.
-	fast, unrolled := -1, numRegs <= pyReturnUnroll
-	var stubs []int
+	// its register; past it, in a loop. In the cold part, the loop goes on past one that died in the
+	// kernel.
+	unrolled := numRegs <= pyReturnUnroll
+	type stub struct {
+		at int
+		r  uint16
+	}
+	var lasts []stub
 	if unrolled {
-		type stub struct {
-			at int
-			r  uint16
-		}
-		var lasts []stub
 		for r := range numRegs {
 			if r != a {
 				lasts = append(lasts, stub{t.pyReleaseSlot(r), r})
 			}
 		}
-		fast = t.a.bUncond()
+	}
+	var released, lastAt []int
+	nextAt := 0
+	loop := func() {
+		loop := len(t.a.buf)
+		t.a.emit32(0xEB00001F | 4<<16 | 3<<5) // cmp x3, x4
+		released = append(released, t.a.bCond(condHS))
+		var next pySlow
+		t.a.emit32(0xEB00001F | 5<<16 | 3<<5) // cmp x3, x5
+		next.conds = append(next.conds, t.a.bCond(condEQ))
+		t.a.emit32(0xA9400000 | 11<<10 | 3<<5 | 9) // ldp x9, x11, [x3]
+		t.pyCounted(9, 11, &next)
+		t.pyCountWord(11)
+		immortal := len(t.a.buf)
+		t.a.emit32(0x37000000 | 8<<19 | 12)                        // tbnz w12, #8 (pyRCImmortal)
+		t.a.emit32(0xF140001F | uint32(2*pyRCOne)>>12<<10 | 12<<5) // cmp x12, #2*pyRCOne
+		lastAt = append(lastAt, t.a.bCond(condLO))
+		t.a.emit32(0xD1400000 | pyRCOne>>12<<10 | 12<<5 | 12) // sub x12, x12, #pyRCOne
+		t.a.emit32(0xF8206800 | 10<<16 | regArena<<5 | 12)    // str x12, [x1, x10]
+		t.a.patchTbz(immortal, len(t.a.buf))
+		t.pyLand(&next)
+		nextAt = len(t.a.buf)
+		t.a.emit32(0x91004063) // add x3, x3, #16
+		t.a.patchBUncond(t.a.bUncond(), loop)
+	}
+	if !unrolled {
+		bounds()
+		t.a.emit32(0xAA0003E3) // mov x3, x0
+		loop()
+	}
+	tail := len(t.a.buf)
+	t.outOfLine(pySlow{}, func() {
+		var stubs []int
 		for _, l := range lasts {
 			t.a.patchBCond(l.at, len(t.a.buf))
 			bounds()
 			t.a.emit32(0x91000000 | t.slot(l.r)<<10 | regWindow<<5 | 3) // add x3, x0, #the register
 			stubs = append(stubs, t.a.bUncond())
 		}
-	} else {
+		if unrolled {
+			loop()
+		}
+		for _, at := range released {
+			t.a.patchBCond(at, tail)
+		}
+
+		// The last reference of kind X9, payload X11, in the register at X3: a tuple, a list, a dict, an
+		// iterator or a view dies in the kernel.
+		for _, at := range lastAt {
+			t.a.patchBCond(at, len(t.a.buf))
+		}
+		for _, at := range stubs {
+			t.a.patchBUncond(at, len(t.a.buf))
+		}
+		var clear pySlow
+		var drops []int
+		for _, kind := range pyDropKinds {
+			t.a.cmpXImm(9, uint32(kind))
+			drops = append(drops, t.a.bCond(condEQ))
+		}
+		clear.conds = append(clear.conds, t.a.bCond(condAL))
+		for _, d := range drops {
+			t.a.patchBCond(d, len(t.a.buf))
+		}
+		t.ldrAbs(16, regArena, mem.HdrStackSP)
+		t.a.emit32(0x91000000 | (mem.FrameHeaderSize+32)<<10 | 16<<5 | 16) // add x16, x16, #past the out slot and the entry
+		t.a.emit32(0x91000000 | 48<<10 | 16<<5 | 17)                       // add x17, x16, #48: the region's end
+		t.ldrAbs(15, regArena, mem.HdrStackLimit)
+		t.a.emit32(0xEB00001F | 15<<16 | 17<<5) // cmp x17, x15
+		clear.conds = append(clear.conds, t.a.bCond(condHI))
+		t.strAt(3, regArena, mem.HdrScratch2) // the register's place, kept
+		t.a.addX(16, regArena, 16)
+		t.a.emit32(0xA9000000 | 31<<10 | 16<<5 | 31)         // stp xzr, xzr, [x16]: the receiver unbound
+		t.a.emit32(0xA9000000 | 2<<15 | 31<<10 | 16<<5 | 31) // stp xzr, xzr, [x16, #16]: the callee
+		t.a.emit32(0xA9000000 | 4<<15 | 11<<10 | 16<<5 | 9)  // stp x9, x11, [x16, #32]: the tuple
+		t.a.emit32(0xAA1003E3)                               // mov x3, x16
+		t.a.movImm64(9, 1<<32)                               // one argument
+		t.ldrAbs(16, regArena, mem.HdrJitCore)
+		t.a.ldrX(16, 16, uint32(jitcore.GenPyDrop)*8) // the kernel
+		t.a.emit32(0x10000000 | 2<<5 | 17)            // adr x17, the B two instructions on
+		t.a.emit32(0xD61F0000 | 16<<5)                // br x16
+		died := t.a.bUncond()
+		left := t.a.bUncond() // a decline comes back 4 bytes past the return address
+		t.a.patchBUncond(died, len(t.a.buf))
+		t.ldrAbs(3, regArena, mem.HdrScratch2)
 		bounds()
+		t.a.patchBUncond(t.a.bUncond(), nextAt)
+		t.a.patchBUncond(left, len(t.a.buf))
+		t.ldrAbs(3, regArena, mem.HdrScratch2)
+		bounds()
+
+		// The registers below the one at X3, but slot a, were let go of: they are emptied for Go's
+		// return, which lets go of the rest.
+		t.pyLand(&clear)
+		t.a.emit32(0xAA0303E6) // mov x6, x3
 		t.a.emit32(0xAA0003E3) // mov x3, x0
-	}
-	loop := len(t.a.buf)
-	t.a.emit32(0xEB00001F | 4<<16 | 3<<5) // cmp x3, x4
-	released := t.a.bCond(condHS)
-	var next pySlow
-	t.a.emit32(0xEB00001F | 5<<16 | 3<<5) // cmp x3, x5
-	next.conds = append(next.conds, t.a.bCond(condEQ))
-	t.a.emit32(0xA9400000 | 11<<10 | 3<<5 | 9) // ldp x9, x11, [x3]
-	t.pyCounted(9, 11, &next)
-	t.pyCountWord(11)
-	immortal := len(t.a.buf)
-	t.a.emit32(0x37000000 | 8<<19 | 12)                        // tbnz w12, #8 (pyRCImmortal)
-	t.a.emit32(0xF140001F | uint32(2*pyRCOne)>>12<<10 | 12<<5) // cmp x12, #2*pyRCOne
-	last := t.a.bCond(condLO)
-	t.a.emit32(0xD1400000 | pyRCOne>>12<<10 | 12<<5 | 12) // sub x12, x12, #pyRCOne
-	t.a.emit32(0xF8206800 | 10<<16 | regArena<<5 | 12)    // str x12, [x1, x10]
-	t.a.patchTbz(immortal, len(t.a.buf))
-	t.pyLand(&next)
-	nextAt := len(t.a.buf)
-	t.a.emit32(0x91004063) // add x3, x3, #16
-	t.a.patchBUncond(t.a.bUncond(), loop)
-
-	// The last reference of kind X9, payload X11, in the register at X3: a tuple, a list, a dict, an
-	// iterator or a view dies in the kernel.
-	t.a.patchBCond(last, len(t.a.buf))
-	for _, at := range stubs {
-		t.a.patchBUncond(at, len(t.a.buf))
-	}
-	var clear pySlow
-	var drops []int
-	for _, kind := range pyDropKinds {
-		t.a.cmpXImm(9, uint32(kind))
-		drops = append(drops, t.a.bCond(condEQ))
-	}
-	clear.conds = append(clear.conds, t.a.bCond(condAL))
-	for _, d := range drops {
-		t.a.patchBCond(d, len(t.a.buf))
-	}
-	t.ldrAbs(16, regArena, mem.HdrStackSP)
-	t.a.emit32(0x91000000 | (mem.FrameHeaderSize+32)<<10 | 16<<5 | 16) // add x16, x16, #past the out slot and the entry
-	t.a.emit32(0x91000000 | 48<<10 | 16<<5 | 17)                       // add x17, x16, #48: the region's end
-	t.ldrAbs(15, regArena, mem.HdrStackLimit)
-	t.a.emit32(0xEB00001F | 15<<16 | 17<<5) // cmp x17, x15
-	clear.conds = append(clear.conds, t.a.bCond(condHI))
-	t.strAt(3, regArena, mem.HdrScratch2) // the register's place, kept
-	t.a.addX(16, regArena, 16)
-	t.a.emit32(0xA9000000 | 31<<10 | 16<<5 | 31)         // stp xzr, xzr, [x16]: the receiver unbound
-	t.a.emit32(0xA9000000 | 2<<15 | 31<<10 | 16<<5 | 31) // stp xzr, xzr, [x16, #16]: the callee
-	t.a.emit32(0xA9000000 | 4<<15 | 11<<10 | 16<<5 | 9)  // stp x9, x11, [x16, #32]: the tuple
-	t.a.emit32(0xAA1003E3)                               // mov x3, x16
-	t.a.movImm64(9, 1<<32)                               // one argument
-	t.ldrAbs(16, regArena, mem.HdrJitCore)
-	t.a.ldrX(16, 16, uint32(jitcore.GenPyDrop)*8) // the kernel
-	t.a.emit32(0x10000000 | 2<<5 | 17)            // adr x17, the B two instructions on
-	t.a.emit32(0xD61F0000 | 16<<5)                // br x16
-	died := t.a.bUncond()
-	left := t.a.bUncond() // a decline comes back 4 bytes past the return address
-	t.a.patchBUncond(died, len(t.a.buf))
-	t.ldrAbs(3, regArena, mem.HdrScratch2)
-	bounds()
-	t.a.patchBUncond(t.a.bUncond(), nextAt)
-	t.a.patchBUncond(left, len(t.a.buf))
-	t.ldrAbs(3, regArena, mem.HdrScratch2)
-	bounds()
-
-	// The registers below the one at X3, but slot a, were let go of: they are emptied for Go's
-	// return, which lets go of the rest.
-	t.pyLand(&clear)
-	t.a.emit32(0xAA0303E6) // mov x6, x3
-	t.a.emit32(0xAA0003E3) // mov x3, x0
-	cloop := len(t.a.buf)
-	t.a.emit32(0xEB00001F | 6<<16 | 3<<5) // cmp x3, x6
-	s.conds = append(s.conds, t.a.bCond(condHS))
-	var cnext pySlow
-	t.a.emit32(0xEB00001F | 5<<16 | 3<<5) // cmp x3, x5
-	cnext.conds = append(cnext.conds, t.a.bCond(condEQ))
-	t.a.emit32(0xA9000000 | 31<<10 | 3<<5 | 31) // stp xzr, xzr, [x3]
-	t.pyLand(&cnext)
-	t.a.emit32(0x91004063) // add x3, x3, #16
-	t.a.patchBUncond(t.a.bUncond(), cloop)
-
-	t.a.patchBCond(released, len(t.a.buf))
-	if unrolled {
-		t.a.patchBUncond(fast, len(t.a.buf))
-	}
-	if a != 0 {
+		cloop := len(t.a.buf)
+		t.a.emit32(0xEB00001F | 6<<16 | 3<<5) // cmp x3, x6
+		s.conds = append(s.conds, t.a.bCond(condHS))
+		var cnext pySlow
+		t.a.emit32(0xEB00001F | 5<<16 | 3<<5) // cmp x3, x5
+		cnext.conds = append(cnext.conds, t.a.bCond(condEQ))
+		t.a.emit32(0xA9000000 | 31<<10 | 3<<5 | 31) // stp xzr, xzr, [x3]
+		t.pyLand(&cnext)
+		t.a.emit32(0x91004063) // add x3, x3, #16
+		t.a.patchBUncond(t.a.bUncond(), cloop)
+		t.pyHandoff(&s)
+	})
+	switch {
+	case gen:
+		// The generator is done: the out slot unbound says so to the resume's continuation, slot a's
+		// None needing no release.
+		t.a.emit32(0xA9000000 | 31<<10 | regWindow<<5 | 31) // stp xzr, xzr, [x0]
+		t.ldrWAt(9, regWindow, meta+mem.PyRecGenOff)
+		t.a.addX(9, regArena, 9)
+		t.ldrWAt(9, 9, mem.CellHeaderSize+value.ObjInternalOff)
+		t.a.addX(9, regArena, 9)
+		t.a.movImm64(10, uint64(value.GenCompleted))
+		t.strWAt(10, 9, mem.CellHeaderSize+value.GenStateOff)
+	case a != 0:
 		// Two words, as the slot was written: a 16-byte load of them would wait for both stores.
 		t.ldrAbs(9, regWindow, t.slot(a))
 		t.ldrAbs(11, regWindow, t.slot(a)+payloadOff)
 		t.a.emit32(0xA9000000 | 11<<10 | regWindow<<5 | 9) // stp x9, x11, [x0]: the out slot
 	}
-	// Pop: the stack pointer back to the frame; HdrCurrent, the depth, the window and the constant
-	// pool the caller's, from the call record past the registers: X4 when they were let go of in a
-	// loop, which the unrolled releases do not set.
+	// Pop: the call record past the registers is at X4 when they were let go of in a loop, which the
+	// unrolled releases do not set.
 	rec, recOff := byte(4), uint32(0)
 	if unrolled {
 		rec, recOff = regWindow, meta
 	}
+	t.pyPop(rec, recOff)
+	t.pyHandoff(&s)
+	t.a.patchCbz(goFrame, len(t.a.buf))
+	t.returned()
+	t.coldTail()
+}
+
+// pyPop pops the frame a call template or a generator's resume pushed, its call record at [X rec +
+// recOff]: the stack pointer back to the frame; HdrCurrent, the depth, the window and the constant
+// pool the caller's, from the record; and a jump to the caller's continuation.
+func (t *tmpl) pyPop(rec byte, recOff uint32) {
 	t.a.emit32(0xCB000000 | regArena<<16 | regWindow<<5 | 9)    // sub x9, x0, x1
 	t.a.emit32(0xD1000000 | mem.FrameHeaderSize<<10 | 9<<5 | 9) // sub x9, x9, #frameHeaderSize
 	t.strAt(9, regArena, mem.HdrStackSP)
@@ -904,9 +1225,6 @@ func (t *tmpl) pyReturn(a, numRegs uint16) {
 	t.a.addX(regWindow, regArena, 11)                               // add x0, x1, x11
 	t.a.emit32(0x91000000 | mem.FrameHeaderSize<<10 | regWindow<<5) // add x0, x0, #frameHeaderSize
 	t.a.emit32(0xD61F0000 | 9<<5)                                   // br x9
-	t.pyHandoff(&s)
-	t.a.patchCbz(goFrame, len(t.a.buf))
-	t.returned()
 }
 
 // pyNewInstance makes the instance of the class in slot b from its construct plan, in the jitcore
@@ -940,4 +1258,10 @@ func (t *tmpl) pySpecialFunc(r byte, sb uint32) {
 	t.ldrWAt(r, r, mem.CellHeaderSize+value.PyClsPlanOff+payloadOff)
 	t.a.addX(r, regArena, r)
 	t.ldrWAt(r, r, t.pySpecialOff)
+}
+
+// pyMethodRec loads into register r the arena address of the bound method in the slot at sb.
+func (t *tmpl) pyMethodRec(r byte, sb uint32) {
+	t.ldrWAt(r, regWindow, sb+payloadOff)
+	t.a.addX(r, regArena, r)
 }

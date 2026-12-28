@@ -7,6 +7,7 @@ import (
 	"unsafe"
 
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/coreout"
 	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
@@ -939,6 +940,9 @@ func (vm *VM) hostCall(frame mem.Ref, funcIdx int, pc, cell uint32, ops uint64, 
 			vm.collectAtHostCall(frame, funcIdx, pc)
 		}
 		if ZZBaselineStepHook != nil {
+			if ZZPacingHandoffHook != nil && coreout.Out(uint32(vm.mem.ReadUint64(mem.HdrCoreOut))) == coreout.OutRoom {
+				ZZPacingHandoffHook()
+			}
 			ZZBaselineStepHook(bytecode.OpCall)
 		}
 	}

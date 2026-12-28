@@ -607,7 +607,7 @@ func (r *Runtime) structSelf(self Value, method string) (*structFormat, Value, e
 var structMembers, structIterMembers []member
 var structAttrs []nativeAttr
 
-func init() {
+func lazyInit94() {
 	// Module functions take the format first: a str or bytes, parsed through the cache.
 	fmtFn := func(name string, fn func(r *Runtime, sf *structFormat, fmtv Value, args []Value) (Value, error)) {
 		modFn("_struct", name, func(r *Runtime, args []Value) (Value, error) {
@@ -987,3 +987,5 @@ func float16Value(h uint16) float64 {
 	}
 	return sign * (1 + mant/1024) * math.Pow(2, float64(exp-15))
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit94) }

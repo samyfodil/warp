@@ -3,6 +3,8 @@
 package baseline
 
 import (
+	"encoding/binary"
+
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/codegen/amd64"
 	"github.com/samyfodil/warp/internal/jitcore"
@@ -88,8 +90,14 @@ func patchHandoff(code []byte, at int, pc uint32, next int32, call, owed, ret bo
 	amd64.PatchImm64(code, at, x)
 }
 
-// patchIntr points the rel32 at code[at:] to code[target:].
-func patchIntr(code []byte, at, target int) { amd64.PatchRel32(code, at, target) }
+// intrReach is how far an interrupt branch reaches: a rel32's.
+const intrReach = 1 << 31
+
+// patchIntr points the rel32 at code[at:] to code[target:], which it always reaches.
+func patchIntr(code []byte, at, target int) bool {
+	amd64.PatchRel32(code, at, target)
+	return true
+}
 
 // patchSite writes off, a call's resume offset, into the record word1 its template loads at code[at:].
 func patchSite(code []byte, at int, off uint32) { amd64.PatchSite(code, at, off) }
@@ -103,11 +111,21 @@ var nextJmp = [...]byte{0xE9, 0, 0, 0, 0}
 
 const nextJmpEdge = 1
 
-// patchCold points the rel32 at code[at:], of a jump to a template's cold part, to code[target:]; a
-// rel32 reaches any.
+// islandSpan is the most code the instructions run between islands, and the most an island gathers
+// before it is placed. A rel32 reaches any island, so a function's cold parts all go after its code:
+// the code the instructions run stays dense, in as few cache lines and pages as it can.
+const islandSpan = 1 << 30
+
+// patchCold points the rel32 at code[at:], of a jump between a template's cold part and the rest, to
+// code[target:]; a rel32 reaches any.
 func patchCold(code []byte, at, target int) bool {
 	amd64.PatchRel32(code, at, target)
 	return true
+}
+
+// coldTarget is where the rel32 at code[at:] of a template's code goes.
+func coldTarget(code []byte, at int) int {
+	return at + 4 + int(int32(binary.LittleEndian.Uint32(code[at:])))
 }
 
 // patchEntryJump overwrites the first five bytes of code with a JMP rel32 to code[target:].

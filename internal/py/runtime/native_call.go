@@ -33,15 +33,19 @@ func (r *Runtime) publishNative(u *codeUnit, fi int, n *nativeFn) {
 	}
 	pf := r.pyFunc(fi)
 	flags := uint32(mem.FnTabFlagPy)
-	if !r.callOf(fi).simple || pf.Generator || pf.Coroutine {
+	c := r.callOf(fi)
+	if !c.simple && !c.kwonly || pf.Generator || pf.Coroutine {
 		flags |= mem.FnTabFlagNoDirect
+		if c.varargs && !pf.Generator && !pf.Coroutine {
+			flags |= mem.FnTabFlagPyVarArgs
+		}
 	}
 	// Code linked for __main__'s globals is entered for a function with no globals dict (env 0).
 	if n.g != 0 || n.prog {
 		flags |= mem.FnTabFlagPyDicts
 	}
 	if n.g != 0 && n.b != r.builtinsDict {
-		flags |= mem.FnTabFlagNoDirect
+		flags = flags&^mem.FnTabFlagPyVarArgs | mem.FnTabFlagNoDirect
 	}
 	if pf.Frees > 0 {
 		flags |= uint32(pf.ClosureReg+1) << mem.FnTabPyClosureShift
@@ -49,10 +53,16 @@ func (r *Runtime) publishNative(u *codeUnit, fi int, n *nativeFn) {
 	e := t.Tab + mem.CellHeaderSize + mem.Ref(fi)*mem.FnTabEntrySize
 	regs := uint32(f.NumRegs) * mem.SlotSize
 	r.m.WriteUint64(e+mem.FnTabAddrOff, n.code.EntryAddr()+uint64(n.callEntry))
+	r.m.WriteUint64(e+mem.PyTabCodeOff, n.code.EntryAddr())
 	r.m.WriteUint64(e+mem.FnTabFrameOff, uint64(mem.FrameHeaderSize+regs+mem.PyRecSlots*mem.SlotSize)|uint64(regs)<<32)
-	r.m.WriteUint64(e+mem.FnTabParamsOff, uint64(f.NumParams)|uint64(flags)<<32)
+	var kwonly uint32
+	if c.kwonly {
+		kwonly = uint32(pf.KwOnly)
+	}
+	r.m.WriteUint64(e+mem.FnTabParamsOff, uint64(uint32(f.NumParams)+kwonly)|uint64(flags)<<32)
 	r.m.WriteUint64(e+mem.FnTabConstsOff, uint64(u.consts+mem.CellHeaderSize)|uint64(n.env)<<32)
 	r.m.WriteUint32(e+mem.PyTabSlotsOff, uint32(f.NumRegs)+mem.PyRecSlots)
+	r.m.WriteUint32(e+mem.PyTabKwOnlyOff, kwonly)
 	r.linkDefaults(fi, e)
 }
 
@@ -63,28 +73,33 @@ func (r *Runtime) linkDefaults(fi int, e mem.Ref) {
 	r.m.WriteUint64(e+mem.PyTabDefaultsOff, 0)
 	r.unlinkDefaults(fi)
 	pf := r.pyFunc(fi)
-	if len(pf.Defaults) == 0 || r.ownDefaults[fi] {
+	defs := pf.Defaults
+	if r.callOf(fi).kwonly {
+		// The keyword-only parameters come last: their defaults follow the positionals'.
+		defs = append(slices.Clip(defs), pf.KwDefaults...)
+	}
+	if len(defs) == 0 || r.ownDefaults[fi] {
 		return
 	}
 	u := r.unitOf(fi)
-	for _, c := range pf.Defaults {
+	for _, c := range defs {
 		if _, ok := r.refCount(u.constAt(r, int(c))); ok {
 			return
 		}
 	}
-	cell, err := r.m.Alloc(value.TagNativeFnTable, uint32(len(pf.Defaults))*mem.SlotSize)
+	cell, err := r.m.Alloc(value.TagNativeFnTable, uint32(len(defs))*mem.SlotSize)
 	if err != nil {
 		return
 	}
 	r.m.Pin(cell)
-	for i, c := range pf.Defaults {
+	for i, c := range defs {
 		r.m.WriteSlot(cell+mem.CellHeaderSize+mem.Ref(i)*mem.SlotSize, u.constAt(r, int(c)).Pair())
 	}
 	if r.defaultCells == nil {
 		r.defaultCells = map[int]mem.Ref{}
 	}
 	r.defaultCells[fi] = cell
-	r.m.WriteUint64(e+mem.PyTabDefaultsOff, uint64(cell+mem.CellHeaderSize)|uint64(len(pf.Defaults))<<32)
+	r.m.WriteUint64(e+mem.PyTabDefaultsOff, uint64(cell+mem.CellHeaderSize)|uint64(len(defs))<<32)
 }
 
 // unlinkDefaults lets go of function fi's defaults cell.
@@ -168,10 +183,22 @@ func (r *Runtime) materializeFrames(root, top mem.Ref, fi int) {
 		f := &r.frames[n]
 		*f = activeFrame{frame: c.frame, fi: c.fi, globals: g, builtins: b}
 		r.holdRecord(f)
+		if gen := r.recGen(c.frame, c.fi); gen.Kind != 0 {
+			r.genLive = append(r.genLive, genLive{r.genCell(gen), c.frame})
+		}
 	}
 	r.Stats.Materialized += len(chain)
 	clear(chain)
 	r.natChain = chain[:0]
+}
+
+// recGen is the generator a frame a call template pushed runs for: the one machine code resumed in it
+// (mem.PyRecGenOff), none (kind 0) for a call's frame.
+func (r *Runtime) recGen(frame mem.Ref, fi int) Value {
+	if g := r.m.ReadUint32(r.recordAt(frame, fi) + mem.PyRecGenOff); g != 0 {
+		return Value{Kind: model.KGen, Payload: uint64(g)}
+	}
+	return Value{}
 }
 
 type natFrame struct {
@@ -196,6 +223,10 @@ func (r *Runtime) finishCall(frame mem.Ref, fi, pc int, v Value, counted bool) e
 	case bytecode.OpPyCall, bytecode.OpPyCallMethod:
 	case bytecode.OpPyCallKw:
 		n = 1 + c&0xFF + 2*(c>>8&0x7F)
+	case bytecode.OpPyForIter:
+		// A generator machine code resumed yielded v, the loop's next item.
+		r.setResult(frame, c, v, counted)
+		return r.callFinished(x, frame, pc)
 	case bytecode.OpPyGetItem, bytecode.OpPySetItem, bytecode.OpPyGetAttr:
 		if op != bytecode.OpPySetItem {
 			r.setResult(frame, a, v, counted)
@@ -278,25 +309,65 @@ func (r *Runtime) runChain(root, pc int, pending error) (int, error) {
 		top := len(r.frames) - 1
 		t := &r.frames[top]
 		frame, fi := t.frame, t.fi
+		gen := r.recGen(frame, fi)
 		hs := r.handlersOf(fi, r.takeHandlers(), pc)
 		v, err := r.resumeFrom(fi, frame, pc, &hs, pending)
+		done := false
+		if gen.Kind != 0 {
+			v, done, err = r.genStepEnded(gen, frame, v, err, hs)
+		}
 		r.putHandlers(hs)
 		r.popFrame(frame)
 		p := &r.frames[top-1]
 		at := p.pc
-		if err == nil {
-			err = r.finishCall(p.frame, p.fi, at, v, false)
-		} else {
+		next := at + 1
+		switch {
+		case err != nil:
 			err = r.getattrFallback(p.frame, p.fi, at, err)
+		case gen.Kind != 0:
+			next = r.finishGenStep(p.frame, p.fi, at, v, done)
+		default:
+			err = r.finishCall(p.frame, p.fi, at, v, false)
 		}
 		if top-1 == root {
-			return at + 1, err
+			return next, err
 		}
-		pc, pending = at+1, err
+		pc, pending = next, err
 		if err != nil {
 			pc = at
 		}
 	}
+}
+
+// genStepEnded ends, as resumeIn does, the step of generator gen machine code resumed in frame
+// (HandPyGenResume) once its activation ran to v and err in Go: a yield suspends it, its value the
+// step's; a return or a raise finishes it, a StopIteration out of it a RuntimeError.
+func (r *Runtime) genStepEnded(gen Value, frame mem.Ref, v Value, err error, hs []handler) (Value, bool, error) {
+	ref := r.genCell(gen)
+	defer r.genStopped(ref, frame)
+	if y, ok := err.(*yieldSignal); ok {
+		if err := r.suspend(gen, ref, frame, y, hs); err != nil {
+			return Value{}, false, err
+		}
+		return y.v, false, nil
+	}
+	r.setGenState(ref, genDone)
+	if pe, ok := err.(*PyError); ok && pe.Type == "StopIteration" {
+		return Value{}, false, r.fromCause(raise("RuntimeError", "%s raised %s", genKindName(gen), pe.Type), pe)
+	}
+	return v, err == nil, err
+}
+
+// finishGenStep is the rest of for loop step pc of function fi in frame, which machine code resumed a
+// generator for, once the step gave v (done: the generator returned): the loop's next item into its
+// register, or at the end the loop's exit. It returns the instruction to go on at.
+func (r *Runtime) finishGenStep(frame mem.Ref, fi, pc int, v Value, done bool) int {
+	w := r.execOf(r.unitOf(fi), fi).words[pc]
+	if done {
+		return bytecode.WordTarget(w)
+	}
+	r.set(frame, int(uint16(w>>48)), v)
+	return pc + 1
 }
 
 // Why a call instruction's code left a call to Go (Stats.CallHandoffs): its callee was a builtin,
@@ -438,13 +509,16 @@ func (r *Runtime) callReason(callee, x, y Value, n int) int {
 	e := t.Tab + mem.CellHeaderSize + mem.Ref(fi)*mem.FnTabEntrySize
 	params, flags := r.m.ReadUint32(e+mem.FnTabParamsOff), r.m.ReadUint32(e+mem.FnTabFlagsOff)
 	cell := r.funcCell(callee)
+	varargs := flags&mem.FnTabFlagPyVarArgs != 0
 	switch {
-	case flags&mem.FnTabFlagNoDirect != 0:
+	case varargs && uint32(n) <= params:
+		return CallArgs
+	case flags&mem.FnTabFlagNoDirect != 0 && !varargs:
 		if pf := r.pyFunc(fi); pf.Generator || pf.Coroutine {
 			return CallGen
 		}
 		return CallNoDirect
-	case uint32(n) > params || params-uint32(n) > r.m.ReadUint32(e+mem.PyTabDefaultsNOff):
+	case !varargs && (uint32(n) > params || params-uint32(n) > r.m.ReadUint32(e+mem.PyTabDefaultsNOff)):
 		return CallArgs
 	case flags&mem.FnTabFlagPyDicts != 0 && (r.heap.ReadU32(cell, value.FuncEnvOff) != r.m.ReadUint32(e+mem.PyTabGlobalsOff) || r.heap.ReadU32(cell, value.FuncBuiltinsOff) != 0):
 		return CallDicts

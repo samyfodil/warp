@@ -198,7 +198,7 @@ func (r *Runtime) tokenRepr(v Value) (string, error) {
 var ctxMembers, ctxVarMembers, tokenMembers []member
 var tokenAttrs, ctxVarAttrs []nativeAttr
 
-func init() {
+func lazyInit15() {
 	method := func(kind int, name string, lo, hi int, fn func(r *Runtime, st mem.Ref, self Value, args []Value) (Value, error)) member {
 		return member{name, methodFn(name, func(r *Runtime, args []Value) (Value, error) {
 			st, err := r.ctxState(args, kind, name)
@@ -508,3 +508,5 @@ func init() {
 		return consts, nil
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit15) }

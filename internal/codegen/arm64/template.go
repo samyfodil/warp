@@ -4,6 +4,7 @@ package arm64
 
 import (
 	"math"
+	"slices"
 
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/jitcore"
@@ -28,6 +29,8 @@ type Template struct {
 	// HostCalls is the exits of Exits that are a host function's call (mem.HdrHostCall), whose exit
 	// code names the call's continuation (Resume) for the trampoline's hook to go on at.
 	HostCalls []int
+	// Done is the exits of Exits past a Python call's return, its CALL-DONE: the callee returned.
+	Done []int
 	// Resume is where a call's or a construct's callee returns to, its call record's offset (0: no
 	// call).
 	Resume int
@@ -231,6 +234,12 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandArith, jitcore.Ops(a, b, c, uint8(op-bytecode.OpAdd)))
 	case bytecode.OpMod:
 		t.call(jitcore.HandArith, jitcore.Ops(a, b, c, 6))
+	case bytecode.OpPow:
+		// The kernel answers in out slot 0.
+		ok := t.enter(jitcore.HandPow, jitcore.Ops(a, b, c, 0))
+		t.handoff()
+		t.a.patchBUncond(ok, len(t.a.buf))
+		t.outSlotTo(a)
 	case bytecode.OpBitAnd, bytecode.OpBitOr, bytecode.OpBitXor, bytecode.OpShl, bytecode.OpShr, bytecode.OpUShr:
 		// Two Numbers whose truncations fit an int64, as the kernel takes them, inline; anything else
 		// through the kernel.
@@ -301,7 +310,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.emit32(csetCond(regFwdPayload, fpCond[op-bytecode.OpLt]))
 		t.boolResult(a)
 		t.edge(EdgeToNext)
-		t.a.patchCbz(slow, len(t.a.buf))
+		t.coldFrom([]int{slow}) // a CBZ keeps its offset as a B.cond does
 		if op == bytecode.OpLt || op == bytecode.OpLte {
 			t.call(jitcore.HandCompare, jitcore.Ops(a, b, c, uint8(op-bytecode.OpLt)))
 		} else {
@@ -317,7 +326,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.edge(EdgeToTarget)
 		t.a.patchBCond(holds, len(t.a.buf))
 		t.edge(EdgeToNext)
-		t.a.patchCbz(slow, len(t.a.buf))
+		t.coldFrom([]int{slow}) // a CBZ keeps its offset as a B.cond does
 		if op == bytecode.OpJumpIfNotLt || op == bytecode.OpJumpIfNotLte {
 			t.call(jitcore.HandCompare, jitcore.Ops(0, b, c, 2|uint8(op-bytecode.OpJumpIfNotLt)))
 		} else {
@@ -351,7 +360,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.a.patchBUncond(toStore, len(t.a.buf))
 		t.boolResult(a)
 		t.edge(EdgeToNext)
-		t.a.patchBCond(slow, len(t.a.buf))
+		t.coldFrom([]int{slow})
 		t.call(jitcore.HandTruthy, jitcore.Ops(a, b, 0, 1))
 		t.fwdTail(a)
 	case bytecode.OpEq, bytecode.OpNeq:
@@ -501,7 +510,9 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.barrierFree(b, &slow)
 			t.storeBoxLive(b, c&1 == 0, &slow)
 		}
-		t.patchAll(slow)
+		if len(slow) > 0 {
+			t.coldFrom(slow)
+		}
 		t.call(jitcore.HandSetUpval, jitcore.Ops(b, fnObj, a, 0))
 	case bytecode.OpLoadUpvals:
 		// The running closure's upvalue array, its ref the payload of a Number; 0 when it has none.
@@ -551,7 +562,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		slow = append(slow, len(t.a.buf))
 		t.a.emit32(0x34000000 | 9) // cbz w9
 		t.ctxResult(a)
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		t.handoff()
 	case bytecode.OpLoadClosureCtx:
 		// The running closure's context, through its function cell; none hands off.
@@ -567,13 +578,15 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.a.emit32(0x34000000 | 9) // cbz w9
 		}
 		t.ctxResult(a)
-		t.patchAll(slow)
+		t.coldFrom(slow)
 		t.handoff()
 	case bytecode.OpCall:
 		if t.site.Callee != 0 {
 			t.recordCallee(b, t.site.Callee)
 		}
 		t.callFn(a, b, c)
+	case bytecode.OpCallSpread:
+		t.callVia(jitcore.HandCallSpread, a, b, c)
 	case bytecode.OpStrCharCodeAt, bytecode.OpArrayPush, bytecode.OpIsArray, bytecode.OpIsInteger,
 		bytecode.OpIsFinite, bytecode.OpIsNaN, bytecode.OpMathFloor, bytecode.OpMathCeil, bytecode.OpMathTrunc,
 		bytecode.OpMathAbs, bytecode.OpMathSqrt, bytecode.OpMathRound:
@@ -623,6 +636,15 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		}
 		t.a.movImm64(11, uint64(t.slot(this)))
 		t.call(jitcore.HandSuperCall, jitcore.Ops(a, b, c, 0))
+		t.superBind(a, this)
+	case bytecode.OpSuperCallSpread:
+		// d as OpSuperCall's; the arguments copied from slot a+1 on, at most c of them.
+		if d == 0 {
+			t.handoff()
+			break
+		}
+		t.a.movImm64(11, uint64(t.slot(this)))
+		t.call(jitcore.HandSuperCallSpread, jitcore.Ops(a, b, c, 0))
 		t.superBind(a, this)
 	case bytecode.OpSpread:
 		t.call(jitcore.HandObjSpread, jitcore.Ops(a, b, c, 0))
@@ -711,7 +733,10 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.fwdTail(a)
 	case bytecode.OpStrCall:
 		t.ldrConstRef(15, u.GlobalCache) // the global box cache cell's ref
-		t.call(jitcore.HandStrCall, jitcore.Ops(a, b, c, 0))
+		ok := t.enter(jitcore.HandStrCall, jitcore.Ops(a, b, c, 0))
+		t.handoff()
+		t.a.patchBUncond(ok, len(t.a.buf))
+		t.outSlotTo(a)
 	case bytecode.OpSetGlobal, bytecode.OpSetGlobalLex:
 		// An assignment (c 1); a define or a hoist hands off.
 		if c != 1 {
@@ -901,24 +926,30 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 			t.handoff()
 		}
 	}
-	if t.far {
+	if t.a.far {
 		return Template{}, false
+	}
+	if len(t.later) > 0 {
+		t.edge(EdgeToNext) // the next instruction, from the end of the code before, cold or not
+		t.coldTail()
 	}
 	t.t.Code = t.a.buf
 	return t.t, true
 }
 
 type tmpl struct {
-	a   asm
-	t   Template
-	far bool // a slot past tmplMaxSlot was addressed inline
-	sw  []caseBranch
+	a  asm
+	t  Template
+	sw []caseBranch
 	// indirect is a kernel entered through the table at HdrJitCore, for code placed out of a B's
 	// reach of the kernels; kernels is the kernel Bs of the function being linked, the template's
 	// code at kbase in it (TemplateBuf.KernelsAt).
 	indirect bool
-	kernels  []KernelRef
-	kbase    int32
+	// inline has the Python templates count inline in place of calling the shared kernels, for an
+	// instruction in a loop, whose call and return would run every iteration (TemplateBuf.SetInline).
+	inline  bool
+	kernels []KernelRef
+	kbase   int32
 	// site is the recording site the next template is (TemplateBuf.SiteTemplate), zero for none.
 	site Site
 	// ic is the base of the next property template's own inline cache entry (TemplateBuf.SetIC), 0
@@ -943,9 +974,13 @@ type tmpl struct {
 	fwdOut, fwdBool bool
 	reload          int
 	// cold, when it is not 0, is where the template's cold part starts, the code only its slow paths
-	// run, and coldRefs the B.conds that jump to it, its only way in (coldFrom, TemplateBuf.Cold).
+	// run, and coldRefs the branches between it and the rest (coldFrom, TemplateBuf.Cold).
 	cold     int
 	coldRefs []int
+	// later is the blocks outOfLine left for the cold part.
+	later []coldBlock
+	// done is whether the exits being written are a Python call's CALL-DONE (Template.Done).
+	done bool
 	// deaths is the temporaries a Python template lets go of after its instruction (PyTemplate), and
 	// pyLoose those of them it counts one fewer (pyDeathsCheck).
 	deaths, pyLoose []uint16
@@ -957,6 +992,8 @@ type tmpl struct {
 	// pySite is the cache entry of a subscript, a store to one or a membership test
 	// (PySubscrTemplate), or of a keyword call (PyCallKwTemplate), 0 for none.
 	pySite uint32
+	// pyKw is a keyword call's count of keywords, the last arguments (PyCallKwTemplate).
+	pyKw uint16
 	// pyInPlace is whether the op is an in-place one (+= on a list extends it).
 	pyInPlace bool
 	// pyCalls is whether a subscript's template may call its container's __getitem__ (PySubscrTemplate),
@@ -964,9 +1001,15 @@ type tmpl struct {
 	// instruction, records; pySpecial is the slots such a call copies to its callee's parameters, the
 	// method at pySpecialOff in its class's plan, pySpecialName, when not 0, the interned key of a str
 	// it passes after them, and pyName the name of an attribute load's attribute (0: unknown).
-	pyCalls       bool
-	pyPC          uint32
-	pySpecial     []uint16
+	pyCalls   bool
+	pyPC      uint32
+	pySpecial []uint16
+	// pyBound is a call template's call of a bound method of a Python function: self, from the method,
+	// counted one more, is the first parameter and the function the record's.
+	pyBound bool
+	// pyGoEntry is a Go entry's way in (PyGoEntry), whose arguments Go still holds: a *args tuple
+	// made of them would not be their last holder, as CPython's is, so such a callee is left to Go.
+	pyGoEntry     bool
 	pySpecialOff  uint32
 	pySpecialName uint32
 	pyName        uint32
@@ -1389,12 +1432,82 @@ func (t *tmpl) patchAll(sites []int) {
 	}
 }
 
-// coldFrom starts the template's cold part here, the B.conds at slow its only way in, and points them
-// to it (TemplateBuf.Cold). The code before it must end in an unconditional branch and reach nothing
-// past it but through slow; nothing in the part may branch back before it.
+// coldFrom starts the template's cold part here, unless it has started, the B.conds at slow its way in,
+// and points them to it (TemplateBuf.Cold). The code before it must end in an unconditional branch.
 func (t *tmpl) coldFrom(slow []int) {
-	t.cold, t.coldRefs = len(t.a.buf), append(t.coldRefs[:0], slow...)
+	if t.cold == 0 {
+		t.cold = len(t.a.buf)
+	}
 	t.patchAll(slow)
+}
+
+// pyColdFrom is coldFrom of a Python template's slow branches.
+func (t *tmpl) pyColdFrom(s *pySlow) {
+	if t.cold == 0 {
+		t.cold = len(t.a.buf)
+	}
+	t.pyLand(s)
+}
+
+// A coldBlock is code outOfLine leaves for the cold part, which the branches of sites enter, and the
+// Python state it is written with.
+type coldBlock struct {
+	sites                pySlow
+	emit                 func()
+	deaths, loose, check []uint16
+	done                 bool
+}
+
+// outOfLine leaves emit's code, which the branches of sites enter and which ends in a branch or an
+// exit, for the template's cold part (coldTail): V8's deferred code.
+func (t *tmpl) outOfLine(sites pySlow, emit func()) {
+	sites = pySlow{slices.Clone(sites.conds), slices.Clone(sites.cbs), slices.Clone(sites.tbs)}
+	t.later = append(t.later, coldBlock{sites, emit, t.deaths, slices.Clone(t.pyLoose), slices.Clone(t.pyCheck), t.done})
+}
+
+// coldTail starts the cold part here, unless it has started, past the unconditional branch the code
+// before ends in, and places in it the blocks outOfLine left, those they leave included.
+func (t *tmpl) coldTail() {
+	if t.cold == 0 {
+		t.cold = len(t.a.buf)
+	}
+	for i := 0; i < len(t.later); i++ {
+		c := t.later[i]
+		d, l, k, done := t.deaths, t.pyLoose, t.pyCheck, t.done
+		t.deaths, t.pyLoose, t.pyCheck, t.done = c.deaths, c.loose, c.check, c.done
+		t.pyLand(&c.sites)
+		c.emit()
+		t.deaths, t.pyLoose, t.pyCheck, t.done = d, l, k, done
+	}
+	t.later = t.later[:0]
+}
+
+// finish ends a Python template: the blocks outOfLine left go to its cold part, past a branch to the
+// next instruction when the cold part has not started.
+func (t *tmpl) finish() {
+	if len(t.later) > 0 {
+		if t.cold == 0 {
+			t.edge(EdgeToNext)
+		}
+		t.coldTail()
+	}
+	t.t.Code = t.a.buf
+}
+
+// jmpTo branches to label, code the template has placed.
+func (t *tmpl) jmpTo(label int) { t.a.patchBUncond(t.a.bUncond(), label) }
+
+// patchTo points the branches of s to label.
+func (t *tmpl) patchTo(s *pySlow, label int) {
+	for _, at := range s.conds {
+		t.a.patchBCond(at, label)
+	}
+	for _, at := range s.cbs {
+		t.a.patchCbz(at, label)
+	}
+	for _, at := range s.tbs {
+		t.a.patchTbz(at, label)
+	}
 }
 
 // cset is CSET X r, NE when neq else EQ: the flags of a comparison as a Boolean payload.
@@ -1418,7 +1531,7 @@ func boolBit(neq bool) uint16 {
 
 // slot is window register r's displacement from X0.
 func (t *tmpl) slot(r uint16) uint32 {
-	t.far = t.far || r >= tmplMaxSlot
+	t.a.far = t.a.far || r >= tmplMaxSlot
 	return uint32(r) * 16
 }
 
@@ -1467,6 +1580,9 @@ func HandoffTemplate() Template {
 // handoff is the exit that steps the instruction on the bytecode tier.
 func (t *tmpl) handoff() {
 	t.t.Exits = append(t.t.Exits, len(t.a.buf))
+	if t.done {
+		t.t.Done = append(t.t.Done, len(t.a.buf))
+	}
 	t.a.movImm64Full(0, 0)
 	t.a.ret()
 }
@@ -1517,7 +1633,8 @@ func (t *tmpl) storeKind(s uint32, kind uint16) {
 // X30, which must still name the code that entered the native code.
 func (t *tmpl) call(k jitcore.HandKernel, ops uint64) {
 	ok := t.enter(k, ops)
-	if k == jitcore.HandCall || k == jitcore.HandConstruct || k == jitcore.HandSuperCall {
+	if k == jitcore.HandCall || k == jitcore.HandCallSpread || k == jitcore.HandConstruct || k == jitcore.HandSuperCall ||
+		k == jitcore.HandSuperCallSpread {
 		t.t.Resume = ok // the B the callee's return stub comes back to
 	}
 	t.handoff()
@@ -1554,16 +1671,26 @@ func (t *tmpl) enter(k jitcore.HandKernel, ops uint64) int {
 // callFn calls the function in slot base+1 with this in slot base and the argc slots after it, its
 // result into slot dst, which it leaves in the forward registers.
 func (t *tmpl) callFn(dst, base, argc uint16) {
+	t.callVia(jitcore.HandCall, dst, base, argc)
+}
+
+// callVia is callFn by kernel k: HandCall, or HandCallSpread, whose arguments are the elements of the
+// array in slot base+2 and which has no cache.
+func (t *tmpl) callVia(k jitcore.HandKernel, dst, base, argc uint16) {
 	t.t.Edges = append(t.t.Edges, TemplateEdge{Off: len(t.a.buf), Kind: EdgeSite})
 	t.a.movz(14, 0, 0)
 	t.a.movk(14, 0, 1)
 	t.a.movk(14, dst, 2)
-	t.a.movz(15, uint16(t.callSite), 0) // x15: the cache (0: none)
-	if t.callSite != 0 {
-		t.a.movk(15, uint16(t.callSite>>16), 1)
+	site := t.callSite
+	if k != jitcore.HandCall {
+		site = 0
+	}
+	t.a.movz(15, uint16(site), 0) // x15: the cache (0: none)
+	if site != 0 {
+		t.a.movk(15, uint16(site>>16), 1)
 		t.siteJump(base)
 	}
-	ok := t.enter(jitcore.HandCall, jitcore.Ops(dst, base, argc, 0))
+	ok := t.enter(k, jitcore.Ops(dst, base, argc, 0))
 	t.t.Resume = ok // the B the callee's return stub comes back to
 	t.handoff()
 	if t.ftail {
@@ -1724,7 +1851,7 @@ func (t *tmpl) concat(dst, base uint16, segs []uint16) (Template, bool) {
 	t.a.movImm64(4, packed[1])
 	t.call(jitcore.HandConcatTemplate, jitcore.Ops(dst, 0, base, uint8(len(segs)-1)))
 	t.t.Code = t.a.buf
-	return t.t, !t.far
+	return t.t, !t.a.far
 }
 
 // EmitBirth is MAKEFUNC's or MAKECLOSURE's template for function birth b into slot a in a unit u:
@@ -1772,7 +1899,7 @@ func (t *tmpl) birth(a uint16, b Birth, u jitcore.Unit) (Template, bool) {
 	}
 	if len(b.Captures) == 0 {
 		t.t.Code = t.a.buf
-		return t.t, !t.far
+		return t.t, !t.a.far
 	}
 	// X9: the birth; X10 its address. The upvalue array after the FuncCell, and the FuncCell's ref to it.
 	up := uint32(birthObjTotal + birthCellTotal)
@@ -1821,24 +1948,24 @@ func (t *tmpl) birth(a uint16, b Birth, u jitcore.Unit) (Template, bool) {
 		}
 	}
 	t.t.Code = t.a.buf
-	return t.t, !t.far
+	return t.t, !t.a.far
 }
 
 // strAt stores X r at [X n + d], d a multiple of 8.
 func (t *tmpl) strAt(r, n byte, d uint32) {
-	t.far = t.far || d/8 > 0xFFF
+	t.a.far = t.a.far || d/8 > 0xFFF
 	t.a.emit32(0xF9000000 | d/8<<10 | uint32(n)<<5 | uint32(r))
 }
 
 // strWAt stores W r at [X n + d], d a multiple of 4.
 func (t *tmpl) strWAt(r, n byte, d uint32) {
-	t.far = t.far || d/4 > 0xFFF
+	t.a.far = t.a.far || d/4 > 0xFFF
 	t.a.emit32(0xB9000000 | d/4<<10 | uint32(n)<<5 | uint32(r))
 }
 
 // ldrWAt loads W r from [X n + d], d a multiple of 4.
 func (t *tmpl) ldrWAt(r, n byte, d uint32) {
-	t.far = t.far || d/4 > 0xFFF
+	t.a.far = t.a.far || d/4 > 0xFFF
 	t.a.emit32(0xB9400000 | d/4<<10 | uint32(n)<<5 | uint32(r))
 }
 
@@ -1927,7 +2054,7 @@ func (t *tmpl) switchChain(disc, temp uint16, values []int16) (Template, bool) {
 		t.patchCases(i)
 		t.edge(EdgeToTarget)
 	}
-	if t.far || len(t.a.buf) >= 1<<20 {
+	if t.a.far || len(t.a.buf) >= 1<<20 {
 		return Template{}, false
 	}
 	t.t.Code = t.a.buf
@@ -1960,16 +2087,18 @@ type TemplateBuf struct{ t tmpl }
 
 func (b *TemplateBuf) reset() *tmpl {
 	b.t.a.buf = b.t.a.buf[:0]
+	b.t.a.rel = b.t.a.rel[:0]
 	b.t.t = Template{Edges: b.t.t.Edges[:0], Exits: b.t.t.Exits[:0], Owed: b.t.t.Owed[:0], Returns: b.t.t.Returns[:0],
-		HostCalls: b.t.t.HostCalls[:0]}
+		HostCalls: b.t.t.HostCalls[:0], Done: b.t.t.Done[:0]}
 	b.t.owe = false
 	b.t.pySite = 0
+	b.t.pyKw = 0
 	b.t.pyCalls, b.t.pySpecialName, b.t.pyName = false, 0, 0
-	b.t.far = false
+	b.t.a.far = false
 	b.t.sw = b.t.sw[:0]
 	b.t.fin, b.t.fbool, b.t.ftail = 0, false, false
 	b.t.fwdOut, b.t.fwdBool, b.t.reload = false, false, 0
-	b.t.cold, b.t.coldRefs = 0, b.t.coldRefs[:0]
+	b.t.cold, b.t.coldRefs, b.t.later, b.t.done = 0, b.t.coldRefs[:0], b.t.later[:0], false
 	return &b.t
 }
 
@@ -1977,11 +2106,29 @@ func (b *TemplateBuf) reset() *tmpl {
 // to it: the linker may place the part, the code from there to the template's end, apart from the
 // rest, out of the way of the code the instructions run (docs/84). The code before the part ends in
 // an unconditional branch, so nothing falls into it; the part's end goes on to the next instruction.
-func (b *TemplateBuf) Cold() (int, []int) { return b.t.cold, b.t.coldRefs }
+func (b *TemplateBuf) Cold() (int, []int) {
+	t := &b.t
+	if t.cold == 0 {
+		return 0, nil
+	}
+	t.coldRefs = t.coldRefs[:0]
+	for _, at := range t.a.rel {
+		if target := BranchTarget(t.a.buf, at); (at < t.cold) != (target < t.cold) && !slices.Contains(t.coldRefs, at) {
+			t.coldRefs = append(t.coldRefs, at)
+		}
+	}
+	return t.cold, t.coldRefs
+}
 
 // SetIndirect has b's templates enter kernels through the kernel table (on) or by a B their
 // placement sets (off, the default).
 func (b *TemplateBuf) SetIndirect(on bool) { b.t.indirect = on }
+
+// SetInline has b's Python templates count inline (on) or in the shared kernels (off, the default).
+func (b *TemplateBuf) SetInline(on bool) { b.t.inline = on }
+
+// shared reports whether t calls the shared Python kernels: entered directly and not inline.
+func (t *tmpl) shared() bool { return !t.indirect && !t.inline }
 
 // SetIC gives b's property templates (GETPROP, SETPROP) the inline cache entry whose base is entry, its
 // fields past a cell header from there; 0, the default, is the name's entry in the per-name cell.

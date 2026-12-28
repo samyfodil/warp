@@ -92,7 +92,9 @@ type Linker struct {
 	fwdIns   []FwdIn
 	counts   []CountCheck
 	fixes    []fix
-	intrs    []int // branches to the interrupt stub
+	intrs    []intrBranch
+	tramps   []int // jumps to the interrupt stub, for branches that cannot reach it
+	intrDone int   // intrs before it branch to a jump of tramps
 	covered  []bool
 	depths   []int32
 	work     []seed
@@ -142,7 +144,7 @@ type Linker struct {
 // jump over it, once islandSpan of their code or of its own has gathered, and after the rest of the
 // code (placeIsland). What it holds is counted from its start: fixes, handoffs, the kernel jumps in it
 // (indexes of TemplateBuf.Kernels), and each part's start and instruction; jumps is the branches to it
-// from the rest. since is where the code stood when the last island was placed, and placed every part
+// from the rest, and backs its branches back to the rest. since is where the code stood when the last island was placed, and placed every part
 // placed so far and each island's end (Linked.ColdOffs, ColdPCs).
 type island struct {
 	code     []byte
@@ -152,14 +154,11 @@ type island struct {
 	offs     []int32
 	pcs      []int32
 	jumps    []coldJump
+	backs    []coldJump
+	sites    []coldSite
 	since    int
 	placed   struct{ offs, pcs []int32 }
 }
-
-// islandSpan is the most code the instructions run between islands, and the most an island gathers
-// before it is placed: a slow path stays a few pages at most from its fast path, and in a branch's
-// reach (arm64's B.cond: 1 MiB).
-const islandSpan = 4 << 10
 
 // due reports whether the island is to be placed where the code ends at end.
 func (in *island) due(end int) bool {
@@ -175,19 +174,27 @@ type islandHandoff struct {
 // A coldJump is the branch at at, in the code before the island, to its offset to.
 type coldJump struct{ at, to int32 }
 
+// A coldSite is a call's site word at at (EdgeSite), naming its continuation at to: each an offset in
+// the island when its isl flag is set, else in the code.
+type coldSite struct {
+	at, to       int32
+	atIsl, toIsl bool
+}
+
 // reset empties the island, which the code of a link starts at since.
 func (in *island) reset(since int) {
 	in.code, in.fixes, in.handoffs, in.kernels = in.code[:0], in.fixes[:0], in.handoffs[:0], in.kernels[:0]
-	in.offs, in.pcs, in.jumps = in.offs[:0], in.pcs[:0], in.jumps[:0]
+	in.offs, in.pcs, in.jumps, in.backs, in.sites = in.offs[:0], in.pcs[:0], in.jumps[:0], in.backs[:0], in.sites[:0]
 	in.since, in.placed.offs, in.placed.pcs = since, in.placed.offs[:0], in.placed.pcs[:0]
 }
 
 // coldPart is where template t of a split link, reloading a forwarded result at reload, starts its
 // cold part (TemplateBuf.Cold), 0 to link it whole: a template that marks none, has an exit before it
-// or reloads there, or resumes a call.
+// or reloads there, calls the host, or resumes a call (but in Python's, which keep a call's pc in its
+// record, and do not count).
 func (k *Linker) coldPart(t *template, reload int) int {
 	cold, _ := k.tb.Cold()
-	if cold == 0 || t.Resume != 0 || len(t.HostCalls) != 0 || reload != 0 && reload < cold {
+	if cold == 0 || (t.Resume != 0 || len(t.HostCalls) != 0) && (k.at.art.Lang != bytecode.LangPy || k.counting) || reload != 0 && reload < cold {
 		return 0
 	}
 	for _, x := range t.Exits {
@@ -206,6 +213,19 @@ func (k *Linker) linkSplit(l *Linked, t *template, pc int, op bytecode.Op, cold,
 	hot := t.Code[:cold]
 	for _, e := range t.Edges {
 		switch {
+		case e.Kind == edgeSite:
+			s := coldSite{at: int32(e.Off), to: int32(t.Resume), atIsl: e.Off >= cold, toIsl: t.Resume >= cold}
+			if s.atIsl {
+				s.at += int32(cb - cold)
+			} else {
+				s.at += int32(base)
+			}
+			if s.toIsl {
+				s.to += int32(cb - cold)
+			} else {
+				s.to += int32(base)
+			}
+			in.sites = append(in.sites, s)
 		case e.Off >= cold:
 			in.fixes = append(in.fixes, fix{at: int32(cb + e.Off - cold), kind: e.Kind, pc: int32(pc)})
 		case e.Kind == edgeToNext && e.Off == cold-len(nextJmp)+nextJmpEdge:
@@ -217,7 +237,13 @@ func (k *Linker) linkSplit(l *Linked, t *template, pc int, op bytecode.Op, cold,
 	l.Code = append(l.Code, hot...)
 	_, refs := k.tb.Cold()
 	for _, r := range refs {
-		in.jumps = append(in.jumps, coldJump{at: int32(base + r), to: int32(cb)})
+		to := coldTarget(t.Code, r)
+		if r < cold {
+			in.jumps = append(in.jumps, coldJump{at: int32(base + r), to: int32(cb + to - cold)})
+		} else {
+			// Back to the code before the part, or to the next instruction's past the dropped jump.
+			in.backs = append(in.backs, coldJump{at: int32(cb + r - cold), to: int32(base + min(to, len(hot)))})
+		}
 	}
 	in.offs, in.pcs = append(in.offs, int32(cb)), append(in.pcs, int32(pc))
 	in.code = append(in.code, t.Code[cold:]...)
@@ -226,9 +252,16 @@ func (k *Linker) linkSplit(l *Linked, t *template, pc int, op bytecode.Op, cold,
 	for _, x := range t.Exits {
 		h := islandHandoff{Handoff: Handoff{At: cb + x - cold, SourcePC: uint32(pc), Owed: slices.Contains(t.Owed, x),
 			Return: slices.Contains(t.Returns, x)}}
-		h.Call = !h.Owed && op == bytecode.OpCall
+		h.Call = !h.Owed && (op == bytecode.OpCall || op == bytecode.OpCallSpread || slices.Contains(t.Done, x))
 		if reload > 0 {
 			h.NextOff, h.reload = int32(cb+reload-cold), true
+		}
+		if slices.Contains(t.HostCalls, x) {
+			if t.Resume >= cold {
+				h.NextOff, h.reload = int32(cb+t.Resume-cold), true
+			} else {
+				h.NextOff = int32(base + t.Resume)
+			}
 		}
 		in.handoffs = append(in.handoffs, h)
 	}
@@ -255,6 +288,20 @@ func (k *Linker) placeIsland(l *Linked) bool {
 		}
 	}
 	l.Code = append(l.Code, in.code...)
+	for _, j := range in.backs {
+		if !patchCold(l.Code, int(at+j.at), int(j.to)) {
+			return false
+		}
+	}
+	for _, s := range in.sites {
+		if s.atIsl {
+			s.at += at
+		}
+		if s.toIsl {
+			s.to += at
+		}
+		patchSite(l.Code, int(s.at), uint32(s.to))
+	}
 	for _, f := range in.fixes {
 		f.at += at
 		k.fixes = append(k.fixes, f)
@@ -275,7 +322,7 @@ func (k *Linker) placeIsland(l *Linked) bool {
 	}
 	in.placed.offs, in.placed.pcs = append(in.placed.offs, int32(len(l.Code))), append(in.placed.pcs, -1)
 	in.code, in.fixes, in.handoffs, in.kernels = in.code[:0], in.fixes[:0], in.handoffs[:0], in.kernels[:0]
-	in.offs, in.pcs, in.jumps = in.offs[:0], in.pcs[:0], in.jumps[:0]
+	in.offs, in.pcs, in.jumps, in.backs, in.sites = in.offs[:0], in.pcs[:0], in.jumps[:0], in.backs[:0], in.sites[:0]
 	in.since = len(l.Code)
 	return true
 }
@@ -416,10 +463,31 @@ func (k *Linker) check(l *Linked, c baselineCheck) {
 		patchWord(l.Code, at+c.Yield, uint64(yieldExitFlag)|uint64(len(l.Yields)))
 		l.Yields = append(l.Yields, at+len(c.Code))
 	}
-	k.intrs = append(k.intrs, at+c.Intr)
+	k.intrs = append(k.intrs, intrBranch{at: at + c.Intr, via: -1})
 	if c.Count != 0 {
 		k.counts = append(k.counts, CountCheck{At: int32(at + c.Count), End: int32(at + len(c.Code))})
 	}
+}
+
+// An intrBranch is a check's branch at code offset at to the interrupt stub, or to the jump to it
+// tramps[via] when via is not -1.
+type intrBranch struct{ at, via int }
+
+// intrFar reports whether code ending at end is half an interrupt branch's reach past the first
+// branch no jump to the stub serves yet.
+func (k *Linker) intrFar(end int) bool {
+	return k.intrDone < len(k.intrs) && end-k.intrs[k.intrDone].at >= intrReach/2
+}
+
+// placeTramp appends a jump to the interrupt stub, patched at the end of the link, for the interrupt
+// branches since the last one.
+func (k *Linker) placeTramp(l *Linked) {
+	for i := k.intrDone; i < len(k.intrs); i++ {
+		k.intrs[i].via = len(k.tramps)
+	}
+	k.intrDone = len(k.intrs)
+	k.tramps = append(k.tramps, len(l.Code))
+	l.Code = append(l.Code, nextJmp[:]...)
 }
 
 // Link links function fi of art, function self of the VM's table, with a Linker of its own.
@@ -451,6 +519,7 @@ func (k *Linker) Trim() {
 	k.counts = trim(k.counts)
 	k.fixes = trim(k.fixes)
 	k.intrs = trim(k.intrs)
+	k.tramps = trim(k.tramps)
 	k.covered = trim(k.covered)
 	k.depths = trim(k.depths)
 	k.work = trim(k.work)
@@ -512,13 +581,14 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 		l.Yields = append(l.Yields, prefix.Yields...)
 	}
 	k.handoffs, k.fixes, k.intrs, k.fwdIns, k.counts = k.handoffs[:0], k.fixes[:0], k.intrs[:0], k.fwdIns[:0], k.counts[:0]
+	k.tramps, k.intrDone = k.tramps[:0], 0
 	k.tb.DropKernels(0)
 	k.isl.reset(len(l.Code))
 	k.targetsMade = false
 	py := art.Lang == bytecode.LangPy
 	// Templates' cold parts go to islands in a baseline link, not a tier-2 one or a recording body
-	// (which other code jumps into at its baseline offsets alone) nor Python's.
-	split := prefix == nil && k.hot == nil && k.recording == 0 && !py && !k.unsplit
+	// (which other code jumps into at its baseline offsets alone).
+	split := prefix == nil && k.hot == nil && k.recording == 0 && !k.unsplit
 	var covered []bool
 	if !py {
 		covered = k.coveredInstrs(body)
@@ -532,12 +602,22 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 	}
 	k.check(l, entry)
 	if py {
-		closure := -1
-		if fi < len(art.PyFuncs) && art.PyFuncs[fi].Frees != 0 {
-			closure = int(art.PyFuncs[fi].ClosureReg)
+		closure, params := -1, fn.NumParams
+		if fi < len(art.PyFuncs) {
+			pf := &art.PyFuncs[fi]
+			if pf.Frees != 0 {
+				closure = int(pf.ClosureReg)
+			}
+			if !pf.VarArgs && !pf.VarKw {
+				// A call template fills the keyword-only parameters too (py/runtime fnCall.kwonly).
+				params += pf.KwOnly
+			} else if pf.VarArgs && !pf.VarKw && pf.KwOnly == 0 {
+				// And the *args tuple's register (mem.FnTabFlagPyVarArgs).
+				params++
+			}
 		}
 		l.PyEntry = int32(len(l.Code))
-		l.Code = append(l.Code, k.tb.PyCallEntry(fn.NumParams, fn.NumRegs, closure)...)
+		l.Code = append(l.Code, k.tb.PyCallEntry(params, fn.NumRegs, closure)...)
 	}
 	k.at = instrAt{art: art, fn: &art.Funcs[fi], fi: fi, self: self, body: body, covered: covered, unit: unitOf(art)}
 	// Results are forwarded in registers (forwarded), but not in a tier-2 relink or a recording body;
@@ -554,6 +634,12 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 			if !k.placeIsland(l) {
 				return k.linkUnsplit(art, fi, self, prefix, plain)
 			}
+		}
+		if pc > 0 && pc >= chainEnd && pc >= strEnd && k.intrFar(len(l.Code)) {
+			// A jump to the interrupt stub for the branches before it, the code jumping over it.
+			k.fixes = append(k.fixes, fix{at: int32(len(l.Code) + nextJmpEdge), kind: edgeToNext, pc: int32(pc - 1)})
+			l.Code = append(l.Code, nextJmp[:]...)
+			k.placeTramp(l)
 		}
 		off[pc] = int32(len(l.Code))
 		if pc < chainEnd {
@@ -620,9 +706,9 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 			l.CallResumes = append(l.CallResumes, PCRange{Off: int32(base + t.Resume), PC: int32(pc)})
 		}
 		for _, x := range t.Exits {
-			// A Python call's exits past its continuation are its CALL-DONE: the callee returned.
+			// A Python call's CALL-DONE exits (Template.Done): the callee returned.
 			h := Handoff{At: base + x, SourcePC: uint32(pc), Owed: slices.Contains(t.Owed, x), Return: slices.Contains(t.Returns, x)}
-			h.Call = !h.Owed && (op == bytecode.OpCall || py && t.Resume > 0 && x > t.Resume)
+			h.Call = !h.Owed && (op == bytecode.OpCall || op == bytecode.OpCallSpread || slices.Contains(t.Done, x))
 			if reload > 0 {
 				h.NextOff = int32(base + reload) // the reload of a forwarded result
 			}
@@ -686,15 +772,24 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 		}
 		patchHandoff(l.Code, h.At, h.SourcePC, h.NextOff, h.Call, h.Owed, h.Return)
 	}
+	for _, at := range k.tramps {
+		patchEdge(l.Code, at+nextJmpEdge, int(stubBase)+intrStub)
+	}
+	for _, b := range k.intrs {
+		to := int(stubBase) + intrStub
+		if b.via >= 0 {
+			to = k.tramps[b.via]
+		}
+		if !patchIntr(l.Code, b.at, to) {
+			return nil, fmt.Errorf("function %d: an interrupt branch %d bytes before its target", fi, to-b.at)
+		}
+	}
 	l.Handoffs = k.handoffs
 	k.code = l.Code
 	if n >= reserveFrom {
 		k.linked.instrs += n
 		k.linked.code += len(l.Code)
 		k.linked.handoffs += len(l.Handoffs)
-	}
-	for _, at := range k.intrs {
-		patchIntr(l.Code, at, int(stubBase)+intrStub)
 	}
 	for _, f := range k.fixes {
 		var dst int32
@@ -798,7 +893,7 @@ func (k *Linker) instrTemplate(pc int, op bytecode.Op, a, b, c uint16) bool {
 				b = 1
 				c, d = jitcore.ParkOperands(fn.Entry+uint32(pc+1)*bytecode.InstrSize, 0)
 			}
-		case bytecode.OpSuperCall:
+		case bytecode.OpSuperCall, bytecode.OpSuperCallSpread:
 			// The super call's kernel binds this in the frame alone: none of a field initializer, a box
 			// arrows share this through, or an environment a direct eval binds it in.
 			if fn.DerivedCtor && fn.FieldInit == 0 && fn.DerivedThisBoxReg == 0 && fn.EnvRole == bytecode.EnvNone && !fn.TopLevelEval {

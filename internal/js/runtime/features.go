@@ -5,6 +5,7 @@ import (
 
 	"github.com/samyfodil/warp/internal/ast"
 	"github.com/samyfodil/warp/internal/fdlibm"
+	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/parser"
 	"github.com/samyfodil/warp/internal/regexp2"
 	"github.com/samyfodil/warp/internal/value"
@@ -115,6 +116,11 @@ func (vm *VM) featureOn(f Feature) bool { return vm.disabled&f == 0 }
 
 // pow is x**y as the VM computes it, Math.pow's and the ** operator's.
 func (vm *VM) pow(x, y float64) float64 {
+	// ** in machine code runs the MathPow kernel, which hands off until the math table is pinned;
+	// a pin that fails leaves it handing off.
+	if vm.mem.ReadUint64(mem.HdrMathTab) == 0 {
+		vm.mem.PinTable(value.TagHandlers, fdlibm.Table(), mem.HdrMathTab)
+	}
 	if vm.featureOn(FeatureStdMathPow) {
 		return value.Pow(x, y)
 	}

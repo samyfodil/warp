@@ -80,10 +80,7 @@ func arraySlice(b *kbuild.B) {
 		})
 	})
 	b.If(b.Zero(dense.Get()), generic)
-	b.If(b.Ne(st.phase, b.Const(arrSpecies)), func() {
-		b.Callback(coreout.CallArraySpecies, b.Const(arrSpecies), length, arrUndefined(b), arrUndefined(b))
-	})
-	b.If(b.Zero(b.CallAnswer().Payload), generic)
+	arrSpeciesPlain(b, obj, st.phase, length, generic)
 	d := newArrayFmt(b, count, value.ElemFmtPacked)
 	holey := b.Var(b.Const(0))
 	i := b.Var(b.Const(0))
@@ -673,11 +670,31 @@ func arrayFlat(b *kbuild.B) {
 	total := arrFlatCount(b, e, v.fmt, n, pos.Get(), true, arrayProto, idxFree, ok)
 	b.If(b.Zero(ok.Get()), generic)
 	b.If(b.GtU(total, b.Const(value.MaxDenseElems)), generic)
-	b.If(b.Ne(st.phase, b.Const(arrSpecies)), func() {
-		b.Callback(coreout.CallArraySpecies, b.Const(arrSpecies), length, arrUndefined(b), arrUndefined(b))
-	})
-	b.If(b.Zero(b.CallAnswer().Payload), generic)
+	arrSpeciesPlain(b, obj, st.phase, length, generic)
 	d := newArrayFmt(b, total, value.ElemFmtHoley)
 	arrFlatCopy(b, e, v.fmt, n, pos.Get(), d, b.Const(0), true)
 	b.AnswerKind(value.KindObject, b.Sub(d, b.Const(exoObjTotal)))
+}
+
+// arrSpeciesPlain goes on when ArraySpeciesCreate of the array obj makes a plain array, which the
+// realm's Array species protector proves in place for an array with no own properties over
+// %Array.prototype%, and CallArraySpecies otherwise; it is generic when the species is another.
+func arrSpeciesPlain(b *kbuild.B, obj, phase, length kbuild.V, generic func()) {
+	b.If(b.NotC(arrSpeciesProven(b, obj)), func() {
+		b.If(b.Ne(phase, b.Const(arrSpecies)), func() {
+			b.Callback(coreout.CallArraySpecies, b.Const(arrSpecies), length, arrUndefined(b), arrUndefined(b))
+		})
+		b.If(b.Zero(b.CallAnswer().Payload), generic)
+	})
+}
+
+// arrSpeciesProven is whether the realm's Array species protector stands and the array obj has no own
+// properties over %Array.prototype%: ArraySpeciesCreate of it makes a plain array with no code run.
+func arrSpeciesProven(b *kbuild.B, obj kbuild.V) kbuild.C {
+	ok := b.Var(b.Const(0))
+	b.If(b.NonZero(b.Load32(realmSlot(b, value.RealmArraySpeciesSlot, b.Const(0)), cellBody)), func() {
+		b.If(b.And2(b.Eq(b.Load32(obj, cellBody+value.ObjProtoOff), b.Load32(b.Const(0), mem.HdrArrayProto)),
+			b.Zero(b.Load32(obj, cellBody+value.ObjCountOff))), func() { ok.Set(b.Const(1)) })
+	})
+	return b.NonZero(ok.Get())
 }

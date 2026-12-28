@@ -42,8 +42,12 @@ func (t *tmpl) pyMove(a, b uint16, pool bool) bool {
 	// deaths, as the interpreter's slot write and loop do.
 	var last []int
 	t.pyAliveDecRef(11, 8, 9, 2, &last)
+	// The moved source is unbound with its reference let go of: pyRelease may still leave the deaths
+	// to Go at an owed exit, which would let go of it again.
 	if moved {
 		t.pyDecRef(12, 13, 9)
+		t.storeImm(slot(b), 0)
+		t.storeImm(slot(b)+payloadOff, 0)
 	}
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
@@ -58,6 +62,8 @@ func (t *tmpl) pyMove(a, b uint16, pool bool) bool {
 			t.pyLoadReg(12, slot(b))
 			t.pyLoadReg(13, slot(b)+payloadOff)
 			t.pyDecRef(12, 13, 9)
+			t.storeImm(slot(b), 0)
+			t.storeImm(slot(b)+payloadOff, 0)
 		}
 	}
 	t.pyDropOwed(then)
@@ -165,17 +171,16 @@ func (b *TemplateBuf) PyProgGlobalTemplate(x uint16, deaths []uint16, at, site, 
 	}
 	t.pyLoadReg(pcR11, slot(x))
 	t.pyLoadReg(pcR8, slot(x)+payloadOff)
-	t.pyDecRefCheck(pcR11, pcR8, pcR9, &slow)
-	t.pyIncRef(pcR12, pcR13, pcR9, &slow)
-	t.pyStoreReg(pcR12, slot(x))
-	t.pyStoreReg(pcR13, slot(x)+payloadOff)
-	t.pyDecRef(pcR11, pcR8, pcR9)
+	t.pySwapCounts(pcR11, pcR8, pcR9, &slow, func() {
+		t.pyStoreReg(pcR12, slot(x))
+		t.pyStoreReg(pcR13, slot(x)+payloadOff)
+	})
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
 	t.patchAll(slow)
 	t.handoff()
 	t.deaths = nil
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }

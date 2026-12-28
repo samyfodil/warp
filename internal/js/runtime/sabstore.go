@@ -243,6 +243,7 @@ func (vm *VM) sabReconcile() {
 // as long as another VM holds it. There is no finalizer backstop: a VM dropped without Close leaks its
 // stores (never a stale read). Idempotent.
 func (vm *VM) Close() {
+	vm.saveProfiles()           // before the arena and its counters go
 	vm.StopCPUProfile()         // its ticker preempts the memory's runner until stopped
 	vm.closeInterrupts()        // so does a waiting RequestInterrupt's
 	vm.SetDeadline(time.Time{}) // an armed timer's callback holds vm until it fires

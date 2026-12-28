@@ -61,10 +61,10 @@ func (t *tmpl) pyBoxWrite(a uint16, s *pySlow) {
 
 func (t *tmpl) pyBoxDone() (Template, bool) {
 	t.deaths = nil
-	if t.far {
+	if t.a.far {
 		return Template{}, false
 	}
-	t.t.Code = t.a.buf
+	t.finish()
 	return t.t, true
 }
 

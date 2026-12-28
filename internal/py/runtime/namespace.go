@@ -55,7 +55,7 @@ func (r *Runtime) isNamespace(v Value) bool {
 	return err == nil && ok
 }
 
-func init() {
+func lazyInit46() {
 	add := func(name string, id int) { namespaceMembers = append(namespaceMembers, member{name, id}) }
 	add("__init__", methodKw("__init__", func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 		if len(args) > 1 {
@@ -131,3 +131,5 @@ func init() {
 		return r.newTuple([]Value{r.classOf(args[0]), empty, d})
 	}))
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit46) }

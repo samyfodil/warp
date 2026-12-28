@@ -99,7 +99,7 @@ func (r *Runtime) chowner() (hostos.Chowner, bool) {
 	return c, ok
 }
 
-func init() {
+func lazyInit62() {
 	posixKw("chown", []string{"path", "uid", "gid", "dir_fd", "follow_symlinks"}, func(r *Runtime, args []Value, kw map[string]Value) (Value, error) {
 		p := newPathT("chown", "path", false, have("HAVE_FCHOWN"))
 		if err := r.pathArgs(args, kw, p); err != nil {
@@ -269,3 +269,5 @@ func init() {
 		return None, nil
 	})
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit62) }

@@ -798,7 +798,7 @@ var (
 	tbSetters  = map[string]int{}
 )
 
-func init() {
+func lazyInit104() {
 	if len(tbAttrs[tbFrame]) != frRegs || tbAttrs[tbFrame][fLocals] != "f_locals" || tbAttrs[tbFrame][fTraceOpcodes] != "f_trace_opcodes" ||
 		tbAttrs[tbTraceback][tbFrameF] != "tb_frame" || tbAttrs[tbTraceback][tbLinenoF] != "tb_lineno" {
 		panic("py: the record fields are out of step with tbAttrs")
@@ -937,7 +937,7 @@ func frameClear(r *Runtime, args []Value) (Value, error) {
 // of the same function with the fields given.
 var codeMembers []member
 
-func init() {
+func lazyInit105() {
 	codeMembers = []member{{"replace", methodKw("replace", codeReplace)},
 		{"co_positions", methodFn("co_positions", codePositions)}, {"co_lines", methodFn("co_lines", codeLines)}}
 }
@@ -1332,6 +1332,9 @@ func (r *Runtime) reportUncaught(pe *PyError) {
 	if r.opts.Err == nil {
 		return
 	}
+	// The hook and the report run code, where pe, which nothing counts, stays alive.
+	held := r.fly(pe)
+	defer r.landed(held)
 	if pe.Type == "SystemExit" {
 		if _, msg, _ := r.ExitCode(pe); msg != "" {
 			fmt.Fprintln(r.opts.Err, msg)
@@ -1363,6 +1366,10 @@ func (r *Runtime) FormatException(err error) string {
 	if !ok {
 		return err.Error() + "\n"
 	}
+	// The report runs code (str() of each exception in the chain, notes), where the exception,
+	// which nothing counts, stays alive.
+	held := r.fly(pe)
+	defer r.landed(held)
 	var sb strings.Builder
 	if pe.Exc.Kind != model.KExc && pe.Args != nil {
 		// The line is the str() of its arguments; when that fails the Go message stands.
@@ -1517,7 +1524,7 @@ func (r *Runtime) str(v Value) string {
 	return s
 }
 
-func init() {
+func lazyInit106() {
 	excInfo := func(r *Runtime) (Value, error) {
 		h := r.handledException()
 		if h.Kind != model.KExc {
@@ -1765,3 +1772,5 @@ func (r *Runtime) writeStderr(text string) {
 		fmt.Fprint(r.opts.Err, text)
 	}
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit104, lazyInit105, lazyInit106) }

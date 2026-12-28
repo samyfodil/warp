@@ -227,90 +227,112 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 856(DI)
 	LEAQ ·handPromiseResolve(SB), AX
 	MOVQ AX, 864(DI)
-	LEAQ ·handArraySplice(SB), AX
-	MOVQ AX, 872(DI)
 	LEAQ ·handEncodeURIComponent(SB), AX
-	MOVQ AX, 880(DI)
+	MOVQ AX, 872(DI)
 	LEAQ ·handLastIndexOf(SB), AX
-	MOVQ AX, 888(DI)
+	MOVQ AX, 880(DI)
 	LEAQ ·handStrToUpper(SB), AX
-	MOVQ AX, 896(DI)
+	MOVQ AX, 888(DI)
 	LEAQ ·handBoxLocals(SB), AX
-	MOVQ AX, 904(DI)
+	MOVQ AX, 896(DI)
 	LEAQ ·handFieldBits(SB), AX
-	MOVQ AX, 912(DI)
+	MOVQ AX, 904(DI)
 	LEAQ ·handStreamStarted(SB), AX
-	MOVQ AX, 920(DI)
+	MOVQ AX, 912(DI)
 	LEAQ ·handWritableStarted(SB), AX
-	MOVQ AX, 928(DI)
+	MOVQ AX, 920(DI)
 	LEAQ ·handSinkWrote(SB), AX
-	MOVQ AX, 936(DI)
+	MOVQ AX, 928(DI)
 	LEAQ ·handPromiseCtor(SB), AX
-	MOVQ AX, 944(DI)
+	MOVQ AX, 936(DI)
 	LEAQ ·handPromiseFinally(SB), AX
-	MOVQ AX, 952(DI)
+	MOVQ AX, 944(DI)
 	LEAQ ·handSlotGet(SB), AX
-	MOVQ AX, 960(DI)
+	MOVQ AX, 952(DI)
 	LEAQ ·handSlotSet(SB), AX
-	MOVQ AX, 968(DI)
+	MOVQ AX, 960(DI)
 	LEAQ ·handQueueCallback(SB), AX
-	MOVQ AX, 976(DI)
+	MOVQ AX, 968(DI)
 	LEAQ ·handPipeRead(SB), AX
-	MOVQ AX, 984(DI)
+	MOVQ AX, 976(DI)
 	LEAQ ·handQueueJob(SB), AX
-	MOVQ AX, 992(DI)
+	MOVQ AX, 984(DI)
 	LEAQ ·handSinkClosed(SB), AX
-	MOVQ AX, 1000(DI)
+	MOVQ AX, 992(DI)
 	LEAQ ·handIsInstance(SB), AX
-	MOVQ AX, 1008(DI)
+	MOVQ AX, 1000(DI)
 	LEAQ ·handGetLength(SB), AX
-	MOVQ AX, 1016(DI)
+	MOVQ AX, 1008(DI)
 	LEAQ ·handMapSize(SB), AX
-	MOVQ AX, 1024(DI)
+	MOVQ AX, 1016(DI)
 	LEAQ ·handSetSize(SB), AX
-	MOVQ AX, 1032(DI)
+	MOVQ AX, 1024(DI)
 	LEAQ ·handSetProtoObj(SB), AX
-	MOVQ AX, 1040(DI)
+	MOVQ AX, 1032(DI)
 	LEAQ ·handGetPrivate(SB), AX
-	MOVQ AX, 1048(DI)
+	MOVQ AX, 1040(DI)
 	LEAQ ·handSetPrivate(SB), AX
-	MOVQ AX, 1056(DI)
+	MOVQ AX, 1048(DI)
 	LEAQ ·handFieldGetter(SB), AX
-	MOVQ AX, 1064(DI)
+	MOVQ AX, 1056(DI)
 	LEAQ ·handFieldRead(SB), AX
-	MOVQ AX, 1072(DI)
+	MOVQ AX, 1064(DI)
 	LEAQ ·handClosureUpvalBox(SB), AX
-	MOVQ AX, 1080(DI)
+	MOVQ AX, 1072(DI)
 	LEAQ ·handListAppend(SB), AX
-	MOVQ AX, 1088(DI)
+	MOVQ AX, 1080(DI)
 	LEAQ ·handPyNewInstance(SB), AX
-	MOVQ AX, 1096(DI)
+	MOVQ AX, 1088(DI)
 	LEAQ ·handPyStrLower(SB), AX
-	MOVQ AX, 1104(DI)
+	MOVQ AX, 1096(DI)
 	LEAQ ·handPyStrUpper(SB), AX
-	MOVQ AX, 1112(DI)
+	MOVQ AX, 1104(DI)
 	LEAQ ·handSiteMiss(SB), AX
-	MOVQ AX, 1120(DI)
+	MOVQ AX, 1112(DI)
 	LEAQ ·handAddPrivate(SB), AX
-	MOVQ AX, 1128(DI)
+	MOVQ AX, 1120(DI)
 	LEAQ ·handHasPrivate(SB), AX
-	MOVQ AX, 1136(DI)
+	MOVQ AX, 1128(DI)
 	LEAQ ·handGetPrivateMethod(SB), AX
-	MOVQ AX, 1144(DI)
+	MOVQ AX, 1136(DI)
 	LEAQ ·handNewRegExp(SB), AX
-	MOVQ AX, 1152(DI)
+	MOVQ AX, 1144(DI)
 	LEAQ ·handDeleteIndex(SB), AX
-	MOVQ AX, 1160(DI)
+	MOVQ AX, 1152(DI)
 	LEAQ ·handToString(SB), AX
-	MOVQ AX, 1168(DI)
+	MOVQ AX, 1160(DI)
 	LEAQ ·handAsyncEnd(SB), AX
+	MOVQ AX, 1168(DI)
+	LEAQ ·handCallSpread(SB), AX
 	MOVQ AX, 1176(DI)
-	LEAQ ·handGenEnd(SB), AX
+	LEAQ ·handSuperCallSpread(SB), AX
 	MOVQ AX, 1184(DI)
-	LEAQ ·handGenNext(SB), AX
+	LEAQ ·handPow(SB), AX
 	MOVQ AX, 1192(DI)
-	LEAQ ·handYieldStarResume(SB), AX
+	LEAQ ·handGenEnd(SB), AX
 	MOVQ AX, 1200(DI)
+	LEAQ ·handGenNext(SB), AX
+	MOVQ AX, 1208(DI)
+	LEAQ ·handYieldStarResume(SB), AX
+	MOVQ AX, 1216(DI)
+	LEAQ ·handPyGenResume(SB), AX
+	MOVQ AX, 1224(DI)
+	LEAQ ·handPyPackArgs(SB), AX
+	MOVQ AX, 1232(DI)
+	LEAQ ·handPyCountedSwap(SB), AX
+	MOVQ AX, 1240(DI)
+	LEAQ ·handPyIncRef(SB), AX
+	MOVQ AX, 1248(DI)
+	LEAQ ·handPyAlloc(SB), AX
+	MOVQ AX, 1256(DI)
+	LEAQ ·handPyAliveRange(SB), AX
+	MOVQ AX, 1264(DI)
+	LEAQ ·handPyFillElems(SB), AX
+	MOVQ AX, 1272(DI)
+	LEAQ ·handPyDeathAlive(SB), AX
+	MOVQ AX, 1280(DI)
+	LEAQ ·handPyDeathRelease(SB), AX
+	MOVQ AX, 1288(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -1026,6 +1048,34 @@ hit:
 	MOVL key, const_hkMegaKey(SI)(u*1); \
 	MOVL shape, (SI)(u*1); \
 skip:
+// handPow: OpPow (hand.go's HandPow), the MathPow kernel entered as handToString enters its own, its
+// two arguments copied from slots b and c to R8+32 and R8+48, R8 past the stack pointer.
+TEXT ·handPow(SB), NOSPLIT|NOFRAME, $0-0
+	SLOTS
+	CMPQ (DI)(R8*1), $const_hkKindNumber
+	JNE  handoff
+	CMPQ (DI)(R9*1), $const_hkKindNumber
+	JNE  handoff
+	MOVQ const_hkStackSP(SI), R12
+	LEAQ (const_hkFrameHeader+64)(R12), R13
+	CMPQ R13, const_hkStackLimit(SI)
+	JHI  handoff
+	LEAQ const_hkFrameHeader(SI)(R12*1), R12
+	SUBQ DI, R12
+	MOVOU (DI)(R8*1), X0
+	MOVOU X0, 32(DI)(R12*1)
+	MOVOU (DI)(R9*1), X0
+	MOVOU X0, 48(DI)(R12*1)
+	MOVQ R12, R8
+	ANDQ $0xFFFF, CX
+	MOVQ $2, R9
+	SHLQ $32, R9
+	ORQ  R9, CX
+	MOVQ const_hkJitCore(SI), R9
+	MOVQ (const_hkGenMathPow*8)(R9), R9
+	JMP  R9
+handoff:
+	HANDOFF
 
 // handArith: R[a] = R[b] op R[c] for two Numbers, op + - * / % by the selector (0-3, 6), or R[b] + 1
 // (4) or R[b] - 1 (5) for a Number, NaN canonical. A Boolean, undefined or null is its Number
@@ -3312,6 +3362,8 @@ host:
 	SHRL $const_hkNativeShift, R9
 	TESTL R9, R9
 	JEQ  hostexit
+	CMPL R9, $(const_hkHandGenNext+1)
+	JEQ  gennext
 	CMPL R9, $const_hkNumHand
 	JLS  hostkernel
 	MOVQ AX, const_hkScratch0(SI)
@@ -3323,6 +3375,10 @@ hostkernel:
 	MOVQ const_hkJitCore(SI), R9
 	MOVQ -8(R9)(AX*8), R9
 	JMP  R9
+gennext:
+	MOVQ AX, const_hkScratch0(SI)
+	MOVQ CX, const_hkScratch1(SI)
+	JMP  ·handGenNextHost(SB)
 hostexit:
 	MOVQ AX, const_hkScratch0(SI)
 	MOVQ CX, const_hkScratch1(SI)
@@ -7218,6 +7274,7 @@ derived:
 	MOVQ $0, 8(DI)(R8*1)
 	MOVOU (DI)(R8*1), X2
 	MOVOU 16(DI)(R8*1), X3
+	MOVOU X3, X5
 	BTSQ $48, CX
 	BTSQ $50, CX
 	JMP  ·handCallJS(SB)
@@ -8603,6 +8660,91 @@ handoff:
 
 #include "asynccall_amd64.h"
 #include "gencall_amd64.h"
+#include "pygen_amd64.h"
+
+// handCallSpread: OpCallSpread (hand.go's HandCallSpread). R8: slot b's displacement, R9 the
+// elements, BX their count, AX the copy's end, R13 the count left.
+TEXT ·handCallSpread(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ CX, R8
+	SHRQ $16, R8
+	ANDQ $0xFFFF, R8
+	SHLQ $4, R8
+	CMPQ 32(DI)(R8*1), $const_hkKindObject
+	JNE  handoff
+	MOVL 40(DI)(R8*1), R9
+	MOVL const_hkObjInt(SI)(R9*1), R9
+	TESTL R9, R9
+	JEQ  handoff
+	CMPB (SI)(R9*1), $const_hkTagElements
+	JNE  handoff
+	MOVL const_hkElemLength(SI)(R9*1), BX
+	CMPL BX, const_hkElemCap(SI)(R9*1)
+	JHI  handoff
+	MOVQ CX, AX
+	SHRQ $32, AX
+	ANDQ $0xFFFF, AX
+	CMPQ BX, AX
+	JHI  handoff
+	MOVOU (DI)(R8*1), X0
+	MOVOU X0, 48(DI)(R8*1)
+	MOVOU 16(DI)(R8*1), X0
+	MOVOU X0, 64(DI)(R8*1)
+	LEAQ const_hkElemCellBase(SI)(R9*1), R9
+	LEAQ 80(DI)(R8*1), AX
+	MOVQ BX, R13
+	MOVBLZX const_hkElemFmt-const_hkElemCellBase(R9), R12
+	CMPQ R12, $const_hkElemFmtHoley
+	JLS  copy
+	CMPQ R12, $const_hkElemFmtDouble
+	JEQ  dcopy
+	CMPQ R12, $const_hkElemFmtInt32
+	JNE  handoff
+icopy:
+	TESTQ R13, R13
+	JEQ  call
+	CVTSQ2SD 8(R9), X0
+	MOVQ $const_hkKindNumber, (AX)
+	MOVSD X0, 8(AX)
+	ADDQ $8, R9
+	ADDQ $16, AX
+	DECQ R13
+	JMP  icopy
+dcopy:
+	TESTQ R13, R13
+	JEQ  call
+	MOVQ 8(R9), R12
+	MOVQ $const_hkKindNumber, (AX)
+	MOVQ R12, 8(AX)
+	ADDQ $8, R9
+	ADDQ $16, AX
+	DECQ R13
+	JMP  dcopy
+copy:
+	TESTQ R13, R13
+	JEQ  call
+	MOVQ (R9), R12
+	CMPQ R12, $const_hkKindMissing
+	JEQ  handoff
+	CMPQ R12, $const_hkKindElemDesc
+	JEQ  handoff
+	MOVOU (R9), X0
+	MOVOU X0, (AX)
+	ADDQ $16, R9
+	ADDQ $16, AX
+	DECQ R13
+	JMP  copy
+call:
+	ANDQ $0xFFFF, CX
+	SHRQ $4, R8
+	ADDQ $3, R8
+	SHLQ $16, R8
+	ORQ  R8, CX
+	SHLQ $32, BX
+	ORQ  BX, CX
+	XORL R12, R12
+	JMP  ·handCall(SB)
+handoff:
+	HANDOFF
 
 // handCallJS: the call of the JavaScript function in X3 with this in X2 and the c arguments from
 // R8+32 (a displacement from the window), as handCall's JS arm makes it: the forwarding builtins'
@@ -8846,7 +8988,7 @@ meta:
 	MOVQ const_hkScratch2(SI), R10
 	MOVQ R10, 24(SI)(CX*1)
 	MOVOU X1, 32(SI)(CX*1)
-	// An unbound this is a derived constructor's construct: new.target, the function, in the slot
+	// An unbound this is a derived constructor's construct: new.target (X5), in the slot
 	// past it, which a frame of four metadata slots has.
 	CMPQ const_hkScratch1(SI), $const_hkKindMissing
 	JNE  nont
@@ -8854,7 +8996,7 @@ meta:
 	SUBL const_hkFnTabMeta(R9), R10
 	CMPL R10, $(const_hkFrameHeader+64)
 	JCS  nont
-	MOVOU X1, 48(SI)(CX*1)
+	MOVOU X5, 48(SI)(CX*1)
 nont:
 	// An arguments.length-only callee's arguments register holds the count; a rest parameter's
 	// register its array, bumped last, so the cursor less its two cells.
@@ -13032,8 +13174,6 @@ TEXT ·handStrCall(SB), NOSPLIT|NOFRAME, $0-0
 	SHRQ $16, R9
 	ANDQ $0xFFFF, R9
 	SHLQ $4, R9
-	CMPQ (DI)(R9*1), $const_hkKindString
-	JNE  handoff
 	MOVQ CX, R10
 	SHRQ $32, R10
 	ANDQ $0xFFFF, R10
@@ -13062,10 +13202,14 @@ binding:
 	SHRL $const_hkNativeShift, AX
 	CMPL AX, $(const_hkHandStringCall+1)
 	JNE  handoff
+	CMPQ (DI)(R9*1), $const_hkKindString
+	JNE  other
 	MOVOU (DI)(R9*1), X0
-	SLOTA
-	MOVOU X0, (DI)(R10*1)
+	OUTSLOT(R10)
+	MOVOU X0, (R10)
 	JMP  R11
+other:
+	JMP  ·handToString(SB)
 handoff:
 	HANDOFF
 
@@ -13230,6 +13374,89 @@ refill:
 handoff:
 	HANDOFF
 
+// handSuperCallSpread: OpSuperCallSpread (hand.go's HandSuperCallSpread), R10 the derived
+// constructor's this slot's displacement, kept for handSuperCall. R8: slot b's displacement, then
+// slot a+1's; R9 the elements, BX their count, AX the copy's end, R13 the count left.
+TEXT ·handSuperCallSpread(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ CX, R8
+	SHRQ $16, R8
+	ANDQ $0xFFFF, R8
+	SHLQ $4, R8
+	CMPQ (DI)(R8*1), $const_hkKindObject
+	JNE  handoff
+	MOVL 8(DI)(R8*1), R9
+	MOVL const_hkObjInt(SI)(R9*1), R9
+	TESTL R9, R9
+	JEQ  handoff
+	CMPB (SI)(R9*1), $const_hkTagElements
+	JNE  handoff
+	MOVL const_hkElemLength(SI)(R9*1), BX
+	CMPL BX, const_hkElemCap(SI)(R9*1)
+	JHI  handoff
+	MOVQ CX, AX
+	SHRQ $32, AX
+	ANDQ $0xFFFF, AX
+	CMPQ BX, AX
+	JHI  handoff
+	MOVQ CX, R8
+	ANDQ $0xFFFF, R8
+	INCQ R8
+	SHLQ $4, R8
+	LEAQ const_hkElemCellBase(SI)(R9*1), R9
+	LEAQ (DI)(R8*1), AX
+	MOVQ BX, R13
+	MOVBLZX const_hkElemFmt-const_hkElemCellBase(R9), R12
+	CMPQ R12, $const_hkElemFmtHoley
+	JLS  copy
+	CMPQ R12, $const_hkElemFmtDouble
+	JEQ  dcopy
+	CMPQ R12, $const_hkElemFmtInt32
+	JNE  handoff
+icopy:
+	TESTQ R13, R13
+	JEQ  call
+	CVTSQ2SD 8(R9), X0
+	MOVQ $const_hkKindNumber, (AX)
+	MOVSD X0, 8(AX)
+	ADDQ $8, R9
+	ADDQ $16, AX
+	DECQ R13
+	JMP  icopy
+dcopy:
+	TESTQ R13, R13
+	JEQ  call
+	MOVQ 8(R9), R12
+	MOVQ $const_hkKindNumber, (AX)
+	MOVQ R12, 8(AX)
+	ADDQ $8, R9
+	ADDQ $16, AX
+	DECQ R13
+	JMP  dcopy
+copy:
+	TESTQ R13, R13
+	JEQ  call
+	MOVQ (R9), R12
+	CMPQ R12, $const_hkKindMissing
+	JEQ  handoff
+	CMPQ R12, $const_hkKindElemDesc
+	JEQ  handoff
+	MOVOU (R9), X0
+	MOVOU X0, (AX)
+	ADDQ $16, R9
+	ADDQ $16, AX
+	DECQ R13
+	JMP  copy
+call:
+	ANDQ $0xFFFF, CX
+	SHRQ $4, R8
+	SHLQ $16, R8
+	ORQ  R8, CX
+	SHLQ $32, BX
+	ORQ  BX, CX
+	JMP  ·handSuperCall(SB)
+handoff:
+	HANDOFF
+
 // handSuperCall: super(R[b], ..., R[b+c-1]) into slot a (HandSuperCall), R10 the displacement of the
 // derived constructor's this slot: hand_arm64.s's handSuperCall, the arguments R8+32 past the window.
 TEXT ·handSuperCall(SB), NOSPLIT|NOFRAME, $0-0
@@ -13289,6 +13516,9 @@ protofound:
 	ADDQ SI, R9
 	CMPQ (R9), $0
 	JEQ  handoff
+	MOVL const_hkObjInt(SI)(R12*1), AX
+	TESTL $const_hkDerivedEnter, const_hkFuncFlags(SI)(AX*1)
+	JNE  sderived
 	TESTL $const_hkFnPlainCtor, const_hkFnTabFlags(R9)
 	JEQ  handoff
 	// AX: the instance, as handNewObject births one.
@@ -13358,6 +13588,31 @@ sshaped:
 	SHLQ $4, R8
 	SUBQ $32, R8
 	BTSQ $48, CX
+	JMP  ·handCallJS(SB)
+sderived:
+	// A derived super-constructor of the running realm, entered with this unbound as handConstruct
+	// enters one, new.target the frame's (X5, for handCallJS's frame).
+	MOVBLZX const_hkFnTabFlags+1(R9), AX
+	CMPB AL, const_hkRealm(SI)
+	JNE  handoff
+	MOVOU 32(DI)(R10*1), X5
+	MOVQ CX, R9
+	ANDQ $0xFFFF, R9
+	SHLQ $4, R9
+	MOVQ $const_hkKindMissing, (DI)(R9*1)
+	MOVQ $0, 8(DI)(R9*1)
+	MOVOU (DI)(R9*1), X2
+	MOVQ $const_hkKindFunction, R13
+	MOVQ R13, X3
+	MOVQ R12, X4
+	PUNPCKLQDQ X4, X3
+	MOVQ CX, R8
+	SHRQ $16, R8
+	ANDQ $0xFFFF, R8
+	SHLQ $4, R8
+	SUBQ $32, R8
+	BTSQ $48, CX
+	BTSQ $50, CX
 	JMP  ·handCallJS(SB)
 host:
 	MOVL const_hkFuncFlags(SI)(AX*1), AX
@@ -15186,226 +15441,6 @@ refill:
 handoff:
 	HANDOFF
 
-// SPLICEREF leaves the array slice fold's ref i (bytecode.SliceRef*), a Number in slot i of the data
-// elements cell at offset R9, in r.
-#define SPLICEREF(i, r) \
-	CVTTSD2SQ (const_hkElemSlots+8+16*i)(SI)(R9*1), r
-
-// handArraySplice: Array.prototype.splice(start[, deleteCount]) (hand_arm64.s's handArraySplice). AX:
-// the receiver, then its elements cell; BX the length, R12 the start, R13 the count removed; R10 the
-// start's slot address; X0 keeps the receiver's prototype, the removed array's.
-TEXT ·handArraySplice(SB), NOSPLIT|NOFRAME, $0-0
-	MOVQ CX, BX
-	SHRQ $32, BX
-	ANDQ $0xFFFF, BX
-	TESTQ BX, BX
-	JEQ  handoff
-	CMPQ BX, $2
-	JHI  handoff
-	MOVQ BX, X1
-	FASTDATA(R9, 8)
-	CMPQ (DI)(R8*1), $const_hkKindObject
-	JNE  handoff
-	MOVL 8(DI)(R8*1), AX
-	CMPL const_hkObjCount(SI)(AX*1), $0
-	JNE  handoff
-	MOVL const_hkObjProto(SI)(AX*1), CX
-	SPLICEREF(1, R10)
-	CMPQ CX, R10
-	JNE  handoff
-	MOVQ CX, X0
-	// S1-S3.
-	SPLICEREF(3, R10)
-	TESTQ R10, R10
-	JEQ  handoff
-	MOVL const_hkProbeName(SI)(R10*1), CX
-	SPLICEREF(4, R12)
-	CMPQ CX, R12
-	JNE  handoff
-	TESTL $const_hkSpeciesBad, const_hkProbeFlags(SI)(R10*1)
-	JNE  handoff
-	CMPQ const_hkProbeValue(SI)(R10*1), $const_hkKindFunction
-	JNE  handoff
-	MOVL const_hkProbeValue+8(SI)(R10*1), CX
-	SPLICEREF(2, R12)
-	CMPQ CX, R12
-	JNE  handoff
-	// S4-S6.
-	SPLICEREF(5, R10)
-	TESTQ R10, R10
-	JEQ  handoff
-	MOVL const_hkProbeName(SI)(R10*1), CX
-	SPLICEREF(6, R12)
-	CMPQ CX, R12
-	JNE  handoff
-	MOVL const_hkProbeFlags(SI)(R10*1), CX
-	ANDL $const_hkSpeciesBad, CX
-	CMPL CX, $const_hkPropAccessor
-	JNE  handoff
-	MOVL const_hkProbeValue+8(SI)(R10*1), CX
-	CMPQ const_hkAccGetter(SI)(CX*1), $const_hkKindFunction
-	JNE  handoff
-	MOVL const_hkAccGetter+8(SI)(CX*1), CX
-	SPLICEREF(7, R12)
-	CMPQ CX, R12
-	JNE  handoff
-	// The receiver's elements.
-	MOVL const_hkObjInt(SI)(AX*1), AX
-	TESTL AX, AX
-	JEQ  handoff
-	CMPB (SI)(AX*1), $const_hkTagElements
-	JNE  handoff
-	MOVBLZX const_hkElemFmt(SI)(AX*1), CX
-	TESTL $const_hkElemStride8, CX
-	JNE  handoff
-	TESTL $const_hkArrayLenRO, const_hkElemFlags(SI)(AX*1)
-	JNE  handoff
-	MOVL const_hkElemLength(SI)(AX*1), BX
-	CMPL BX, const_hkElemCap(SI)(AX*1)
-	JHI  handoff
-	CMPQ BX, $(const_hkScanMax>>4)
-	JHI  handoff
-	CMPQ 32(DI)(R8*1), $0
-	JNE  handoff
-	CVTTSD2SQ 40(DI)(R8*1), R12
-	MOVQ $0x8000000000000000, CX
-	CMPQ R12, CX
-	JEQ  handoff
-	XORL CX, CX
-	TESTQ R12, R12
-	JGE  spos
-	ADDQ BX, R12
-	CMOVQLT CX, R12
-	JMP  count
-spos:
-	CMPQ R12, BX
-	CMOVQGT BX, R12
-count:
-	MOVQ BX, R13
-	SUBQ R12, R13
-	MOVQ X1, R9
-	CMPQ R9, $1
-	JEQ  counted
-	CMPQ 48(DI)(R8*1), $0
-	JNE  handoff
-	CVTTSD2SQ 56(DI)(R8*1), R9
-	MOVQ $0x8000000000000000, R10
-	CMPQ R9, R10
-	JEQ  handoff
-	TESTQ R9, R9
-	CMOVQLT CX, R9
-	CMPQ R9, R13
-	CMOVQLT R9, R13
-counted:
-	CMPQ R13, $const_hkNewArrayMax
-	JHI  handoff
-	// R10: the start's slot; no hole or descriptor from it to the end.
-	MOVQ R12, R10
-	SHLQ $4, R10
-	LEAQ const_hkElemSlots(SI)(AX*1), R9
-	ADDQ R9, R10
-	MOVQ BX, CX
-	SUBQ R12, CX
-	MOVQ R10, R9
-scan:
-	TESTQ CX, CX
-	JEQ  scanned
-	CMPQ (R9), $const_hkKindMissing
-	JEQ  handoff
-	CMPQ (R9), $const_hkKindElemDesc
-	JEQ  handoff
-	ADDQ $16, R9
-	DECQ CX
-	JMP  scan
-scanned:
-	// X2: the tail's count; CX the removed array's elements cell's size; R8 the array (kept in X1), R9
-	// its elements cell.
-	MOVQ BX, CX
-	SUBQ R12, CX
-	SUBQ R13, CX
-	MOVQ CX, X2
-	MOVQ R13, CX
-	SHLQ $4, CX
-	ADDQ $const_hkElemCellBase, CX
-rebump:
-	MOVQ const_hkHeapNext(SI), R8
-	LEAQ const_hkExoObjTotal(R8), R9
-	LEAQ (R9)(CX*1), R12
-	CMPQ R12, const_hkHeapLimit(SI)
-	JHI  refill
-	MOVQ R12, const_hkHeapNext(SI)
-	MOVQ R8, X1
-	LEAQ (SI)(R8*1), R12
-	MOVQ $const_hkExoObjHeader, R8
-	MOVQ R8, (R12)
-	MOVQ $0, 8(R12)
-	MOVQ $0, 16(R12)
-	MOVQ $0, 24(R12)
-	MOVQ $0, const_hkEntriesStart(R12)
-	MOVQ X0, R8
-	MOVL R8, const_hkObjProto(R12)
-	MOVL R9, const_hkObjInt(R12)
-	LEAQ (SI)(R9*1), R12
-	SHLQ $32, CX
-	ORQ  $const_hkTagElements, CX
-	TESTQ R13, R13
-	JEQ  header
-	ORQ  $(const_hkElemFmtHoley<<24), CX
-header:
-	MOVQ CX, (R12)
-	MOVQ R13, CX
-	SHLQ $32, CX
-	ORQ  R13, CX
-	MOVQ CX, 8(R12)
-	MOVQ $0, 16(R12)
-	ADDQ $const_hkElemSlots, R12
-	// The removed slots: R9 reads from the start's slot, R12 writes.
-	MOVQ R10, R9
-	MOVQ R13, CX
-rcopy:
-	TESTQ CX, CX
-	JEQ  shift
-	MOVOU (R9), X0
-	MOVOU X0, (R12)
-	ADDQ $16, R9
-	ADDQ $16, R12
-	DECQ CX
-	JMP  rcopy
-shift:
-	// The rest down over them: R9 reads on, R10 writes from the start's slot; then holes.
-	MOVQ X2, CX
-mcopy:
-	TESTQ CX, CX
-	JEQ  holes
-	MOVOU (R9), X0
-	MOVOU X0, (R10)
-	ADDQ $16, R9
-	ADDQ $16, R10
-	DECQ CX
-	JMP  mcopy
-holes:
-	MOVQ R13, CX
-hloop:
-	TESTQ CX, CX
-	JEQ  length
-	MOVQ $const_hkKindMissing, (R10)
-	MOVQ $0, 8(R10)
-	ADDQ $16, R10
-	DECQ CX
-	JMP  hloop
-length:
-	SUBQ R13, BX
-	MOVL BX, const_hkElemLength(SI)(AX*1)
-	OUTSLOT(R9)
-	MOVQ $const_hkKindObject, (R9)
-	MOVQ X1, R8
-	MOVQ R8, 8(R9)
-	JMP  R11
-refill:
-	REFILL(rebump)
-handoff:
-	HANDOFF
-
 // handEncodeURIComponent: encodeURIComponent(s) with nothing to escape (hand_arm64.s's
 // handEncodeURIComponent). R10, R12: the unreserved bytes' maps; R9 the bytes left, AX the next.
 TEXT ·handEncodeURIComponent(SB), NOSPLIT|NOFRAME, $0-0
@@ -16777,12 +16812,14 @@ handoff:
 // plan's bytes off its free list or out of the allocation buffer, as the templates' allocations take
 // one, its prefix word holding two references (the call's slot b and __init__'s self), the plan's
 // mold copied into it, its class counted once more (the instance holds two references to it, slot b's
-// passing to it), and its birth logged. R10 is then the instance. A full births log, allocation off
-// and a full buffer hand off. It uses AX, CX, R9, R12, R13 and X0.
+// passing to it), and its birth logged, and, when the plan names slot values, their tuple, the block's
+// rest, named by the instance and its birth logged. R10 is then the instance. A full births log,
+// allocation off and a full buffer hand off. It uses AX, CX, R9, R12, R13 and X0.
 TEXT ·handPyNewInstance(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ const_hkBirthLog(SI), AX
 	MOVQ AX, CX
 	SHRQ $32, CX
+	INCL CX
 	MOVL AX, R9
 	CMPL CX, const_hkBirthLogRoom(SI)(R9*1)
 	JAE  handoff
@@ -16843,12 +16880,115 @@ classed:
 	MOVQ AX, CX
 	SHRQ $32, CX
 	MOVL AX, R9
-	LEAQ (R9)(CX*4), R9
-	MOVL R12, (SI)(R9*1)
+	LEAQ (R9)(CX*4), R13
+	MOVL R12, (SI)(R13*1)
 	MOVQ $0x100000000, R9
 	ADDQ R9, AX
+	MOVL const_hkCtorSlots(SI)(R10*1), CX
+	TESTL CX, CX
+	JEQ  logged
+	MOVL CX, R9
+	SHRL $16, R9
+	ADDL R12, R9
+	ANDL $0xFFFF, CX
+	ADDL R12, CX
+	MOVL R9, (SI)(CX*1)
+	MOVL R9, 4(SI)(R13*1)
+	MOVQ $0x100000000, R9
+	ADDQ R9, AX
+logged:
 	MOVQ AX, const_hkBirthLog(SI)
 	MOVQ R12, R10
+	JMP  R11
+refill:
+	REFILL(buffer)
+handoff:
+	HANDOFF
+
+// handPyPackArgs: the *args tuple of a Python call (FnTabFlagPyVarArgs), R9 the callee's entry, R10
+// the window offset of the call's first argument and R12 the argument count n. More arguments than
+// the entry's P parameters make a tuple of the n-P past them, born as a call template's tuple is
+// (pyElemsBirth: one reference, its birth logged) off its class's free list or out of the allocation
+// buffer, each argument's reference moved into it and its slot emptied; the tuple takes the first
+// one's slot. n <= P, a full births log, allocation off and a full buffer hand off before any write.
+// It uses AX, CX, R9, R10, R12, R13, X0 and X1.
+TEXT ·handPyPackArgs(SB), NOSPLIT|NOFRAME, $0-0
+	MOVL const_hkFnTabParams(SI)(R9*1), R13
+	SUBL R13, R12
+	JLS  handoff
+	SHLL $4, R13
+	ADDL R13, R10
+	MOVQ const_hkBirthLog(SI), AX
+	MOVQ AX, CX
+	SHRQ $32, CX
+	MOVL AX, R9
+	CMPL CX, const_hkBirthLogRoom(SI)(R9*1)
+	JAE  handoff
+	CMPQ const_hkPrefixLimit(SI), $0
+	JEQ  handoff
+	// R9: the block's bytes, the class of its free list in CX.
+	MOVL R12, R9
+	SHLL $4, R9
+	ADDL $const_hkPyElemsBase, R9
+	MOVL R9, CX
+	SHRL $3, CX
+	CMPL CX, $const_hkFreeArenaMax
+	JHI  buffer
+	MOVL AX, R13
+	LEAQ const_hkFreeHeadsBase(R13)(CX*4), R13
+	MOVL (SI)(R13*1), CX
+	TESTL CX, CX
+	JEQ  buffer
+	MOVL const_hkFreeLink(SI)(CX*1), R12
+	MOVL R12, (SI)(R13*1)
+	MOVL AX, R13
+	ADDQ R9, const_hkFreePopped(SI)(R13*1)
+	MOVL CX, R12
+	JMP  got
+buffer:
+	MOVQ const_hkHeapNext(SI), R12
+	LEAQ (R12)(R9*1), R13
+	CMPQ R13, const_hkPrefixLimit(SI)
+	JHI  refill
+	MOVQ R13, const_hkHeapNext(SI)
+got:
+	// R12: the block, then its cell; R9 the count of items.
+	MOVQ $const_hkPyPrefixOne, R13
+	MOVQ R13, (SI)(R12*1)
+	ADDQ $const_hkCellPrefix, R12
+	LEAQ -const_hkCellPrefix(R9), R13
+	SHLQ $32, R13
+	MOVQ $const_hkPyElemsHeader, CX
+	ORQ  CX, R13
+	MOVQ R13, (SI)(R12*1)
+	SUBL $const_hkPyElemsBase, R9
+	SHRL $4, R9
+	MOVQ R9, R13
+	SHLQ $32, R13
+	ORQ  R9, R13
+	MOVQ R13, const_hkElemLength(SI)(R12*1)
+	MOVQ $0, const_hkElemFlags(SI)(R12*1)
+	MOVQ AX, CX
+	SHRQ $32, CX
+	MOVL AX, R13
+	LEAQ (R13)(CX*4), R13
+	MOVL R12, (SI)(R13*1)
+	MOVQ $0x100000000, R13
+	ADDQ R13, AX
+	MOVQ AX, const_hkBirthLog(SI)
+	LEAQ const_hkElemSlots(SI)(R12*1), R13
+	LEAQ (DI)(R10*1), CX
+	PXOR X1, X1
+move:
+	MOVOU (CX), X0
+	MOVOU X0, (R13)
+	MOVOU X1, (CX)
+	ADDQ $16, CX
+	ADDQ $16, R13
+	DECL R9
+	JNE  move
+	MOVQ $const_hkPyKTuple, (DI)(R10*1)
+	MOVQ R12, 8(DI)(R10*1)
 	JMP  R11
 refill:
 	REFILL(buffer)
@@ -17001,7 +17141,7 @@ TEXT ·handGetterKernelRet(SB), NOSPLIT|NOFRAME, $0-0
 // decline's two instructions and the 2-byte nop are HandoffLen bytes.
 TEXT ·handNativeLand(SB), NOSPLIT|NOFRAME, $0-0
 	MOVQ const_hkScratch2(SI), R11
-	JMP  ·handGoCall(SB)
+	JMP  ·handNativeDecline(SB)
 	BYTE $0x66; BYTE $0x90
 	MOVQ const_hkScratch2(SI), R11
 	JMP  R11
@@ -17012,6 +17152,237 @@ TEXT ·nativeLandKernel(SB), NOSPLIT, $0-8
 	MOVQ AX, ret+0(FP)
 	RET
 
+
+// handNativeDecline is handNativeLand's decline: a builtin kernel's call of a JavaScript function
+// (coreout.OutCallJS) machine code makes once the continuation's function is (handKernelCall); any
+// other Go makes in place (handGoCall), the run made again there from its start.
+TEXT ·handNativeDecline(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ const_hkCoreOut(SI), AX
+	CMPL AX, $const_hkOutCallJS
+	JNE  gocall
+	MOVQ $0, const_hkCoreOut(SI)
+	CMPL const_hkKernelCont(SI), $0
+	JEQ  gocall
+	JMP  ·handKernelCall(SB)
+gocall:
+	JMP  ·handGoCall(SB)
+
+// handKernelLand is where a kernel handKernelResume runs again returns, HandoffLen bytes in: its
+// answer, the run pending no more, to the call site's resume (hkScratch2); its decline, at the
+// start (handKernelDecline). The decline's two instructions and the 2-byte nop are HandoffLen bytes.
+TEXT ·handKernelLand(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ const_hkScratch2(SI), R11
+	JMP  ·handKernelDecline(SB)
+	BYTE $0x66; BYTE $0x90
+	MOVL $0, const_hkCorePending(SI)
+	MOVQ $0, const_hkCoreOut(SI)
+	MOVQ const_hkScratch2(SI), R11
+	JMP  R11
+
+// handKernelDecline is handKernelLand's decline: a JavaScript call machine code makes
+// (handKernelCall); anything else Go goes on with in place (handGoCall), running the kernel again
+// with the run's header words (mem.HdrCorePending).
+TEXT ·handKernelDecline(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ const_hkCoreOut(SI), AX
+	MOVQ $0, const_hkCoreOut(SI)
+	CMPL AX, $const_hkOutCallJS
+	JEQ  call
+	JMP  ·handGoCall(SB)
+call:
+	JMP  ·handKernelCall(SB)
+
+// handKernelCall makes a builtin kernel's call of a JavaScript function laid out in the out slots
+// (coreout.OutCallJS, AX the outcome word, the count in its high half), R11 the call site's resume:
+// a frame of the continuation's function (mem.HdrKernelCont) over them, slot 0 the builtin's
+// function cell, the pending run's word (mem.HdrCorePending, cleared while the callee runs) and the
+// count, slot CallJSOps the builtin call's operands, its record the builtin's caller and the call
+// site's resume with dst, this and the function the builtin call's, the rest of it zeroed; the
+// callee entered from it (handCallJS), returning to handKernelResume. A callee but a JavaScript
+// function's, another realm and a full stack leave the call to Go (handGoCall).
+TEXT ·handKernelCall(SB), NOSPLIT|NOFRAME, $0-0
+	SHRQ $32, AX
+	MOVQ const_hkStackSP(SI), BX
+	LEAQ const_hkFrameHeader(SI)(BX*1), R12
+	CMPQ const_hkCJFn(R12), $const_hkKindFunction
+	JNE  togo
+	MOVL const_hkCJFn+8(R12), R10
+	MOVL const_hkObjFlags(SI)(R10*1), R10
+	SHRL $const_hkFuncIDShift, R10
+	JEQ  togo
+	MOVL const_hkKernelCont(SI), R9
+	DECL R9
+	SHLQ $const_hkFnTabShift, R9
+	MOVL const_hkFnTab(SI), R10
+	ADDQ R10, R9
+	ADDQ SI, R9
+	MOVBLZX const_hkFnTabFlags+1(R9), R10
+	CMPB R10, const_hkRealm(SI)
+	JNE  togo
+	MOVL const_hkFnTabFrame(R9), R10
+	ADDQ BX, R10
+	CMPQ R10, const_hkStackLimit(SI)
+	JHI  togo
+	MOVQ R10, const_hkStackSP(SI)
+	MOVL BX, (SI)(BX*1)
+	MOVL const_hkFnTabFrame(R9), R13
+	SUBL $const_hkFrameHeader, R13
+	SHRL $4, R13
+	MOVL R13, 4(SI)(BX*1)
+	// The window past the arguments, to the frame's end, zeroed.
+	ADDQ SI, R10
+	MOVQ AX, R13
+	SHLQ $4, R13
+	LEAQ const_hkCJArgs(R12)(R13*1), R13
+	PXOR X0, X0
+zero:
+	CMPQ R13, R10
+	JCC  zeroed
+	MOVOU X0, (R13)
+	ADDQ $16, R13
+	JMP  zero
+zeroed:
+	MOVL const_hkScratch0(SI), R10
+	MOVL const_hkCorePending(SI), R13
+	ANDL $0xFFFF, R13
+	SHLQ $32, R13
+	ORQ  R13, R10
+	MOVQ AX, R13
+	SHLQ $48, R13
+	ORQ  R13, R10
+	MOVQ $0, (R12)
+	MOVQ R10, 8(R12)
+	MOVL $0, const_hkCorePending(SI)
+	MOVQ $0, const_hkCJOps(R12)
+	MOVQ const_hkScratch1(SI), R10
+	MOVQ R10, const_hkCJOps+8(R12)
+	MOVL const_hkFnTabMeta(R9), R13
+	ADDQ R12, R13
+	MOVQ const_hkCurrent(SI), CX
+	MOVQ CX, (R13)
+	SHRQ $32, CX
+	SHLQ $const_hkFnTabShift, CX
+	MOVL const_hkFnTab(SI), R10
+	ADDQ R10, CX
+	MOVQ R11, R10
+	SUBQ (SI)(CX*1), R10
+	MOVQ const_hkScratch1(SI), CX
+	ANDQ $0xFFFF, CX
+	SHLQ $32, CX
+	ORQ  CX, R10
+	MOVQ R10, 8(R13)
+	MOVOU (DI)(R8*1), X0
+	MOVOU X0, 16(R13)
+	MOVOU 16(DI)(R8*1), X0
+	MOVOU X0, 32(R13)
+	MOVL const_hkKernelCont(SI), CX
+	DECL CX
+	SHLQ $32, CX
+	ORQ  BX, CX
+	MOVQ CX, const_hkCurrent(SI)
+	MOVQ R12, DI
+	MOVL const_hkFnTabConsts(R9), DX
+	ADDQ SI, DX
+	MOVOU const_hkCJFn(DI), X3
+	MOVOU const_hkCJThis(DI), X2
+	MOVQ AX, CX
+	SHLQ $32, CX
+	MOVQ $const_hkCJThis, R8
+	MOVQ (R9), R11
+	ADDQ $const_hkHandoffLen, R11
+	JMP  ·handCallJS(SB)
+togo:
+	JMP  ·handGoCall(SB)
+
+// KCPOP pops the continuation frame whose window DI is: the builtin call's function cell, operands
+// and the call site's resume to the scratch words (hkScratch0 to hkScratch2; the resume in R11 too),
+// HdrCurrent, the window and the constant pool its caller's, CX the operands.
+#define KCPOP \
+	MOVL 8(DI), AX; \
+	MOVQ AX, const_hkScratch0(SI); \
+	MOVQ const_hkCJOps+8(DI), CX; \
+	MOVQ CX, const_hkScratch1(SI); \
+	MOVL const_hkKernelCont(SI), R9; \
+	DECL R9; \
+	SHLQ $const_hkFnTabShift, R9; \
+	MOVL const_hkFnTab(SI), R10; \
+	ADDQ R10, R9; \
+	MOVL const_hkFnTabMeta(SI)(R9*1), R10; \
+	ADDQ DI, R10; \
+	LEAQ -const_hkFrameHeader(DI), R12; \
+	SUBQ SI, R12; \
+	MOVQ R12, const_hkStackSP(SI); \
+	MOVQ (R10), AX; \
+	MOVQ AX, const_hkCurrent(SI); \
+	MOVQ 8(R10), BX; \
+	MOVL AX, R12; \
+	LEAQ const_hkFrameHeader(SI)(R12*1), DI; \
+	SHRQ $32, AX; \
+	SHLQ $const_hkFnTabShift, AX; \
+	MOVL const_hkFnTab(SI), R12; \
+	ADDQ R12, AX; \
+	MOVL const_hkFnTabConsts(SI)(AX*1), DX; \
+	ADDQ SI, DX; \
+	MOVL BX, BX; \
+	ADDQ (SI)(AX*1), BX; \
+	MOVQ BX, const_hkScratch2(SI); \
+	MOVQ BX, R11
+
+// handKernelResume is where a continuation frame's call returns, its answer in the out slot past the
+// frame: the kernel run again (coreout.InResume) with the frame's state, aux and first operand and
+// the answer, the frame popped, the run pending (mem.HdrCorePending) until it ends at
+// handKernelLand.
+TEXT ·handKernelResume(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ const_hkStackSP(SI), AX
+	MOVOU const_hkFrameHeader(SI)(AX*1), X0
+	MOVOU X0, const_hkCoreCallX(SI)
+	MOVQ const_hkCJState+8(DI), AX
+	MOVQ AX, const_hkCoreResume(SI)
+	MOVQ const_hkCJAux+8(DI), AX
+	MOVQ AX, const_hkCoreResumeAux(SI)
+	MOVOU const_hkCJFirst(DI), X0
+	MOVOU X0, const_hkCoreCallY(SI)
+	MOVL $const_hkInResume, AX
+	MOVQ AX, const_hkCoreOut(SI)
+	KCPOP
+	MOVL const_hkScratch0(SI), AX
+	MOVL const_hkFuncFlags(SI)(AX*1), R9
+	SHRL $const_hkNativeShift, R9
+	MOVL R9, const_hkCorePending(SI)
+	MOVQ CX, R8
+	SHRQ $16, R8
+	ANDQ $0xFFFF, R8
+	SHLQ $4, R8
+	LEAQ ·handKernelLand+const_hkHandoffLen(SB), R11
+	MOVQ const_hkJitCore(SI), R10
+	MOVQ -8(R10)(R9*8), R10
+	JMP  R10
+
+// handKernelHandoff is where a continuation frame's call hands off: the frame popped, the pending
+// run's word back, and the run Go's, in place (handGoCall).
+TEXT ·handKernelHandoff(SB), NOSPLIT|NOFRAME, $0-0
+	MOVL 12(DI), AX
+	ANDL $0xFFFF, AX
+	MOVL AX, const_hkCorePending(SI)
+	KCPOP
+	JMP  ·handGoCall(SB)
+
+// kernelResumeKernel is handKernelResume's address.
+TEXT ·kernelResumeKernel(SB), NOSPLIT, $0-8
+	MOVQ $·handKernelResume(SB), AX
+	MOVQ AX, ret+0(FP)
+	RET
+
+// kernelHandoffKernel is handKernelHandoff's address.
+TEXT ·kernelHandoffKernel(SB), NOSPLIT, $0-8
+	MOVQ $·handKernelHandoff(SB), AX
+	MOVQ AX, ret+0(FP)
+	RET
+
+// kernelLandKernel is handKernelLand's address.
+TEXT ·kernelLandKernel(SB), NOSPLIT, $0-8
+	MOVQ $·handKernelLand(SB), AX
+	MOVQ AX, ret+0(FP)
+	RET
 // getterKernelRetKernel is handGetterKernelRet's address.
 TEXT ·getterKernelRetKernel(SB), NOSPLIT, $0-8
 	MOVQ $·handGetterKernelRet(SB), AX
@@ -17086,4 +17457,248 @@ TEXT ·goCallKernel(SB), NOSPLIT, $0-8
 TEXT ·labRefillKernel(SB), NOSPLIT, $0-8
 	MOVQ $·labRefill(SB), AX
 	MOVQ AX, ret+0(FP)
+	RET
+
+// handPyCountedSwap: HandPyCountedSwap, entered by CALL, returning by RET. The old value is BX, R8,
+// the new one R12, R13. Uses R11.
+TEXT ·handPyCountedSwap(SB), NOSPLIT|NOFRAME, $0-0
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(BX*1)
+	JEQ  incref
+	TESTQ R8, R8
+	JEQ  incref
+	MOVQ -const_hkCellPrefix(SI)(R8*1), R11
+	TESTQ $const_hkPyRCImmortal, R11
+	JNE  incref
+	CMPQ R11, $(2*const_hkPyRCOne)
+	JCS  fail
+incref:
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R12*1)
+	JEQ  decref
+	TESTQ R13, R13
+	JEQ  decref
+	MOVQ -const_hkCellPrefix(SI)(R13*1), R11
+	TESTQ $const_hkPyRCImmortalDead, R11
+	JNE  special
+	ADDQ $const_hkPyRCOne, R11
+	MOVQ R11, -const_hkCellPrefix(SI)(R13*1)
+	JMP  decref
+special:
+	TESTQ $const_hkPyRCImmortal, R11
+	JEQ  fail
+decref:
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(BX*1)
+	JEQ  done
+	TESTQ R8, R8
+	JEQ  done
+	MOVQ -const_hkCellPrefix(SI)(R8*1), R11
+	TESTQ $const_hkPyRCImmortal, R11
+	JNE  done
+	SUBQ $const_hkPyRCOne, R11
+	MOVQ R11, -const_hkCellPrefix(SI)(R8*1)
+done:
+	XORL R11, R11
+	RET
+fail:
+	TESTQ SP, SP
+	RET
+
+// handPyIncRef: HandPyIncRef, entered by CALL, returning by RET. Uses no register.
+TEXT ·handPyIncRef(SB), NOSPLIT|NOFRAME, $0-0
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R12*1)
+	JEQ  done
+	TESTQ R13, R13
+	JEQ  done
+	TESTQ $const_hkPyRCImmortalDead, -const_hkCellPrefix(SI)(R13*1)
+	JNE  special
+	ADDQ $const_hkPyRCOne, -const_hkCellPrefix(SI)(R13*1)
+done:
+	CMPQ R13, R13
+	RET
+special:
+	TESTQ $const_hkPyRCImmortal, -const_hkCellPrefix(SI)(R13*1)
+	JNE  done
+	TESTQ SP, SP
+	RET
+
+// handPyAlloc: HandPyAlloc, entered by CALL, returning by RET.
+TEXT ·handPyAlloc(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ const_hkBirthLog(SI), AX
+	MOVQ AX, CX
+	SHRQ $32, CX
+	MOVL AX, R9
+	CMPL CX, const_hkBirthLogRoom(SI)(R9*1)
+	JAE  fail
+	CMPQ const_hkPrefixLimit(SI), $0
+	JEQ  fail
+again:
+	// R12: the bytes the buffer gives, for the blocks no free list has.
+	XORL R12, R12
+	MOVQ R10, R13
+	SHRQ $3, R13
+	CMPQ R13, $const_hkFreeArenaMin
+	JB   bufA
+	CMPQ R13, $const_hkFreeArenaMax
+	JA   bufA
+	LEAQ const_hkFreeHeadsBase(R9)(R13*4), R13
+	CMPL (SI)(R13*1), $0
+	JNE  needB
+bufA:
+	ADDQ R10, R12
+needB:
+	TESTQ R11, R11
+	JEQ  room
+	MOVQ R11, R13
+	SHRQ $3, R13
+	CMPQ R13, $const_hkFreeArenaMin
+	JB   bufB
+	CMPQ R13, $const_hkFreeArenaMax
+	JA   bufB
+	LEAQ const_hkFreeHeadsBase(R9)(R13*4), R13
+	CMPL (SI)(R13*1), $0
+	JNE  room
+bufB:
+	ADDQ R11, R12
+room:
+	ADDQ const_hkHeapNext(SI), R12
+	CMPQ R12, const_hkPrefixLimit(SI)
+	JHI  refill
+	MOVQ R10, R13
+	SHRQ $3, R13
+	CMPQ R13, $const_hkFreeArenaMin
+	JB   bumpA
+	CMPQ R13, $const_hkFreeArenaMax
+	JA   bumpA
+	LEAQ const_hkFreeHeadsBase(R9)(R13*4), R13
+	MOVL (SI)(R13*1), R12
+	TESTL R12, R12
+	JEQ  bumpA
+	ADDQ R10, const_hkFreePopped(SI)(R9*1)
+	MOVL const_hkFreeLink(SI)(R12*1), R10
+	MOVL R10, (SI)(R13*1)
+	MOVQ R12, R10
+	JMP  takeB
+bumpA:
+	MOVQ const_hkHeapNext(SI), R12
+	ADDQ R10, const_hkHeapNext(SI)
+	MOVQ R12, R10
+takeB:
+	TESTQ R11, R11
+	JEQ  done
+	MOVQ R11, R13
+	SHRQ $3, R13
+	CMPQ R13, $const_hkFreeArenaMin
+	JB   bumpB
+	CMPQ R13, $const_hkFreeArenaMax
+	JA   bumpB
+	LEAQ const_hkFreeHeadsBase(R9)(R13*4), R13
+	MOVL (SI)(R13*1), R12
+	TESTL R12, R12
+	JEQ  bumpB
+	ADDQ R11, const_hkFreePopped(SI)(R9*1)
+	MOVL const_hkFreeLink(SI)(R12*1), R11
+	MOVL R11, (SI)(R13*1)
+	MOVQ R12, R11
+	JMP  done
+bumpB:
+	MOVQ const_hkHeapNext(SI), R12
+	ADDQ R11, const_hkHeapNext(SI)
+	MOVQ R12, R11
+done:
+	CMPQ AX, AX
+	RET
+refill:
+	CALL ·labRefill(SB)
+	JEQ  again
+fail:
+	TESTQ SP, SP
+	RET
+
+// handPyAliveRange: HandPyAliveRange, entered by CALL, returning by RET.
+TEXT ·handPyAliveRange(SB), NOSPLIT|NOFRAME, $0-0
+loop:
+	MOVQ (DI)(R12*1), R9
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R9*1)
+	JEQ  next
+	MOVQ 8(DI)(R12*1), R9
+	TESTQ R9, R9
+	JEQ  next
+	MOVQ -const_hkCellPrefix(SI)(R9*1), R9
+	ANDQ $const_hkPyRCImmortalDead, R9
+	CMPQ R9, $const_hkPyRCDead
+	JEQ  dead
+next:
+	ADDQ $16, R12
+	DECQ R13
+	JNE  loop
+	RET
+dead:
+	TESTQ SP, SP
+	RET
+
+// handPyFillElems: HandPyFillElems, entered by CALL, returning by RET.
+TEXT ·handPyFillElems(SB), NOSPLIT|NOFRAME, $0-0
+	LEAQ const_hkPyElemKind(SI)(R11*1), R11
+loop:
+	MOVQ (DI)(R12*1), AX
+	MOVQ 8(DI)(R12*1), CX
+	SHRQ $1, R9
+	JCS  moved
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(AX*1)
+	JEQ  store
+	TESTQ CX, CX
+	JEQ  store
+	MOVQ -const_hkCellPrefix(SI)(CX*1), R8
+	TESTQ $const_hkPyRCImmortal, R8
+	JNE  store
+	ADDQ $const_hkPyRCOne, R8
+	MOVQ R8, -const_hkCellPrefix(SI)(CX*1)
+	JMP  store
+moved:
+	MOVQ $0, (DI)(R12*1)
+	MOVQ $0, 8(DI)(R12*1)
+store:
+	MOVQ AX, (R11)
+	MOVQ CX, 8(R11)
+	ADDQ $16, R11
+	ADDQ $16, R12
+	DECQ R13
+	JNE  loop
+	RET
+
+// handPyDeathAlive: HandPyDeathAlive, entered by CALL, returning by RET.
+TEXT ·handPyDeathAlive(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ  (DI)(R12*1), R11
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R11*1)
+	JEQ   alive
+	MOVQ  8(DI)(R12*1), R11
+	TESTQ R11, R11
+	JEQ   alive
+	MOVQ  -const_hkCellPrefix(SI)(R11*1), R11
+	TESTQ $const_hkPyRCImmortal, R11
+	JNE   alive
+	CMPQ  R11, R13
+	JCS   dying
+alive:
+	CMPQ AX, AX
+	RET
+dying:
+	TESTQ SP, SP
+	RET
+
+// handPyDeathRelease: HandPyDeathRelease, entered by CALL, returning by RET.
+TEXT ·handPyDeathRelease(SB), NOSPLIT|NOFRAME, $0-0
+	MOVQ  (DI)(R12*1), R11
+	TESTB $const_hkPyKindCounted, const_hkHdrPyCounted(SI)(R11*1)
+	JEQ   unbind
+	MOVQ  8(DI)(R12*1), R13
+	TESTQ R13, R13
+	JEQ   unbind
+	MOVQ  -const_hkCellPrefix(SI)(R13*1), R11
+	TESTQ $const_hkPyRCImmortal, R11
+	JNE   unbind
+	SUBQ  $const_hkPyRCOne, R11
+	MOVQ  R11, -const_hkCellPrefix(SI)(R13*1)
+unbind:
+	MOVQ $0, (DI)(R12*1)
+	MOVQ $0, 8(DI)(R12*1)
 	RET

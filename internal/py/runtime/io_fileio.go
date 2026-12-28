@@ -204,7 +204,7 @@ func (r *Runtime) fioWrite(st mem.Ref, data []byte) (Value, error) {
 	return Int(int64(k)), nil
 }
 
-func init() {
+func lazyInit30() {
 	ioNewDef("FileIO", func(r *Runtime, args []Value) (Value, error) {
 		if len(args) == 0 {
 			return Value{}, raise("TypeError", "FileIO.__new__(): not enough arguments")
@@ -611,6 +611,9 @@ func init() {
 		}
 		closeFn, _ := r.lookup(base, "close")
 		_, cerr := r.call(closeFn, []Value{self})
+		// The warning runs code (the file's repr, the warnings machinery), where close's exception,
+		// which nothing counts, stays alive.
+		pe := r.fly(cerr)
 		if fd := r.ioInt(st, fioFD); fd >= 0 {
 			if r.ioInt(st, fioCloseFD) != 0 {
 				if r.ioInt(st, fioFinalizing) != 0 {
@@ -622,6 +625,7 @@ func init() {
 			}
 			r.ioSetInt(st, fioFD, -1)
 		}
+		r.landed(pe)
 		return None, cerr
 	})
 	ioDef("FileIO", "seekable", func(r *Runtime, args []Value) (Value, error) {
@@ -824,3 +828,5 @@ func (r *Runtime) oflag(name string) int {
 	}
 	return int(posixConsts[name])
 }
+
+func init() { lazyInits = append(lazyInits, lazyInit30) }
