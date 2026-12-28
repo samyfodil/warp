@@ -581,6 +581,9 @@ const (
 	KeyByteLength = 1 << 5
 	KeyByteOffset = 1 << 6
 	KeyBuffer     = 1 << 7
+	// KeyExotic is the keys whose reads are mostly of exotic receivers (arrays, views), which a site's
+	// shaped read would only miss.
+	KeyExotic = KeyLength | KeyByteLength | KeyByteOffset | KeyBuffer
 	// keyHas is an in operator's walk, past the selector Ops packs: whether the key is found, never
 	// its value, and no getter called (handIn). keyOwn stops it at the receiver (hasOwnProperty), and
 	// keyOut puts the answer in the out slot, a native builtin's, rather than slot a.
@@ -720,6 +723,8 @@ const (
 	hkLabBatch     = mem.HdrLabBatch
 	hkLabSave      = mem.HdrLabSave
 	hkLabEntrySize = mem.LabEntrySize
+	// The remembered set's cursor and end (u32 each), where REMEMBER pushes a cell (docs/95).
+	hkRemSet = mem.HdrRemSet
 	// An object's count, prototype and direct entries, and an entry's name, flags and value, from
 	// the cell; an inline cache entry's fields, from the entry's base.
 	hkObjCount = mem.CellHeaderSize + value.ObjCountOff
@@ -739,6 +744,7 @@ const (
 	hkShapeClosed    = value.ShapeClosed
 	hkShapeClosedBit = value.ShapeClosedBit
 	hkSTCap          = mem.CellHeaderSize + value.ShapeTransCapOff
+	hkSTUsed         = mem.CellHeaderSize + value.ShapeTransUsedOff
 	hkSTEntries      = mem.CellHeaderSize + value.ShapeTransEntriesOff
 	hkUnshapedFlags  = 0x7FFFFFFF &^ value.ShapedObjFlags
 	hkDataAttrsHi    = value.DefaultDataAttrs << 24
@@ -750,25 +756,77 @@ const (
 	hkPropNotData    = value.PropAccessor | value.PropDeleted
 	hkDirectProps    = value.DirectProps
 	hkICEntry        = value.ICEntrySize
-	hkICTok          = mem.CellHeaderSize + value.ICProtoTokOff
-	hkICIdx          = mem.CellHeaderSize + value.ICProtoIdxOff
-	hkICTok2         = mem.CellHeaderSize + value.ICProtoTok2Off
-	hkICIdx2         = mem.CellHeaderSize + value.ICProtoIdx2Off
-	hkICShape0       = mem.CellHeaderSize + value.ICShape0Off
-	hkICSlot0        = mem.CellHeaderSize + value.ICSlot0Off
-	hkICShape1       = mem.CellHeaderSize + value.ICShape1Off
-	hkICSlot1        = mem.CellHeaderSize + value.ICSlot1Off
-	// The chain arm (value.ICChainTokOff) and the chain epoch it holds under, the sweep mirror cell's
-	// word 4; a chain link it recorded (value.ObjAppendProto), which gains an entry only on the
+	// A transition SHAPESTEP makes (heap.Heap.ShapeChild): a shape's other words, its cell (a shape's
+	// bytes of the budget, its root's count's), the tree's bound, the budget's header words, the
+	// direct entry's value displacement, and what an edge of a data or a private entry adds to the
+	// flags (heap.Heap.ShapeEdgeFlags) but for a symbol key's bit.
+	hkShapeNProps    = mem.CellHeaderSize + value.ShapeNPropsOff
+	hkShapeCount     = mem.CellHeaderSize + value.ShapeCountOff
+	hkShapeRoot      = mem.CellHeaderSize + value.ShapeRootOff
+	hkShapeLayout    = mem.CellHeaderSize + value.ShapeLayoutOff
+	hkShapeLookup    = mem.CellHeaderSize + value.ShapeLookupOff
+	hkShapeValueDisp = mem.CellHeaderSize + value.ShapeValueDispOff
+	hkShapeTotal     = mem.CellHeaderSize + value.ShapeBodySize
+	hkShapeHeader    = uint64(value.TagShape) | hkShapeTotal<<32
+	// The tables SHAPEMAKE births beside a shape (heap.Heap.shapeTransAdd): one of 4 ways for a second
+	// child, its cell, header and capacity and count words holding two ways; a table's head, before its
+	// ways, and tag; the root's word for its tables' bytes.
+	hkTrans4Total     = mem.CellHeaderSize + value.ShapeTransEntriesOff + 4*value.ShapeTransEntrySize
+	hkTrans4Header    = uint64(value.TagShapeTrans) | hkTrans4Total<<32
+	hkTrans4Words     = 4 | 2<<32
+	hkShapePairTotal  = hkShapeTotal + hkTrans4Total
+	hkShapeTableBytes = mem.CellHeaderSize + value.ShapeTableBytesOff
+	hkTransHead       = mem.CellHeaderSize + value.ShapeTransEntriesOff
+	hkTagShapeTrans   = value.TagShapeTrans
+	hkShapeTreeBudget = value.ShapeTreeBudget
+	hkShapeMetaUsed   = mem.HdrShapeMeta
+	hkShapeMetaLimit  = mem.HdrShapeMeta + 4
+	hkMaxShapedProps  = value.MaxShapedProps
+	hkShapeDispBase   = mem.CellHeaderSize + value.ObjEntriesOff + value.PropValueOff
+	hkShapeHasSymbol  = value.ShapeHasSymbol
+	hkShapeHasShared  = value.ShapeHasShared
+	hkShapeInherited  = value.ShapeClosed - 1
+	hkDataEdge        = 0
+	hkPrivEdge        = value.ShapeHasPrivate | value.ShapeHasShared
+	hkTagSymbol       = value.TagSymbol
+	// The megamorphic cache (value.MegaSet): its header word, a set's hash, a slot's size and words
+	hkMegaIC       = mem.HdrMegaIC
+	hkMegaSetBits  = value.MegaSetBits
+	hkMegaSetShift = value.MegaSetShift
+	hkMegaSlot     = value.MegaSlotSize
+	hkMegaKey      = value.MegaKeyOff
+	hkMegaHandler  = value.MegaHandlerOff
+	hkMegaData     = value.MegaDataOff
+	hkMegaGuard    = value.MegaGuardOff
+	// An inline cache entry's words and its four ways' (value.ICEntrySize), past a cell header from
+	// the entry's base.
+	hkICGuard   = mem.CellHeaderSize + value.ICGuardOff
+	hkICIndex   = mem.CellHeaderSize + value.ICIndexOff
+	hkICShape0  = mem.CellHeaderSize + value.ICWayShapeOff
+	hkICHand0   = hkICShape0 + 4
+	hkICData0   = hkICShape0 + 8
+	hkICShape1  = hkICShape0 + value.ICWaySize
+	hkICHand1   = hkICShape1 + 4
+	hkICData1   = hkICShape1 + 8
+	hkICShape2  = hkICShape1 + value.ICWaySize
+	hkICHand2   = hkICShape2 + 4
+	hkICData2   = hkICShape2 + 8
+	hkICShape3  = hkICShape2 + value.ICWaySize
+	hkICHand3   = hkICShape3 + 4
+	hkICData3   = hkICShape3 + 8
+	hkICKindS   = value.ICKindShift
+	hkICIndexM  = value.ICHandlerIndex
+	hkICKindM   = 0xFFFFFFFF &^ value.ICHandlerIndex
+	hkICProto   = value.ICLoadProto
+	hkICDeep    = value.ICLoadProtoDeep
+	hkICAbsent  = value.ICLoadAbsent
+	hkICByProto = value.ICLoadProtoByProto
+	hkICAbsentH = value.ICLoadAbsent << value.ICKindShift
+	// The chain epoch the deep and absent ways hold under (value.ICGuardOff), the sweep mirror cell's
+	// word 4; a chain link a walk recorded (value.ObjAppendProto), which gains an entry only on the
 	// bytecode tier (heap.Heap.AppendSlot bumps the epoch).
-	hkICChainTok    = mem.CellHeaderSize + value.ICChainTokOff
-	hkICChainHolder = mem.CellHeaderSize + value.ICChainHolderOff
-	hkICChainIdx    = mem.CellHeaderSize + value.ICChainIdxOff
-	hkICChainEpoch  = mem.CellHeaderSize + value.ICChainEpochOff
-	hkChainEpoch    = mem.CellHeaderSize + 16
-	hkChainLink     = value.ObjAppendProto
-	// The second own index (value.ICOwnIdx2Off).
-	hkICOwnIdx2 = mem.CellHeaderSize + value.ICOwnIdx2Off
+	hkChainEpoch = mem.CellHeaderSize + 16
+	hkChainLink  = value.ObjAppendProto
 	// The function cell, the native function table, the frame and the call's header words.
 	hkTagFuncCell = value.TagFuncCell
 	hkTagBound    = value.TagBound
@@ -817,6 +875,8 @@ const (
 	hkScratch1     = mem.HdrScratch1
 	hkScratch2     = mem.HdrScratch2
 	hkScratch3     = mem.HdrScratch3
+	// handPropWalk's way key past the receiver: its shape, or its prototype's ref (docs/91 §8).
+	hkWayKey = mem.HdrScratch3 + 4
 	// A builtin kernel's call of a JavaScript function machine code makes (docs/94): the core header
 	// words, the outcome and the run's word, and the byte displacements of the continuation frame's
 	// window slots.
@@ -1054,6 +1114,7 @@ const (
 	hkPropAccessor       = value.PropAccessor
 	hkPropValue          = value.PropValueOff
 	hkFuncFlags          = mem.CellHeaderSize + value.FuncFlagsOff
+	hkFuncCtorShape      = mem.CellHeaderSize + value.FuncCtorShapeOff
 	hkNativeShift        = value.FuncFlagNativeShift
 	hkGoCallee           = mem.HdrGoCallee
 	hkGoCall             = mem.HdrGoCall
@@ -1218,17 +1279,24 @@ const (
 	// the selector bit (50) that tells handCallJS the construct's this is unbound.
 	hkDerivedEnterBit = 8
 	hkDerivedEnter    = value.FuncFlagDerivedEnter
+	hkDerivedChecked  = value.FuncFlagDerivedChecked
 	// The instance super() births for a JavaScript base constructor (handSuperCall): a plain object of
-	// the default direct capacity, as ordinaryCreateFromConstructor makes one for another new.target.
+	// the default direct capacity, as ordinaryCreateFromConstructor makes one for another new.target,
+	// and its root's layout (noteDerived).
 	hkSuperCap    = value.DirectProps
 	hkSuperTotal  = hkEntriesStart + value.DirectProps*value.PropEntrySize
 	hkSuperHeader = uint64(value.TagObject) | uint64(hkSuperTotal)<<32
+	hkSuperLayout = value.ShapePlainLayout
 
 	// An array iterator's birth (handGetIter): the for-of table's Array.prototype[@@iterator] and
 	// %ArrayIteratorPrototype%.next latch, and a private slot's flags.
 	hkForOfPatched = value.ObjForOfProtoPatched
 	hkPrivSlot     = value.PropPrivate | value.PropWritable
 )
+
+// A megamorphic cache slot stands for the inline cache entry a deep or an absent way's guard is read
+// from (handPropWalk's chain): their guards are at one offset.
+var _ = [1]struct{}{}[hkICGuard-hkMegaGuard]
 
 // The realm's %String.prototype% (its protos cell's word for the String kind), which a string's index
 // past its length reads through (handGetIndex).

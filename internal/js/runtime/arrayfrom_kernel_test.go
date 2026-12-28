@@ -48,24 +48,61 @@ func TestArrayFromCallback(t *testing.T) {
 			if got := runStressed(t, p, true); got != want {
 				t.Fatalf("native %q, bytecode %q", got, want)
 			}
-			n := 0
+			n, paced := 0, 0
+			ZZPacingHandoffHook = func() { paced++ }
 			ZZBaselineStepHook = func(op bytecode.Op) {
 				if op == bytecode.OpCall {
 					n++
 				}
 			}
 			got := runGetPropProgram(t, p, true)
-			ZZBaselineStepHook = nil
+			ZZBaselineStepHook, ZZPacingHandoffHook = nil, nil
 			if got != want {
 				t.Fatalf("native %q unstressed, bytecode %q", got, want)
 			}
-			if c.max >= 0 && n > c.max && boundsHold() {
-				t.Fatalf("%d CALL handoffs, want at most %d", n, c.max)
+			calls := n
+			if bound, ok := pacingBound[c.name]; ok {
+				// A kernel short of room for its result leaves the call to Go to make it (the pacing exit).
+				calls -= paced
+				if paced > bound && boundsHold() {
+					t.Fatalf("%d pacing handoffs, want at most %d", paced, bound)
+				}
+			}
+			if c.max >= 0 && calls > c.max && boundsHold() {
+				t.Fatalf("%d CALL handoffs (%d for room), want at most %d", n, paced, c.max)
 			}
 			if n < c.min {
 				t.Fatalf("%d CALL handoffs, want at least %d", n, c.min)
 			}
-			t.Logf("%s: %q, %d CALL handoffs", c.name, got, n)
+			t.Logf("%s: %q, %d CALL handoffs, %d for room", c.name, got, n, paced)
 		})
 	}
+}
+
+// pacingBound: aged's 48 KB results outgrow the heap's tail twice, 3 handoffs in all as before.
+var pacingBound = map[string]int{"aged": 2}
+
+// TestArrayFromRoomOnce: a kernel that asks Go for room after its callback ran for some elements
+// leaves the rest to Go, which calls the callback once for each element left, never again for one
+// already seen.
+func TestArrayFromRoomOnce(t *testing.T) {
+	p := compileProgram(t, `var log = {n: 0, last: -1, bad: 0};
+		function f(n) { return Array.from({length: n}, (v, i) => { if (i !== log.last + 1) log.bad++; log.last = i; log.n++; return {i, s: "s" + i}; }); }
+		var r = 0; for (var k = 0; k < 6; k++) { log.last = -1; var a = f(3000); r += a[2999].i; } r + ":" + log.n + ":" + log.bad`)
+	want := runStressed(t, p, false)
+	if got := runStressed(t, p, true); got != want {
+		t.Fatalf("native %q, bytecode %q", got, want)
+	}
+	paced := 0
+	ZZPacingHandoffHook = func() { paced++ }
+	ZZBaselineStepHook = func(bytecode.Op) {}
+	got := runGetPropProgram(t, p, true)
+	ZZBaselineStepHook, ZZPacingHandoffHook = nil, nil
+	if got != want || want != "17994:18000:0" {
+		t.Fatalf("native %q, bytecode %q, want %q", got, want, "17994:18000:0")
+	}
+	if paced == 0 && boundsHold() {
+		t.Fatalf("no room handoff: the test does not reach a resumed run asking for room")
+	}
+	t.Logf("%q, %d room handoffs", got, paced)
 }

@@ -2965,7 +2965,7 @@ func (a *Artifact) EnumCacheConst() int { return a.CharTableConst() + 1 }
 func (a *Artifact) LitTemplateConst() int { return a.EnumCacheConst() + 1 }
 
 // NameICConst is the constant-pool index of the module's per-name property inline cache, one slot
-// just past LitTemplateConst: the bytecode tier's {ownIdx, protoToken, protoIdx, ...} per name-const
+// just past LitTemplateConst: the bytecode tier's inline cache entry per name-const
 // (value.ICEntrySize), which baseline code's property kernels probe and the bytecode tier's steps fill.
 func (a *Artifact) NameICConst() int { return a.LitTemplateConst() + 1 }
 

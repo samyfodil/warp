@@ -15,9 +15,10 @@ import (
 // the shape its keys reach (objlit_template.go). Each later append transitions as above; no birth
 // stamps a shape its stores have not reached yet.
 
-// enableShapes is the shapes setting of the VMs made from now on (tests); WithShapes sets one VM's.
+// enableShapes is the shapes setting of the VMs made from now on (tests); WithShapes and
+// WithoutShapes set one VM's.
 // Off, a VM's first append takes no root: no shape is made and every shape path reads a zero word.
-var enableShapes = false
+var enableShapes = true
 
 // SetShapesForTest flips enableShapes and returns the restore func.
 func SetShapesForTest(on bool) (restore func()) {
@@ -159,4 +160,38 @@ func (vm *VM) stampRoot(objRef uint32) {
 	if root != 0 && vm.heap.Shapeable(objRef, root) {
 		vm.writeU32(objRef, value.ObjShapeOff, root)
 	}
+}
+
+// noteCtorShape keeps in the constructor's cell (value.FuncCtorShapeOff) the root its instance inst
+// was just born with, so the construct kernel births the next instances shaped. A root of another
+// capacity than the constructor's instance capacity is not kept.
+func (vm *VM) noteCtorShape(cell, inst uint32) {
+	s := vm.readU32(inst, value.ObjShapeOff)
+	if s == 0 || uint32(vm.directCap(inst)) != vm.readU32(cell, value.FuncFlagsOff)>>value.FuncFlagCtorCapShift ||
+		vm.readU32(cell, value.FuncCtorShapeOff) == s {
+		return
+	}
+	vm.writeU32(cell, value.FuncCtorShapeOff, s)
+	vm.mem.Barrier(mem.Ref(cell))
+}
+
+// noteDerived records in the cell of newTarget, a derived constructor, its base's construct of inst:
+// the capacity a super call gives instances (value.DirectProps) in the flags' capacity byte, which
+// a derived constructor's own constructs never take, and with shapes the root inst was born with,
+// so the super-call kernel, which hands the first super call to Go, births the next ones shaped.
+func (vm *VM) noteDerived(newTarget value.Value, inst uint32) {
+	cell := vm.objInternal(newTarget.Ref())
+	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindJS ||
+		!vm.protoRef(vm.readU32(cell, value.FuncTargetOff)).DerivedCtor {
+		return
+	}
+	if flags := vm.readU32(cell, value.FuncFlagsOff); flags>>value.FuncFlagCtorCapShift == 0 {
+		vm.writeU32(cell, value.FuncFlagsOff, flags|value.DirectProps<<value.FuncFlagCtorCapShift)
+	}
+	s := vm.readU32(inst, value.ObjShapeOff)
+	if !vm.shapes || s == 0 || vm.directCap(inst) != value.DirectProps || vm.readU32(cell, value.FuncCtorShapeOff) == s {
+		return
+	}
+	vm.writeU32(cell, value.FuncCtorShapeOff, s)
+	vm.mem.Barrier(mem.Ref(cell))
 }

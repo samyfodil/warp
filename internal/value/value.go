@@ -387,6 +387,7 @@ const (
 	TagShape                 uint8 = 66 // a hidden class (docs/45): one edge of a transition tree, which proves an object's keys, their order and attributes, and its prototype (see shape layout); traced
 	TagShapeTrans            uint8 = 67 // a shape's outgoing transitions past the first: an open-addressed table keyed by (key, attributes) (see shape layout); traced
 	TagShapeLookup           uint8 = 68 // a shape's key→entry table (ShapeLookupOff), built lazily; a leaf: its keys are its tree's edges'
+	TagShapeRoots            uint8 = 69 // the heap's shape roots by prototype and layout (mem.HdrShapeRoots, see shape layout); pinned, untraced: a root lives while its prototype does (heap.Tracer.MarkShapeRoots)
 	TagShapeIC               uint8 = 70 // shape-keyed inline cache ways (ShapeICWaySize each); untraced, its refs weak (heap.Tracer.ClearDeadShapes)
 	TagLiteralShapes         uint8 = 72 // reserved (docs/45): an object-literal site's precomputed shapes
 	TagStack                 uint8 = 74 // a thread's frame stack (mem.CellStack): frames pushed and popped LIFO in the body; a leaf, its owner marks the frames it knows are live (docs/56 §7.46)
@@ -1361,72 +1362,89 @@ const (
 	ReactCallbackArg uint32 = 9
 )
 
-// Inline-cache cell layout (TagInlineCache). ONE entry format serves both cells — the lowered
-// tiers' per-SITE cell (indexed by a dense read-site id, addressed at CellHeaderSize +
-// siteId*ICEntrySize) and the bytecode VM's per-NAME-const cell (one per module, indexed by a
-// property name's const-pool index). Each entry is 3×u32:
+// The inline-cache entry (docs/91 §3.1, §8), ICEntrySize bytes in a TagInlineCache cell: a
+// function's property-site table, a module's per-name cell (the bytecode tier's), the keyed cache
+// and a tier-2 feedback cell. Its u32 words:
 //
-//	ownIdx     (+0) the last own direct-block hit's entry index. Cold = 0, the Alloc-zeroed
-//	           default: the fast path just probes entry[0] and the name guard re-validates every
-//	           read, so a cold/stale index cleanly misses. The recache caps it < DirectProps and
-//	           every object cell carries DirectProps zeroed entry slots, so the probe is always
-//	           in-bounds — no bounds check. (opSetProp's write probe reads only this word.)
-//	protoToken (+4) the receiver's proto ref at the last PROTO-slot recache — an IDENTITY TOKEN
-//	           ONLY: it is compared against the receiver's live ObjProtoOff and never dereferenced
-//	           itself, so a freed/reused ref can only "hit" when it genuinely IS the live proto
-//	           again, and the name+flags recheck at protoIdx validates the entry on every probe.
-//	protoIdx   (+8) the proto's direct-block entry index for that hit (< DirectProps by write
-//	           discipline; cold protoToken=0 never matches a live proto, so 0 here is inert).
-//	extObjRef  (+12) the RECEIVER object ref at the last EXT-slot hit. The ext cache stores
-//	           an absolute cell ref (unlike ownIdx, which is re-derived from the live receiver every
-//	           probe), so it MUST verify the receiver is the same object before trusting it: the fast
-//	           probe requires extObjRef == the live receiver ref. A cross-object read at this site (B
-//	           has the same-named prop) then misses cleanly instead of returning object A's value.
-//	extCellRef (+16) the extension cell holding that hit's entry. A raw cell ref, trusted ONLY when
-//	           extObjRef == the live receiver AND extGen == the live sweepGen mirror (no Sweep since
-//	           recache — cells never move, and Sweep is safepoint-only so the ref is stable within an
-//	           activation) AND the entry name at extEOff still equals the key (a delete/compact that
-//	           shifts entries on the SAME object changes the name → clean miss).
-//	extEOff    (+20) FULL byte displacement from extCellRef to the entry (CellHeaderSize +
-//	           ExtEntriesOff + slot*PropEntrySize), so the probe is one add + name compare.
-//	extGen     (+24) the u32 sweepGen mirror value at recache time (follows the GCacheGen u32
-//	           wrap-tolerant precedent). Guards extObjRef/extCellRef against a freed+reused cell
-//	           across a Sweep (a reused ref could re-match extObjRef, but its gen differs).
+//	ICStateOff  the site's state (0 so far: docs/91 §8, step 4)
+//	ICKeyOff    a keyed site's one key, 0 for none
+//	ICGuardOff  the chain epoch (word 4 of the sweep mirror cell) its ICLoadProtoDeep and ICLoadAbsent
+//	            ways hold under: a fill under another epoch empties them first
+//	ICIndexOff  the entry index an unshaped receiver last had the name at, its direct block first,
+//	            then its extension cells; checked by name on every probe
+//	ICWayShapeOff + ICWaySize*w, w < ICWays: way w's {shape, handler, data}, the most recently filled
+//	            first; an empty way's shape word is ICWayEmpty
 //
-// A SECOND proto arm {protoToken2, protoIdx2} (+28/+32) makes the proto cache 2-WAY (the 2-way proto cache): a
-// site whose receiver alternates between two classes (`a.m()` where a is class A then class B —
-// 2-class polymorphic method/getter/proto-data dispatch) caches BOTH protos, so neither class
-// thrashes the single token to a service exit. The arm is APPENDED (every existing reader's offset
-// is preserved): the lowered probe tries token1, then token2
-// on an arm-1 miss, and both arms revalidate proto identity + name+flags at the slot LIVE, so a
-// stale token2 only ever costs a miss to the service — no new deopt surface.
-//
-// In the per-NAME-const cell the quartet at +12..+24 is two SHAPE WAYS (docs/45): {shape, entry
-// index} pairs, way 0 the newest. A receiver whose shape word equals a way's shape holds the name as
-// a plain data property in that direct-block entry (the shape proves the layout; the fill takes only
-// a non-shared data entry), so the read loads it with no other check. A way's shape lives as long as
-// its tree, which its realm's root holds for the VM's life (transitions are strong, docs/45 D5), so
-// the collector need not mark the ways; weak transitions will have to.
-//
-// The CHAIN arm {chainTok, chainHolder, chainIdx, chainEpoch} (+36..+48) caches a lookup that goes
-// past the receiver's prototype: from the prototype chainTok, the name is first found in chainHolder's
-// entry at chainIdx (its direct block, then its extension cells), or nowhere when chainHolder is 0.
-// The fill marks every link from chainTok to the holder (or the chain's end) ObjAppendProto, and a link
-// so marked that gains a property or a new prototype bumps the chain epoch, as every Sweep does, so
-// the arm holds while chainEpoch equals the live epoch (word 4 of the sweep mirror cell). The holder's
-// entry is still checked by name and flags on every probe, so a value written, an entry deleted or
-// turned into an accessor in place needs no bump.
-//
-// A second own index ownIdx2 (+52) makes the own cache 2-WAY: a direct-block hit at an index other
-// than ownIdx moves ownIdx there, and the old one here, so reads alternating between two layouts of
-// the name (one site's receivers, or two sites sharing the name's entry) each find theirs; the
-// kernel probes it after the inline probe of ownIdx missed, and checks it by name as ownIdx is.
-const ICEntrySize = 56 // {ownIdx, protoToken, protoIdx, shape0, slot0, shape1, slot1, protoToken2, protoIdx2, chainTok, chainHolder, chainIdx, chainEpoch, ownIdx2} 14×u32
+// A way's shape word is the receiver's shape for ICLoadField, and the ref of the prototype a walk
+// starts at for ICLoadProtoByProto, ICLoadProtoDeep and ICLoadAbsent: a shape and an object are
+// different cells, and every probe checks the handler's kind as well, so a way left by a dead cell
+// whose ref a new one took never answers for it. The handler is in bits 0-23 ICLoadField's value
+// displacement from the receiver's cell ref or the others' entry index in the holder, and in bits
+// 24-31 the kind (bits 24-28) and flags (none yet): a field way's handler is its displacement. data is ICLoadProtoDeep's holder ref, 0 for the others.
+const (
+	ICEntrySize     = 64
+	ICStateOff      = 0
+	ICKeyOff        = 4
+	ICGuardOff      = 8
+	ICIndexOff      = 12
+	ICWayShapeOff   = 16
+	ICWayHandlerOff = 20
+	ICWayDataOff    = 24
+	ICWaySize       = 12
+	ICWays          = 4
+	ICWayEmpty      = 0xFFFFFFFF
+	ICKindShift     = 24
+	ICHandlerIndex  = 1<<ICKindShift - 1
+)
+
+// The handler kinds a way holds (docs/91 §8).
+const (
+	// ICLoadField: a shaped receiver's own data property, its value at the displacement; the write
+	// side takes it too, testing the entry's writable flag.
+	ICLoadField = 0
+	// ICLoadProto: a shaped receiver, which its shape proves lacks the name and has the prototype data,
+	// finds it in that prototype's own entry at the index.
+	ICLoadProto = 2
+	// ICLoadProtoDeep: the name is first found past the start prototype, in data's entry at the index.
+	// The start is the way's key, or the prototype of a receiver whose shape is the key.
+	ICLoadProtoDeep = 3
+	// ICLoadAbsent: no object from the start prototype on has the name.
+	ICLoadAbsent = 4
+	// ICLoadProtoByProto: the start prototype's own entry at the index has the name.
+	ICLoadProtoByProto = 7
+)
+
+// The megamorphic cache (docs/91 §3.4, V8's megamorphic stub cache) is one VM-wide TagInlineCache
+// cell, mem.HdrMegaIC's, of MegaSlots slots in sets of MegaWays: a way an inline cache entry with all
+// its ways used fills is also filled in the slots of the set MegaSet gives its shape and key, the most
+// recently filled first, and a probe past the ways of any site finds it there. A slot is the shape
+// (MegaShapeOff, ICWayEmpty or 0 for none) and the key, then the way's handler and data, and the chain
+// epoch it was filled under (MegaGuardOff, an ICLoadProtoDeep's or ICLoadAbsent's guard). Only pinned
+// keys fill, whose ref no other cell takes, and the collector empties a slot whose shape died.
+const (
+	MegaSetBits    = 9
+	MegaWays       = 4
+	MegaSlots      = MegaWays << MegaSetBits
+	MegaSlotSize   = 32
+	MegaSetShift   = 7 // log2(MegaWays * MegaSlotSize)
+	MegaICSize     = MegaSlots * MegaSlotSize
+	MegaShapeOff   = 0
+	MegaKeyOff     = 4
+	MegaHandlerOff = 8
+	MegaDataOff    = 12
+	MegaGuardOff   = 16
+	MegaHash       = 0x9E3779B1
+)
+
+// MegaSet is the body offset of the megamorphic cache's set of shape and key, its first slot.
+func MegaSet(shape, key uint32) uint32 {
+	return (shape + key) * MegaHash >> (32 - MegaSetBits) << MegaSetShift
+}
 
 // The keyed inline cache (mem.HdrKeyedIC) is one VM-wide TagInlineCache cell of KeyedICEntries entries
 // in the per-name format, then a u32 key per entry: a computed key (an interned name or a symbol) owns
 // the entry its ref hashes to (the multiplicative hash's top KeyedICBits bits) while the entry's key is
-// its ref, and a key that finds another there claims it, cold, by zeroing it. Every arm revalidates as
+// its ref, and a key that finds another there claims it, cold, by emptying it. Every way revalidates as
 // the per-name cell's do, so the cell is ref-free.
 const (
 	KeyedICBits    = 9
@@ -1440,26 +1458,6 @@ const (
 const (
 	PyInstClassOff = ObjEntriesOff + PropValueOff
 	PyInstBaseOff  = ObjEntriesOff + PropEntrySize + PropValueOff
-)
-
-// IC entry field byte offsets (the ext arm and the second proto arm). The first three are
-// addressed inline in the lowering by cacheDisp+field literals; named here for the ext arm, the
-// recache, and the 2-way proto fill.
-const (
-	ICOwnIdxOff      = 0
-	ICProtoTokOff    = 4
-	ICProtoIdxOff    = 8
-	ICShape0Off      = 12
-	ICSlot0Off       = 16
-	ICShape1Off      = 20
-	ICSlot1Off       = 24
-	ICProtoTok2Off   = 28
-	ICProtoIdx2Off   = 32
-	ICChainTokOff    = 36
-	ICChainHolderOff = 40
-	ICChainIdxOff    = 44
-	ICChainEpochOff  = 48
-	ICOwnIdx2Off     = 52
 )
 
 // SvcGetMemberIC's operand-B kind slot carries the read SITE id — and, in its top bit, whether the
@@ -1655,9 +1653,10 @@ const (
 	// the for-of fast path ran where the protocol throws.
 	ObjWatched = 1 << 10
 	// ObjAppendProto marks an object that some cache has recorded as a link of a receiver's prototype
-	// chain: a [[Get]] chain arm (ICChainTokOff) or a forwarded global read (vm.watchForGlobals); never
-	// cleared. While it is set, giving the object any new property or a new prototype bumps the chain
-	// epoch, which retires every chain arm that could have read the name as absent there.
+	// chain: a deep or an absent inline cache way (ICGuardOff) or a forwarded global read
+	// (vm.watchForGlobals); never cleared. While it is set, giving the object any new property or a new
+	// prototype bumps the chain epoch, which retires every way that could have read the name as absent
+	// there.
 	ObjAppendProto = 1 << 11
 	// ObjFuncIDShift: a JavaScript function object's flags carry, from this bit up, its flat function id
 	// plus one (0 = not recorded: an id past ObjFuncIDMax, or a function made elsewhere), set at birth and
@@ -1768,10 +1767,13 @@ const (
 	FuncEnvOff     = 20 // u32: captured defining-LexEnv ref (TagEnv; 0 = none)
 	FuncPrivEnvOff = 24 // u32: captured PrivateEnvironment ref (0 = none)
 	// FuncBuiltinsOff is a Python function's builtins, taken when it was made (docs/56 §7.96): the
-	// dict's ref, 0 for the builtins module's. JS functions leave it 0. 8+32 bytes round to the same
-	// 40-byte cell as 8+28 did.
+	// dict's ref, 0 for the builtins module's. 8+32 bytes round to the same 40-byte cell as 8+28 did.
 	FuncBuiltinsOff = 28 // u32: captured builtins dict ref (0 = the builtins module's)
-	FuncBodySize    = 32
+	// FuncCtorShapeOff is the same word of a JS function: the root shape its constructs give their
+	// instances at birth (docs/91 §3.2), the root of (its prototype, its instance capacity); 0 = none.
+	// The collector marks it as a shape.
+	FuncCtorShapeOff = FuncBuiltinsOff
+	FuncBodySize     = 32
 
 	FuncFlagNonCtor uint32 = 1 // bit 0: this host function has no [[Construct]] — `new` on it throws
 	// FuncFlagNativeShift is where a host function's native builtin sits in its flags (docs/69): the
@@ -1781,7 +1783,8 @@ const (
 	FuncFlagNativeMask  = 1<<(32-FuncFlagNativeShift) - 1
 	// FuncFlagCtorCapShift is where a JS function's instance capacity sits in its flags (the byte a
 	// host function keeps its native builtin in): the direct capacity a construct gives its instances
-	// (PlainCap of the properties its body stores into this), 0 until the first construct takes it.
+	// (PlainCap of the properties its body stores into this), 0 until the first construct takes it; a
+	// derived constructor's, DirectProps once a base's construct has made its instance (noteDerived).
 	FuncFlagCtorCapShift = 24
 	// FuncFlagRealmShift is where a host function's realm sits in its flags: bits 12 to 19 hold the
 	// number of the realm it was made in (its [[Realm]]) plus one, 0 when that realm has no number of

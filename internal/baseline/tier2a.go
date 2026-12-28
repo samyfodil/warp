@@ -61,18 +61,23 @@ func (k *Linker) hotSite(f *SiteFeedback, op bytecode.Op) (HotSite, bool) {
 	var s HotSite
 	switch op {
 	case bytecode.OpGetProp, bytecode.OpSetProp:
-		own, tok, idx := f.IC[value.ICOwnIdxOff/4], f.IC[value.ICProtoTokOff/4], f.IC[value.ICProtoIdxOff/4]
-		if op == bytecode.OpGetProp && tok != 0 && idx < value.DirectProps {
-			s.Proto, s.ProtoIdx = tok, idx
-			if tok2, idx2 := f.IC[value.ICProtoTok2Off/4], f.IC[value.ICProtoIdx2Off/4]; tok2 != 0 && tok2 != tok && idx2 < value.DirectProps {
-				s.Proto2, s.ProtoIdx2 = tok2, idx2
+		own := f.IC[value.ICIndexOff/4]
+		for w := 0; op == bytecode.OpGetProp && w < value.ICWays; w++ {
+			tok, h := f.IC[(value.ICWayShapeOff+w*value.ICWaySize)/4], f.IC[(value.ICWayHandlerOff+w*value.ICWaySize)/4]
+			kind := h >> value.ICKindShift
+			if kind == value.ICLoadProto && tok != value.ICWayEmpty {
+				tok = f.IC[(value.ICWayDataOff+w*value.ICWaySize)/4]
+			}
+			if idx := h & value.ICHandlerIndex; tok != value.ICWayEmpty && (kind == value.ICLoadProtoByProto || kind == value.ICLoadProto) && idx < value.DirectProps {
+				if s.Proto == 0 {
+					s.Proto, s.ProtoIdx = tok, idx
+				} else if s.Proto2 == 0 && tok != s.Proto {
+					s.Proto2, s.ProtoIdx2 = tok, idx
+				}
 			}
 		}
 		if own < value.DirectProps && (own != 0 || s.Proto == 0) {
 			s.Own = own + 1
-		}
-		if own2 := f.IC[value.ICOwnIdx2Off/4]; op == bytecode.OpGetProp && own2 != 0 && own2 != own && own2 < value.DirectProps {
-			s.Own2 = own2 + 1
 		}
 		return s, s.Own != 0 || s.Own2 != 0 || s.Proto != 0
 	case bytecode.OpCall:

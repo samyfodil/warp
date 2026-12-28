@@ -24,6 +24,10 @@ const (
 	ShapeValueDispOff = 44
 	ShapeBodySize     = 48
 
+	// ShapeTableBytesOff is a root's attributes word, which a root has no edge for: the bytes of its
+	// tree's transition and lookup tables, which a kernel that makes a table adds to.
+	ShapeTableBytesOff = ShapeAttrsOff
+
 	// ShapeAttrShared marks an edge whose entry's value is a shared slot (a KindBox).
 	ShapeAttrShared = 1 << 8
 	// ShapeAttrMask is the part of an entry's PropFlags an edge records: all but PropDeleted, which a
@@ -101,6 +105,17 @@ const (
 	ShapeTransUsedOff    = 4
 	ShapeTransEntriesOff = 8
 	ShapeTransEntrySize  = 16
+)
+
+// TagShapeRoots body: {cap u32, used u32, cap × {proto u32, layout u32, root u32, _ u32}}, probed as a
+// transition table by (proto, layout) (ShapeTransHash); root 0 marks an empty way (proto 0 is none).
+const (
+	ShapeRootsCapOff     = 0
+	ShapeRootsUsedOff    = 4
+	ShapeRootsEntriesOff = 8
+	ShapeRootsEntrySize  = 16
+	ShapeRootsRootOff    = 8
+	ShapeRootsMinCap     = 64
 )
 
 // MirrorPlainRootsOff is the body offset, in the sweep-gen mirror cell (mem.HdrSweepMirror), of the

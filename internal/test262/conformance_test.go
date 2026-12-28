@@ -272,10 +272,10 @@ func init() {
 			jsruntime.SetTier2HotForTest(uint32(n))
 		}
 	}
-	// ZZ_SHAPES=1 turns hidden classes on (docs/45); ZZ_SHAPECHECK=1 adds the heap-wide layout checker
+	// ZZ_SHAPES=0 turns hidden classes off (docs/45; on by default); ZZ_SHAPECHECK=1 adds the heap-wide layout checker
 	// at every collection (slow).
-	if os.Getenv("ZZ_SHAPES") == "1" {
-		jsruntime.SetShapesForTest(true)
+	if os.Getenv("ZZ_SHAPES") == "0" {
+		jsruntime.SetShapesForTest(false)
 	}
 	// ZZ_GEN=1 keeps generations in every VM's arena; ZZ_GEN=verify adds a minor collection every
 	// 64 KB allocated, checked within a budget (the runtime package's verifyDue).

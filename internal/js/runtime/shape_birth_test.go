@@ -271,3 +271,41 @@ func TestShapeRootRefused(t *testing.T) {
 		t.Fatalf("root %#x, shapes %#x %#x", v.objectRoot, v.globalShape(t, "o"), v.globalShape(t, "p"))
 	}
 }
+
+// TestShapeCtorKernelBirths: on machine code, the construct kernel births a constructor's instances
+// with the root its first construct kept (value.FuncCtorShapeOff), so they reach the shape Go's
+// instances reach; after the constructor's prototype is replaced, no instance takes the old root.
+func TestShapeCtorKernelBirths(t *testing.T) {
+	defer SetShapesForTest(true)()
+	defer SetLayoutCheckForTest(true)()
+	const src = `
+		function P(i) { this.a = i; this.b = i; this.c = i; }
+		function run() { var o; for (var i = 0; i < 50; i++) o = new P(i); return o; }
+		var p0 = new P(0), p1 = run(), p2 = run();
+		var oldProto = P.prototype;
+		P.prototype = {m: 1};
+		var q1 = run(), q2 = run();
+		var sum = p1.a + p2.b + q1.c + q2.a + q2.m;
+	`
+	v := shapeVM(t, src, true)
+	p0, p1, p2 := v.globalShape(t, "p0"), v.globalShape(t, "p1"), v.globalShape(t, "p2")
+	if p0 == 0 || p1 != p0 || p2 != p0 {
+		t.Fatalf("P instances %#x %#x %#x", p0, p1, p2)
+	}
+	q1, q2 := v.globalShape(t, "q1"), v.globalShape(t, "q2")
+	pproto, err := v.getMember(v.GlobalThis().Ref(), "P")
+	if err != nil {
+		t.Fatal(err)
+	}
+	protoV, _ := v.getMember(pproto.Ref(), "prototype")
+	for _, s := range []uint32{q1, q2} {
+		if s != 0 && v.readU32(s, value.ShapeProtoOff) != protoV.Ref() {
+			t.Fatalf("an instance of the new prototype took shape %#x of prototype %#x", s, v.readU32(s, value.ShapeProtoOff))
+		}
+	}
+	if q2 == 0 || q2 == p0 {
+		t.Fatalf("instances after the prototype change: %#x %#x (old %#x)", q1, q2, p0)
+	}
+	v.collect()
+	v.checkLayouts()
+}

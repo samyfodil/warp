@@ -16,8 +16,13 @@ const pacedSrc = `(function(){ var keep={v:0}; var s=0; for(var i=0;i<800000;i=i
 const pacedAlloc = 800000 * 232
 
 // pacedSweeps builds a native-tier VM for pacedSrc, warms it, and counts the collections of one Run.
+// The heap controller's factor is pinned at its least: measured from the collector's and the
+// mutator's speeds (about 3.2 here), it gives the ~500 KB a VM holds after its bootstrap (the
+// megamorphic cache's 64 KiB and the builtins' shapes in it) more room than the young budget, a
+// collection every 1.12 MiB, and the count would follow the machine's timing, not the pacing.
 func pacedSweeps(t *testing.T) uint64 {
 	t.Helper()
+	defer mem.SetGrowingFactorForTest(1.1)()
 	p := compileProgram(t, pacedSrc)
 	v := New(mem.New(1<<28, 1<<20), WithNative())
 	if err := v.LoadProgram(p); err != nil {

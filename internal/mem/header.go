@@ -39,6 +39,10 @@ import "unsafe"
 //	HdrIdxFreeProto    the VM (the prototype whose chain holds no indexed property, vm.protoChainIndexed)
 //	HdrLabEnd .. HdrLabEntries mem and the inline allocators' refill (jitcore labRefill), which
 //	               moves the buffer on to the batch's next block as Go does (Memory.advanceLAB)
+//	HdrRemSet      mem and the write barrier's machine code (the remembered set's cursor, docs/95)
+//	HdrShapeMeta   the heap (its shape metadata bytes and limit; kernels that make a shape add to it)
+//	HdrMegaIC      the VM (the megamorphic cache's body offset, 0 until made)
+//	HdrShapeRoots  the heap (the shape root table; kernels that make a root put it there)
 //	HdrRealmID         the VM (the running realm's number, published by loadRealm)
 //	HdrHostCall        the call kernel sets it, the native driver clears it (a handoff's host callee)
 //	HdrRealmProtos     the VM (the wrapper-prototype table cell's ref, written when it is made)
@@ -289,9 +293,23 @@ const (
 	HdrLabEntries = HdrLabCall + 8
 	LabBatchMax   = 8
 	LabEntrySize  = 16
+	// HdrRemSet is the remembered set's buffer (docs/95): the u32 offset where the next cell's ref
+	// goes and the u32 offset where the buffer ends, then at HdrRemBase the u32 offset of its first
+	// ref (0 before the first) and a u32 of 0. A barrier that finds the cursor at the end takes Go's,
+	// which grows the buffer.
+	HdrRemSet  = HdrLabEntries + LabBatchMax*LabEntrySize
+	HdrRemBase = HdrRemSet + 8
+	// HdrShapeMeta is the heap's shape metadata budget (docs/45): the u32 bytes live trees hold, then
+	// the u32 limit, both the heap's, which a kernel that makes a shape counts it against.
+	HdrShapeMeta = HdrRemSet + 16
+	// HdrMegaIC is the JavaScript megamorphic cache's body offset (u32, value.MegaSet), 0 for none.
+	HdrMegaIC = HdrShapeMeta + 8
+	// HdrShapeRoots is the heap's shape root table's cell ref (u32, value.TagShapeRoots), 0 until made,
+	// where a kernel finds the root of a prototype and layout or puts the one it makes.
+	HdrShapeRoots = HdrMegaIC + 4
 	// HdrKernelCont is one more than the flat id of the function a kernel's continuation frame is a
 	// frame of (u32, docs/94): while it is 0, machine code leaves a kernel's CallJS to Go.
-	HdrKernelCont = HdrLabEntries + LabBatchMax*LabEntrySize
+	HdrKernelCont = HdrShapeMeta + 16
 	// HdrIteratorSym is @@iterator's ref (u32), as HdrToStringTagSym is @@toStringTag's.
 	HdrIteratorSym = HdrKernelCont + 4
 	// HeaderSize is the machine-visible header's size, where the reserved zone ends.

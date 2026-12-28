@@ -14,6 +14,10 @@ import (
 // bytecode tier. Measurement only: nil in production.
 var ZZBaselineStepHook func(op bytecode.Op)
 
+// ZZPacingHandoffHook, when non-nil with ZZBaselineStepHook, sees each call a kernel leaves to Go for room
+// (coreout.OutRoom): the pacing exit, counted as a CALL too. Measurement only: nil in production.
+var ZZPacingHandoffHook func()
+
 // stepReturned is baselineOp's answer for a return that ended the activation with its value.
 const stepReturned = ^uint32(0)
 

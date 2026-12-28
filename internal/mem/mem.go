@@ -72,6 +72,10 @@ const TagFree = uint8(0)
 // it where a free block has its header, and so tells a prefixed cell from a free block.
 const TagPrefix = uint8(0xFF)
 
+// TagRemSet is the tag of the remembered set's buffer (remset.go), a pinned cell of the memory's own
+// that no reference names: no runtime defines the tag.
+const TagRemSet = uint8(0xFE)
+
 // CellPrefixSize is the bytes SetCellPrefix puts in front of each cell.
 const CellPrefixSize = 8
 
@@ -259,11 +263,13 @@ type Memory struct {
 
 	// TENURED prefix [heapBase, tenureBase): cells sealed as immortal by Tenure — never swept (Sweep's
 	// walk starts at tenureBase) and never traced (the runtime's marker skips them; see IsTenured).
-	// tenureBase == heapBase until Tenure runs. remembered holds every tenured cell mutated since
-	// (recorded by Barrier, deduped via FlagRemembered): the runtime re-traces exactly those each
-	// mark, so a young cell stored into a tenured one stays reachable.
-	tenureBase uintptr
-	remembered []Ref
+	// tenureBase == heapBase until Tenure runs. The remembered set (remset.go, in the arena at
+	// HdrRemSet) holds every tenured cell mutated since (recorded by Barrier, deduped via
+	// FlagRemembered): the runtime re-traces exactly those each mark, so a young cell stored into a
+	// tenured one stays reachable. remSpill holds what Barrier remembered while the arena had no
+	// room to grow the set's buffer, remJoin the two joined for Remembered.
+	tenureBase        uintptr
+	remSpill, remJoin []Ref
 
 	// Generational mode (young.go): marks outlive a collection and a marked cell is old. young holds
 	// the blocks Go handed out since the last collection (packSpan) and frontierAtGC the frontier it
@@ -485,7 +491,8 @@ func (m *Memory) Release() {
 	m.free = nil
 	clear(m.freeLarge[:])
 	m.goFree = 0
-	m.births, m.remembered, m.young, m.youngGo, m.youngGoOut = nil, nil, nil, nil, nil
+	m.births, m.remSpill, m.remJoin, m.young, m.youngGo, m.youngGoOut = nil, nil, nil, nil, nil, nil
+	m.dropRemSet()
 	m.released = true
 }
 
@@ -1634,7 +1641,8 @@ func (m *Memory) Tenure() {
 	m.freeBytes, m.goFree = 0, 0
 	m.youngGo = m.youngGo[:0]
 	m.tenureBase = m.heapNext()
-	m.remembered = m.remembered[:0]
+	m.setRemLen(0)
+	m.remSpill = m.remSpill[:0]
 	for off := m.heapBase; off < m.tenureBase; {
 		_, h, next := m.blockAt(off)
 		if h.Tag != TagFree {
@@ -1669,11 +1677,11 @@ func (m *Memory) IsTenured(ref Ref) bool { return uintptr(ref) < m.tenureBase }
 // Barrier is the write barrier: call it with the CELL ref about to receive (or that just received)
 // a possibly-ref-bearing store. An old target (FlagOld) enters the remembered set once
 // (FlagRemembered dedups), and the next collection traces it as a root. Callers only pass heap cell
-// refs — never stack/frame offsets.
+// refs — never stack/frame offsets. A barrier that grows the set's buffer allocates in the arena,
+// with what that means for raw slices into it (Alloc).
 func (m *Memory) Barrier(ref Ref) {
-	if h := m.cellAt(uintptr(ref)); h.GCFlags&(FlagOld|FlagRemembered) == FlagOld {
-		h.GCFlags |= FlagRemembered
-		m.remembered = append(m.remembered, ref)
+	if m.cellAt(uintptr(ref)).GCFlags&(FlagOld|FlagRemembered) == FlagOld {
+		m.remember(ref)
 	}
 }
 
@@ -1681,10 +1689,6 @@ func (m *Memory) Barrier(ref Ref) {
 func (m *Memory) NeedsBarrier(ref Ref) bool {
 	return m.cellAt(uintptr(ref)).GCFlags&(FlagOld|FlagRemembered) == FlagOld
 }
-
-// Remembered returns the old cells stored into since the last collection, and every cell of the
-// sealed prefix stored into since Tenure — the marker's extra trace roots.
-func (m *Memory) Remembered() []Ref { return m.remembered }
 
 // oomReserveMax bounds the OOM reserve (oomReserve), which is otherwise a 32nd of the cap.
 const oomReserveMax = 64 << 10

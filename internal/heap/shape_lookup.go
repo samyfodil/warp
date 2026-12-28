@@ -76,6 +76,11 @@ func (h *Heap) shapedOwnEntry(objRef, s, keyRef, skipFlags uint32) (cell uint32,
 	if cell, eOff, flags, found, known := h.ShapeOwnEntry(objRef, s, keyRef, skipFlags); known {
 		return cell, eOff, flags, found
 	}
+	return h.shapedScan(objRef, keyRef, skipFlags)
+}
+
+// shapedScan is a walk of a shaped object's entries for keyRef.
+func (h *Heap) shapedScan(objRef, keyRef, skipFlags uint32) (cell uint32, eOff int, flags uint32, found bool) {
 	for i, n := uint32(0), h.ReadU32(objRef, value.ObjCountOff); i < n; i++ {
 		cell, eOff = h.EntryAt(objRef, i)
 		if h.ReadU32(cell, eOff+value.PropNameOff) != keyRef {

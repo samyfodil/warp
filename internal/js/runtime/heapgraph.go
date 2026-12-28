@@ -477,7 +477,7 @@ func (b *graphBuilder) internalEdges(internal uint32) {
 		if pe := vm.readU32(internal, value.FuncPrivEnvOff); pe != 0 {
 			b.valueEdge(EdgeInternal, "private_scope", 0, value.NewEnv(pe))
 		}
-		if bi := vm.readU32(internal, value.FuncBuiltinsOff); bi != 0 {
+		if bi := vm.readU32(internal, value.FuncBuiltinsOff); bi != 0 && vm.mem.Cell(mem.Ref(bi)).Tag != value.TagShape {
 			b.valueEdge(EdgeInternal, "builtins", 0, value.NewObject(bi))
 		}
 		return
@@ -540,8 +540,11 @@ func (b *graphBuilder) objectName(v value.Value) (uint8, string) {
 	return SnapObject, "Object"
 }
 
+// ownData is ref's own data property key, found without allocating: a lazy function's deferred
+// props are not made (a deferred prototype is no object yet, so not the one asked about), and a
+// shape's lookup is not built.
 func (b *graphBuilder) ownData(ref, key uint32) (value.Value, bool) {
-	cell, off, flags, found := b.vm.ownEntry(ref, key)
+	cell, off, flags, found := b.vm.heap.OwnEntryFind(ref, key, value.PropPrivate)
 	if !found || flags&value.PropAccessor != 0 {
 		return value.Undefined, false
 	}

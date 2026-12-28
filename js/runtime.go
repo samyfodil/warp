@@ -167,6 +167,7 @@ type config struct {
 	census     bool   // WithHandoffCensus
 	tier2      string // WithTier2
 	shapes     bool   // WithShapes
+	noShapes   bool   // WithoutShapes
 	gen        bool   // WithGenerational
 	inc        bool   // WithIncrementalMarking
 	manualJobs bool
@@ -366,8 +367,11 @@ type Tier2Stats = jsruntime.Tier2Stats
 func (r *Runtime) Tier2Stats() (s Tier2Stats, ok bool) { return r.vm.Tier2Stats() }
 
 // WithShapes gives plain objects hidden classes (docs/45), which property sites test with one
-// compare. Off by default.
+// compare. On by default.
 func WithShapes() Option { return func(c *config) { c.shapes = true } }
+
+// WithoutShapes leaves plain objects without hidden classes.
+func WithoutShapes() Option { return func(c *config) { c.noShapes = true } }
 
 // WithGenerational sets whether garbage is collected by generations (docs/82), as V8 collects it,
 // on by default: most collections are minor ones, which mark from the roots and the old objects
@@ -467,6 +471,9 @@ func New(opts ...Option) (*Runtime, error) {
 	}
 	if c.shapes {
 		vmOpts = append(vmOpts, jsruntime.WithShapes())
+	}
+	if c.noShapes {
+		vmOpts = append(vmOpts, jsruntime.WithoutShapes())
 	}
 	if c.gen {
 		vmOpts = append(vmOpts, jsruntime.WithGenerational())

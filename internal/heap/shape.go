@@ -21,12 +21,15 @@ func (h *Heap) ShapeDemote(objRef uint32) {
 	}
 }
 
-// shapeTable is a heap's shape bookkeeping: its interned roots, the metadata budget, and the cells
-// that hold shape refs weakly.
+// shapeTable is a heap's shape bookkeeping: its trees, the metadata budget, and the cells that hold
+// shape refs weakly; its interned roots are the arena's root table (mem.HdrShapeRoots). The bytes
+// across every tree and the limit in force are the machine header's (mem.HdrShapeMeta), where a
+// kernel that makes a shape or a table counts it; a tree's shapes are its root's count
+// (value.ShapeCountOff) of shapeCellBytes each and its tables the bytes in its root's
+// value.ShapeTableBytesOff, which a kernel adds to as well.
 type shapeTable struct {
-	roots map[uint64]uint32    // proto<<32 | layout -> the tree's root
-	bytes map[uint32]uint32    // root -> the metadata bytes its tree holds
-	used  uint32               // metadata bytes across every tree
+	trees map[uint32]struct{}  // every live root, the ones kernels made once adopted (adoptShapeRoots)
+	kept  [][3]uint32          // dropShapeRoots's scratch
 	limit uint32               // the budget, 0 = the default (shapeMetaLimit)
 	regs  map[uint32]shapeRefs // registered cell -> where its shape refs are
 }
@@ -42,10 +45,11 @@ type shapeRefs struct {
 	offs   []uint32
 }
 
-func shapeRootKey(proto, layout uint32) uint64 { return uint64(proto)<<32 | uint64(layout) }
-
 // SetShapeMetaLimit sets the VM-wide shape metadata budget in bytes, 0 = the default.
-func (h *Heap) SetShapeMetaLimit(n uint32) { h.shapes.limit = n }
+func (h *Heap) SetShapeMetaLimit(n uint32) {
+	h.shapes.limit = n
+	h.Mem.WriteUint32(mem.HdrShapeMeta+4, h.shapeMetaLimit())
+}
 
 // shapeMetaLimit is the budget: value.ShapeMetaBudget, at most an eighth of the arena.
 func (h *Heap) shapeMetaLimit() uint32 {
@@ -56,7 +60,25 @@ func (h *Heap) shapeMetaLimit() uint32 {
 }
 
 // ShapeMetaUsed is the shape metadata bytes live trees hold.
-func (h *Heap) ShapeMetaUsed() uint32 { return h.shapes.used }
+func (h *Heap) ShapeMetaUsed() uint32 { return h.Mem.ReadUint32(mem.HdrShapeMeta) }
+
+func (h *Heap) setShapeMetaUsed(n uint32) { h.Mem.WriteUint32(mem.HdrShapeMeta, n) }
+
+// ShapeMetaHeld is the bytes the trees in the budget hold by their roots, their tables' and their
+// counts' shapes, which ShapeMetaUsed equals.
+func (h *Heap) ShapeMetaHeld() uint32 {
+	h.adoptShapeRoots()
+	var n uint32
+	for r := range h.shapes.trees {
+		n += h.ReadU32(r, value.ShapeTableBytesOff) + h.ReadU32(r, value.ShapeCountOff)*h.shapeCellBytes()
+	}
+	return n
+}
+
+// shapeCellBytes is what one shape takes of the budget.
+func (h *Heap) shapeCellBytes() uint32 {
+	return mem.CellTotal(value.ShapeBodySize) + uint32(h.Mem.CellPrefix())
+}
 
 // AllocShapeMeta allocates a zeroed metadata cell of tag for shape s's tree (a lookup table, a
 // transition table): 0 when the budget is spent or the arena refuses. It never collects and never
@@ -65,36 +87,52 @@ func (h *Heap) AllocShapeMeta(s uint32, tag uint8, size uint32) uint32 {
 	return h.allocShapeMeta(h.ReadU32(s, value.ShapeRootOff), tag, size)
 }
 
+// allocShapeMeta allocates for root's tree, or a new root when root is 0. A shape's bytes are its
+// root's count's: the caller counts it there.
 func (h *Heap) allocShapeMeta(root uint32, tag uint8, size uint32) uint32 {
 	total := mem.CellTotal(size) + uint32(h.Mem.CellPrefix())
-	if h.shapes.used+total > h.shapeMetaLimit() {
+	limit := h.shapeMetaLimit()
+	h.Mem.WriteUint32(mem.HdrShapeMeta+4, limit)
+	used := h.ShapeMetaUsed()
+	if used+total > limit {
 		return 0
 	}
 	c, err := h.Mem.Alloc(tag, size)
 	if err != nil {
 		return 0
 	}
-	if root == 0 {
-		root = uint32(c)
+	if h.shapes.trees == nil {
+		h.shapes.trees = map[uint32]struct{}{}
 	}
-	if h.shapes.bytes == nil {
-		h.shapes.bytes = map[uint32]uint32{}
+	h.setShapeMetaUsed(used + total)
+	switch {
+	case root == 0:
+		h.shapes.trees[uint32(c)] = struct{}{}
+	case tag != value.TagShape:
+		h.WriteU32(root, value.ShapeTableBytesOff, h.ReadU32(root, value.ShapeTableBytesOff)+total)
 	}
-	h.shapes.used += total
-	h.shapes.bytes[root] += total
 	return uint32(c)
 }
 
 // ShapeRootFor is the root of the tree for objects of layout whose prototype is proto, made on the
 // first ask and the same while it lives: 0 when the budget is spent or the arena refuses, and the
 // object stays unshaped. A root lives while its prototype does (Tracer.MarkShapeRoots), a
-// prototype-less one for the VM's life.
+// prototype-less one for the VM's life. The roots are the root table's (mem.HdrShapeRoots), where a
+// kernel finds them and puts the ones it makes.
 func (h *Heap) ShapeRootFor(proto, layout uint32) uint32 {
-	k := shapeRootKey(proto, layout)
-	if r, ok := h.shapes.roots[k]; ok {
+	r, way := h.shapeRootWay(proto, layout)
+	if r != 0 {
 		return r
 	}
-	r := h.allocShapeMeta(0, value.TagShape, value.ShapeBodySize)
+	t := h.shapeRootsRef()
+	if way == 0 || (h.ReadU32(t, value.ShapeRootsUsedOff)+1)*4 > h.ReadU32(t, value.ShapeRootsCapOff)*3 {
+		if !h.growShapeRoots() {
+			return 0
+		}
+		t = h.shapeRootsRef()
+		_, way = h.shapeRootWay(proto, layout)
+	}
+	r = h.allocShapeMeta(0, value.TagShape, value.ShapeBodySize)
 	if r == 0 {
 		return 0
 	}
@@ -102,27 +140,126 @@ func (h *Heap) ShapeRootFor(proto, layout uint32) uint32 {
 	h.WriteU32(r, value.ShapeCountOff, 1)
 	h.WriteU32(r, value.ShapeRootOff, r)
 	h.WriteU32(r, value.ShapeLayoutOff, layout)
-	if h.shapes.roots == nil {
-		h.shapes.roots = map[uint64]uint32{}
-	}
-	h.shapes.roots[k] = r
+	h.putShapeRoot(t, way, proto, layout, r)
 	return r
 }
 
 // ShapeRootOf is the root ShapeRootFor made for (proto, layout), 0 for none; it makes none.
 func (h *Heap) ShapeRootOf(proto, layout uint32) uint32 {
-	return h.shapes.roots[shapeRootKey(proto, layout)]
+	r, _ := h.shapeRootWay(proto, layout)
+	return r
+}
+
+func (h *Heap) shapeRootsRef() uint32 { return h.Mem.ReadUint32(mem.HdrShapeRoots) }
+
+// shapeRootWay is (proto, layout)'s root in the root table, or 0 and the body offset of the way it
+// would take; 0 and 0 without a table.
+func (h *Heap) shapeRootWay(proto, layout uint32) (root uint32, way int) {
+	t := h.shapeRootsRef()
+	if t == 0 {
+		return 0, 0
+	}
+	capn := h.ReadU32(t, value.ShapeRootsCapOff)
+	for i, n := value.ShapeTransHash(proto, layout, capn), capn; n > 0; i, n = (i+1)&(capn-1), n-1 {
+		w := value.ShapeRootsEntriesOff + int(i)*value.ShapeRootsEntrySize
+		r := h.ReadU32(t, w+value.ShapeRootsRootOff)
+		if r == 0 {
+			return 0, w
+		}
+		if h.ReadU32(t, w) == proto && h.ReadU32(t, w+4) == layout {
+			return r, 0
+		}
+	}
+	return 0, 0
+}
+
+func (h *Heap) putShapeRoot(t uint32, way int, proto, layout, root uint32) {
+	h.WriteU32(t, way, proto)
+	h.WriteU32(t, way+4, layout)
+	h.WriteU32(t, way+value.ShapeRootsRootOff, root)
+	h.WriteU32(t, value.ShapeRootsUsedOff, h.ReadU32(t, value.ShapeRootsUsedOff)+1)
+}
+
+// growShapeRoots replaces the root table with a pinned one of twice its ways
+// (value.ShapeRootsMinCap for the first) holding its roots; false when the arena refuses.
+func (h *Heap) growShapeRoots() bool {
+	old := h.shapeRootsRef()
+	capn := uint32(value.ShapeRootsMinCap)
+	if old != 0 {
+		capn = 2 * h.ReadU32(old, value.ShapeRootsCapOff)
+	}
+	c, err := h.Mem.Alloc(value.TagShapeRoots, value.ShapeRootsEntriesOff+capn*value.ShapeRootsEntrySize)
+	if err != nil {
+		return false
+	}
+	h.Mem.Pin(c)
+	h.WriteU32(uint32(c), value.ShapeRootsCapOff, capn)
+	h.Mem.WriteUint32(mem.HdrShapeRoots, uint32(c))
+	if old != 0 {
+		h.eachShapeRoot(old, func(proto, layout, root uint32) {
+			_, way := h.shapeRootWay(proto, layout)
+			h.putShapeRoot(uint32(c), way, proto, layout, root)
+		})
+		h.Mem.Unpin(mem.Ref(old))
+	}
+	return true
+}
+
+// eachShapeRoot calls f with every way of root table t that holds a root.
+func (h *Heap) eachShapeRoot(t uint32, f func(proto, layout, root uint32)) {
+	capn := h.ReadU32(t, value.ShapeRootsCapOff)
+	for i := range capn {
+		w := value.ShapeRootsEntriesOff + int(i)*value.ShapeRootsEntrySize
+		if r := h.ReadU32(t, w+value.ShapeRootsRootOff); r != 0 {
+			f(h.ReadU32(t, w), h.ReadU32(t, w+4), r)
+		}
+	}
+}
+
+// dropShapeRoots empties the root table of the roots drop names and puts the others back, in place.
+func (h *Heap) dropShapeRoots(drop func(proto, root uint32) bool) {
+	t := h.shapeRootsRef()
+	if t == 0 {
+		return
+	}
+	st := &h.shapes
+	st.kept = st.kept[:0]
+	h.eachShapeRoot(t, func(proto, layout, root uint32) {
+		if !drop(proto, root) {
+			st.kept = append(st.kept, [3]uint32{proto, layout, root})
+		}
+	})
+	capn := h.ReadU32(t, value.ShapeRootsCapOff)
+	if int(h.ReadU32(t, value.ShapeRootsUsedOff)) == len(st.kept) {
+		return
+	}
+	for off := value.ShapeRootsUsedOff; off < value.ShapeRootsEntriesOff+int(capn)*value.ShapeRootsEntrySize; off += 4 {
+		h.WriteU32(t, off, 0)
+	}
+	for _, k := range st.kept {
+		_, way := h.shapeRootWay(k[0], k[1])
+		h.putShapeRoot(t, way, k[0], k[1], k[2])
+	}
+}
+
+// adoptShapeRoots puts in the trees every root a kernel made, which only the root table names.
+func (h *Heap) adoptShapeRoots() {
+	t := h.shapeRootsRef()
+	if t == 0 {
+		return
+	}
+	if h.shapes.trees == nil {
+		h.shapes.trees = map[uint32]struct{}{}
+	}
+	h.eachShapeRoot(t, func(_, _, root uint32) { h.shapes.trees[root] = struct{}{} })
 }
 
 // ForgetShapeRoots drops the roots for prototype proto, which is about to be freed outside a sweep (a
 // Python class whose count reached zero): a root must never outlive its prototype's ref, which a new
 // cell may take. The trees die at the next sweep that does not reach them.
 func (h *Heap) ForgetShapeRoots(proto uint32) {
-	for k := range h.shapes.roots {
-		if uint32(k>>32) == proto {
-			delete(h.shapes.roots, k)
-		}
-	}
+	h.adoptShapeRoots()
+	h.dropShapeRoots(func(p, _ uint32) bool { return p == proto })
 }
 
 // NewShapeRoot is the root for plain objects whose prototype is proto (ShapeRootFor).
@@ -244,7 +381,7 @@ func (h *Heap) ShapeChild(s, key, attrs uint32) uint32 {
 	}
 	layout := h.ReadU32(s, value.ShapeLayoutOff)
 	np := h.ReadU32(s, value.ShapeNPropsOff) + 1
-	flags := h.ReadU32(s, value.ShapeFlagsOff)&^value.ShapeClosed | h.shapeEdgeFlags(key, attrs)
+	flags := h.ReadU32(s, value.ShapeFlagsOff)&^value.ShapeClosed | h.ShapeEdgeFlags(key, attrs)
 	if np == value.MaxShapedProps {
 		flags |= value.ShapeClosed
 	}
@@ -260,14 +397,15 @@ func (h *Heap) ShapeChild(s, key, attrs uint32) uint32 {
 		h.WriteU32(c, value.ShapeValueDispOff, value.ShapeDirectValueDisp(np-1))
 	}
 	if !h.shapeTransAdd(s, t, key, attrs, c) {
+		h.setShapeMetaUsed(h.ShapeMetaUsed() - h.shapeCellBytes())
 		return 0 // c is unreachable and the next sweep frees it
 	}
 	h.WriteU32(root, value.ShapeCountOff, n+1)
 	return c
 }
 
-// shapeEdgeFlags is the ShapeFlag bits one edge contributes.
-func (h *Heap) shapeEdgeFlags(key, attrs uint32) uint32 {
+// ShapeEdgeFlags is the ShapeFlag bits one edge contributes.
+func (h *Heap) ShapeEdgeFlags(key, attrs uint32) uint32 {
 	var f uint32
 	if attrs&value.PropAccessor != 0 {
 		f |= value.ShapeHasAccessor
@@ -427,10 +565,10 @@ func (t *Tracer) pushTransChildren(tr uint32) {
 }
 
 // RegisterShapeRefs records that cell holds shape refs weakly: in each of its n entries of stride
-// bytes, the u32 at each of offs (body offsets in the entry) is 0 or a shape, and the u32 after it
-// that shape's slot. After a mark a ref to a dead shape is zeroed with its slot before the sweep
-// (Tracer.ClearDeadShapes), so a ref a freed shape left behind never matches a shape born there
-// later. A cell dying in a sweep is forgotten then; one freed otherwise is unregistered first.
+// bytes, the u32 at each of offs (body offsets in the entry) is an inline cache way's shape word (a
+// shape, an object's ref or value.ICWayEmpty), and the u32 after it the way's handler. After a mark a
+// way naming a dead cell is emptied before the sweep (Tracer.ClearDeadShapes), so a ref a freed shape
+// left behind never matches a shape born there later. A cell dying in a sweep is forgotten then; one freed otherwise is unregistered first.
 func (h *Heap) RegisterShapeRefs(cell, stride, n uint32, offs ...uint32) {
 	if h.shapes.regs == nil {
 		h.shapes.regs = map[uint32]shapeRefs{}
@@ -464,14 +602,16 @@ func (t *Tracer) live(ref uint32) bool {
 // none (an ephemeron: a root lives while its prototype does), and reports how many roots are held.
 func (t *Tracer) markShapeRoots() int {
 	n := 0
-	for k, r := range t.H.shapes.roots {
-		if p := uint32(k >> 32); p != 0 && !t.live(p) {
-			continue
-		}
-		n++
-		if !t.live(r) {
-			t.MarkShape(r)
-		}
+	if rt := t.H.shapeRootsRef(); rt != 0 {
+		t.H.eachShapeRoot(rt, func(p, _, r uint32) {
+			if p != 0 && !t.live(p) {
+				return
+			}
+			n++
+			if !t.live(r) {
+				t.MarkShape(r)
+			}
+		})
 	}
 	return n
 }
@@ -504,20 +644,17 @@ func (t *Tracer) ClearDeadShapes() {
 		return
 	}
 	st := &t.H.shapes
+	t.H.adoptShapeRoots()
 	died := false
-	for r, n := range st.bytes {
+	for r := range st.trees {
 		if !t.live(r) {
-			st.used -= n
-			delete(st.bytes, r)
+			t.H.setShapeMetaUsed(t.H.ShapeMetaUsed() - t.H.ReadU32(r, value.ShapeTableBytesOff) - t.H.ReadU32(r, value.ShapeCountOff)*t.H.shapeCellBytes())
+			delete(st.trees, r)
 			died = true
 		}
 	}
 	if died {
-		for k, r := range st.roots {
-			if !t.live(r) {
-				delete(st.roots, k)
-			}
-		}
+		t.H.dropShapeRoots(func(_, r uint32) bool { return !t.live(r) })
 	}
 	m := t.H.Mem
 	for cell, g := range st.regs {
@@ -535,8 +672,8 @@ func (t *Tracer) ClearDeadShapes() {
 		for i := range g.n {
 			for _, off := range g.offs {
 				o := int(i*g.stride + off)
-				if s := m.ReadU32(mem.Ref(cell), o); s != 0 && !t.live(s) {
-					m.WriteU32(mem.Ref(cell), o, 0)
+				if s := m.ReadU32(mem.Ref(cell), o); s != 0 && s != value.ICWayEmpty && !t.live(s) {
+					m.WriteU32(mem.Ref(cell), o, value.ICWayEmpty)
 					m.WriteU32(mem.Ref(cell), o+4, 0)
 				}
 			}

@@ -55,8 +55,8 @@ type SiteFeedback struct {
 	PC int32 // the instruction's index
 	Op bytecode.Op
 	// IC, for a GETPROP or SETPROP, is the site's own inline-cache entry, in the per-name cell's
-	// format (value.ICEntrySize: own entry index, prototype arms, shape ways, chain arm): which
-	// receivers and holders the site's kernel saw. All zero: it never filled.
+	// format (value.ICEntrySize: its index word and its ways): which receivers and holders the site's
+	// kernel saw. Its ways all empty (value.ICWayEmpty): it never filled.
 	IC [value.ICEntrySize / 4]uint32
 	// Callee, for a CALL, is the flat function id plus one of the one function the site called, 0 if
 	// it called none, CalleeMegamorphic if it called more than one or one with no flat id.

@@ -640,6 +640,20 @@ func (h *Heap) AppendShaped(objRef, keyRef uint32, v value.Value, flags, to uint
 	return h.IndexAppended(objRef, keyRef, cellRef, eOff, count+1)
 }
 
+// OwnEntryFind is OwnEntry for a caller that must not allocate (a heap snapshot's walk): a shaped
+// object's shape answers with its lookup when it has one, and neither counts the scan nor builds it.
+func (h *Heap) OwnEntryFind(objRef, keyRef, skipFlags uint32) (entryCell uint32, entryOff int, flags uint32, found bool) {
+	if h.HashRef(objRef) == 0 && h.ReadU32(objRef, value.ObjCountOff) >= ShapeLookupMin && h.ShapeMetaUsed() != 0 {
+		if s := h.Shape(objRef); s != 0 {
+			if cell, eOff, f, ok, known := h.ShapeLookupFind(objRef, s, keyRef, skipFlags); known {
+				return cell, eOff, f, ok
+			}
+			return h.shapedScan(objRef, keyRef, skipFlags)
+		}
+	}
+	return h.OwnEntry(objRef, keyRef, skipFlags)
+}
+
 // OwnEntry finds objRef's own entry named keyRef. skipFlags names entry flags that make an entry
 // invisible (an ordinary lookup passes PropPrivate to step over an internal slot). A present
 // property index is authoritative, misses included, and so is the shape's lookup of an object with no
@@ -654,7 +668,7 @@ func (h *Heap) OwnEntry(objRef, keyRef, skipFlags uint32) (entryCell uint32, ent
 	// A shaped object returns from its own path: a call here that fell through to the scan would make
 	// the scan reload what it has in registers. No shape metadata, no shaped object.
 	count := h.ReadU32(objRef, value.ObjCountOff)
-	if count >= ShapeLookupMin && h.shapes.used != 0 {
+	if count >= ShapeLookupMin && h.ShapeMetaUsed() != 0 {
 		if s := h.Shape(objRef); s != 0 {
 			return h.shapedOwnEntry(objRef, s, keyRef, skipFlags)
 		}

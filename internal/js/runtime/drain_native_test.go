@@ -180,6 +180,9 @@ new Promise(r => r(Promise.reject(7))).catch(x => log.push("m " + x));
 func TestDrainNativeRunsThenables(t *testing.T) {
 	defer SetTier2ForTest("", 0)()
 	v := drainVM(t, `var out = 0; globalThis.run = function (n) { for (var i = 1; i <= n; i++) new Promise(r => r(Promise.resolve(i))).then(x => { out += x; }); var pend; var p = new Promise(r => { pend = r; }); new Promise(r => r(p)).then(x => { out += x; }); pend(1000); };`, true, false)
+	// fulfilled, onRejected and obj are held raw across the scripts that follow, until the reactions
+	// root them.
+	v.HoldCollection()
 	fulfilled, err := v.EvalScript(`Promise.resolve(1)`)
 	if err != nil {
 		t.Fatal(err)
@@ -204,6 +207,7 @@ func TestDrainNativeRunsThenables(t *testing.T) {
 			t.Fatal(ok, err)
 		}
 	}
+	v.ReleaseCollection()
 	var st jitcore.DrainState
 	if r := drainJobsOnce(v, &st); r != jitcore.DrainEmpty {
 		t.Fatalf("DrainJobs = %#x, want an empty queue", r)
