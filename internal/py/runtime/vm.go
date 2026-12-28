@@ -1523,6 +1523,9 @@ func (r *Runtime) collect(cycles bool) {
 		r.dropMarking()
 		finishing = false
 	}
+	// What the zero table names dies by count first, in its order, as collectYoung's does: the
+	// marking would take it for garbage and finalize it in heap order.
+	r.deaths()
 	if minor && r.minorVerifyDue() {
 		if c, bad := r.m.OldFlagMismatch(); bad {
 			panic(fmt.Sprintf("py: cell %d (tag %d, flags %#x, marked %v) has an old bit that is not its generation",
