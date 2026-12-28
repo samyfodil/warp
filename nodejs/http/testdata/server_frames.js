@@ -194,15 +194,15 @@ server.listen(0, async () => {
   print('timeout destroy', clean(await exchange(port, 'GET / HTTP/1.1\r\nHost: h\r\n\r\n', { timeout: 300 })));
   server.timeout = 0;
 
-  handler = (req, res) => {
-    res.on('close', () => print('abort close', frames()));
-    req.on('aborted', () => print('aborted', frames()));
-    req.on('close', () => print('req close', frames()));
-    setTimeout(() => res.end('late'), 60);
-  };
+  // The late end comes once the abort was seen, not on a timer: a loop held up past the timer
+  // (a loaded machine) would end the response before the poll phase sees the close, in node too.
   await new Promise((resolve) => {
+    handler = (req, res) => {
+      res.on('close', () => print('abort close', frames()));
+      req.on('aborted', () => print('aborted', frames()));
+      req.on('close', () => { print('req close', frames()); res.end('late'); resolve(); });
+    };
     const s = net.connect(port, () => { s.write('GET / HTTP/1.1\r\nHost: h\r\n\r\n'); setTimeout(() => s.destroy(), 20); });
-    s.on('close', () => setTimeout(resolve, 150));
   });
 
   handler = (req, res) => {
