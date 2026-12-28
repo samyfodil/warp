@@ -49,8 +49,12 @@ func (t *tmpl) pyMove(a, b uint16, pool bool) bool {
 	// deaths, as the interpreter's slot write and loop do.
 	var last pySlow
 	t.pyAliveDecRef(9, 11, 2, &last)
+	// The moved source is unbound with its reference let go of: pyRelease may still leave the deaths
+	// to Go at an owed exit, which would let go of it again.
 	if moved {
 		t.pyDecRef(13, 15)
+		t.strX(31, t.slot(b))
+		t.strX(31, t.slot(b)+payloadOff)
 	}
 	t.pyRelease()
 	t.edge(EdgeToNext)
@@ -62,6 +66,8 @@ func (t *tmpl) pyMove(a, b uint16, pool bool) bool {
 			t.ldrAbs(13, regWindow, t.slot(b))
 			t.ldrAbs(15, regWindow, t.slot(b)+payloadOff)
 			t.pyDecRef(13, 15)
+			t.strX(31, t.slot(b))
+			t.strX(31, t.slot(b)+payloadOff)
 		}
 	}
 	t.pyDropOwed(then)

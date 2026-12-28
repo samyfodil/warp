@@ -42,8 +42,12 @@ func (t *tmpl) pyMove(a, b uint16, pool bool) bool {
 	// deaths, as the interpreter's slot write and loop do.
 	var last []int
 	t.pyAliveDecRef(11, 8, 9, 2, &last)
+	// The moved source is unbound with its reference let go of: pyRelease may still leave the deaths
+	// to Go at an owed exit, which would let go of it again.
 	if moved {
 		t.pyDecRef(12, 13, 9)
+		t.storeImm(slot(b), 0)
+		t.storeImm(slot(b)+payloadOff, 0)
 	}
 	t.pyRelease()
 	t.a.emit(0xE9) // jmp rel32: the next instruction
@@ -58,6 +62,8 @@ func (t *tmpl) pyMove(a, b uint16, pool bool) bool {
 			t.pyLoadReg(12, slot(b))
 			t.pyLoadReg(13, slot(b)+payloadOff)
 			t.pyDecRef(12, 13, 9)
+			t.storeImm(slot(b), 0)
+			t.storeImm(slot(b)+payloadOff, 0)
 		}
 	}
 	t.pyDropOwed(then)

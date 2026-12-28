@@ -1775,7 +1775,7 @@ func (r *Runtime) goRoots(mark func(Value), unitPass bool) {
 func (r *Runtime) invoke(fi int, frame mem.Ref) (Value, error) {
 	u := r.unitOf(fi)
 	k := fi - u.base
-	if u.natDone == nil || !u.natDone[k] || r.tracers != 0 || len(r.zero) > r.zeroKept || r.zeroDue || r.zeroKept != 0 || r.gcDue() {
+	if u.natDone == nil || !u.natDone[k] || r.tracers != 0 || len(r.zero) > r.zeroKept || r.zeroDue || r.zeroKept != 0 || r.gcDue() || r.gil.drop.Load() {
 		return r.run(fi, frame, 0)
 	}
 	f := &r.frames[len(r.frames)-1]
@@ -2019,7 +2019,9 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 		// instructions between its islands run so too.
 		untraced := r.tracers == 0
 		fast := deaths != nil && untraced
-		if nat != nil && pc != hand && nat.start[pc] && untraced && !r.gcDue() {
+		// A switch or signal request made in Go reaches machine code only through a Go preemption,
+		// which Go's own calls since may have used up: the interpreter runs on to its next safe point.
+		if nat != nil && pc != hand && nat.start[pc] && untraced && !r.gcDue() && !r.gil.drop.Load() {
 			h, exit, err := r.runNative(nat, u, frame, pc)
 			if nat.hmap != nil {
 				at := h
