@@ -386,7 +386,23 @@ func (r *Runtime) callKw(callee Value, pos []Value, kwn []string, kwv []Value) (
 
 // callFunc calls a Python function, binding by copying when the call fits its parameters exactly.
 func (r *Runtime) callFunc(fn Value, pos []Value, kwn []string, kwv []Value) (Value, error) {
-	if len(kwn) == 0 {
+	return r.callFuncBind(fn, pos, kwn, kwv, false)
+}
+
+// callFuncBind is callFunc; with owned, pos holds references the call takes: each is let go of once
+// the arguments are bound, as CPython's frame steals the caller's, so an *args tuple holds the only
+// count of its items the call adds.
+func (r *Runtime) callFuncBind(fn Value, pos []Value, kwn []string, kwv []Value, owned bool) (Value, error) {
+	release := func() {
+		if owned {
+			for _, a := range pos {
+				if mayCount(a.Kind) {
+					r.decRef(a)
+				}
+			}
+		}
+	}
+	if len(kwn) == 0 && !owned {
 		if v, ok, err := r.callIn(fn, pos); ok {
 			return v, err
 		}
@@ -396,6 +412,7 @@ func (r *Runtime) callFunc(fn Value, pos []Value, kwn []string, kwv []Value) (Va
 	}
 	fi, frame, err := r.pushFuncFrame(fn)
 	if err != nil {
+		release()
 		return Value{}, err
 	}
 	if len(kwn) == 0 && r.simple(fi, len(pos)) {
@@ -409,8 +426,10 @@ func (r *Runtime) callFunc(fn Value, pos []Value, kwn []string, kwv []Value) (Va
 		}
 	} else if err := r.bindArgs(fn, fi, frame, pos, kwn, kwv); err != nil {
 		r.popFrame(frame)
+		release()
 		return Value{}, err
 	}
+	release()
 	v, err := r.runBound(fn, fi, frame)
 	r.popFrame(frame)
 	return v, err
@@ -630,9 +649,11 @@ func (r *Runtime) callFuncFrom(fn Value, caller mem.Ref, first, n int) (Value, e
 		t := r.cur
 		base := len(t.args)
 		for i := range n {
-			t.args = append(t.args, r.get(caller, first+i))
+			from := r.slotPtr(slotOff(caller, first+i))
+			t.args = append(t.args, *from)
+			*from = Value{}
 		}
-		v, err := r.callFunc(fn, t.args[base:len(t.args):len(t.args)], nil, nil)
+		v, err := r.callFuncBind(fn, t.args[base:len(t.args):len(t.args)], nil, nil, true)
 		t.args = t.args[:base]
 		return v, err
 	}
