@@ -15,6 +15,7 @@ import (
 	"github.com/samyfodil/warp/internal/baseline"
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/compiler"
+	"github.com/samyfodil/warp/internal/hot"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/parser"
 	"github.com/samyfodil/warp/internal/value"
@@ -234,6 +235,131 @@ func TestTier2Revert(t *testing.T) {
 	}
 }
 
+// TestTier2SiteEntry: a function with tier-2 code keeps its baseline code's call and site entries in
+// its native table entry, so calls from code enter it directly rather than through the call kernel's
+// miss path.
+func TestTier2SiteEntry(t *testing.T) {
+	src := `function add(a, b) { return a + b; }
+		function run(n) { let s = 0; for (let i = 0; i < n; i++) s = add(s, i); return s; }
+		let r = 0; for (let k = 0; k < 20; k++) r += run(500); String(r)`
+	want := evalStrTier(t, src)
+	for _, name := range []string{"relink", "b"} {
+		restore := SetTier2ForTest(name, 2)
+		v := evalTier2VM(t, src)
+		restore()
+		if v.got != want {
+			t.Errorf("%s: tier 2 %q, bytecode %q", name, v.got, want)
+		}
+		vm, direct := v.vm, 0
+		for idx, st := range vm.t2.state {
+			if st != t2Done {
+				continue
+			}
+			e := vm.nat.Tab + mem.Ref(mem.CellHeaderSize) + mem.Ref(idx)*mem.FnTabEntrySize
+			site, call := vm.mem.ReadUint64(e+mem.FnTabSiteOff), vm.mem.ReadUint64(e+mem.FnTabCallOff)
+			if site == vm.nat.SiteMiss {
+				continue
+			}
+			if code := vm.nat.Fns[idx].Code; site != code.SiteEntryAddr() || call != code.CallEntryAddr() || call == 0 {
+				t.Errorf("%s: function %d's entry: site %#x call %#x, code's %#x %#x", name, idx, site, call,
+					code.SiteEntryAddr(), code.CallEntryAddr())
+			}
+			direct++
+		}
+		if s, _ := vm.Tier2Stats(); s.Installed == 0 || direct == 0 {
+			t.Errorf("%s: %+v, %d functions with tier-2 code entered directly, want some", name, s, direct)
+		}
+	}
+}
+
+// A function whose int32 guards keep deoptimizing once its operands turn to doubles is compiled again
+// with those instructions generic, and its results stay the bytecode tier's. (The function is an array element
+// so that the bytecode compiler does not splice it into its callers.)
+//
+// Ablate: make tier2Deopts return at once; Reoptimized stays 0.
+func TestTier2Reoptimize(t *testing.T) {
+	src := `const run = [function(n, x) { let s = 0; for (let i = 0; i < n; i++) s = (s + i * x) % 1000003; return s; }][0];
+		let r = 0; for (let k = 0; k < 20; k++) r += run(50, 3);
+		for (let k = 0; k < 200; k++) r += run(50, k % 2 ? 1.5 : 2.25);
+		for (let k = 0; k < 20; k++) r += run(50, 7); String(r)`
+	want := evalStrTier(t, src)
+	restore, restoreHot := SetTier2ForTest("b", 2), SetTier2HotForTest(10)
+	v := evalTier2VM(t, src)
+	restoreHot()
+	restore()
+	if v.got != want {
+		t.Errorf("tier 2 %q, bytecode %q", v.got, want)
+	}
+	if s, _ := v.vm.Tier2Stats(); s.Reoptimized == 0 || s.Installed < 2 {
+		t.Errorf("%+v, want a function compiled again", s)
+	}
+}
+
+// Field accesses speculated at the entry a name had while warming up deopt at the first of them once
+// receivers hold it elsewhere; the recompile makes every access of that name generic, not one site
+// per compile.
+//
+// Ablate: have tier2Reoptimize mark the failing instruction alone; it compiles again once per site.
+// Have genericOp leave SETPROP out; the write keeps its field store, and the function reverts.
+func TestTier2ReoptimizeByName(t *testing.T) {
+	src := `const run = [function(o, n) { let s = 0; for (let i = 0; i < n; i++) { s += o.count; o.count = o.count + 1; if (o.count > 1000) o.count = 0; s += o.count & 7; } return s; }][0];
+		let r = 0; const p = { count: 1, a: 2 }, q = { a: 2, count: 1 }; for (let k = 0; k < 300; k++) r += run(k < 150 ? p : q, 20); String(r)`
+	want := evalStrTier(t, src)
+	restore, restoreHot := SetTier2ForTest("b", 2), SetTier2HotForTest(10)
+	v := evalTier2VM(t, src)
+	restoreHot()
+	restore()
+	if v.got != want {
+		t.Errorf("tier 2 %q, bytecode %q", v.got, want)
+	}
+	if s, _ := v.vm.Tier2Stats(); s.Reoptimized != 1 || s.Reverted != 0 {
+		t.Errorf("%+v, want one recompile", s)
+	}
+}
+
+// A function called once, whose one activation ticks warm on its baseline code, gets its recording
+// body installed at another function's yield (g's loop ticks it far more often); it moves onto the
+// body at its next tick (OSR), which records the window after, so its compile waits for that window:
+// its property read is a field load.
+//
+// Ablate: make tier2MaxWaits 0; f compiles with nothing recorded and emits no field load.
+func TestTier2WaitsForRecording(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
+	defer SetTier2ThresholdsForTest(20, 400)()
+	defer compiler.SetInlineForTest(false)()
+	src := `const g = [function(i) { let r = 0; for (let k = 0; k < 16; k++) r += k & i; return r; }][0];
+		function f(o, n) { let s = 0; for (let i = 0; i < n; i++) s += o.x + g(i); return s; }
+		String(f({ x: 1 }, 2000000))`
+	want := evalStrTier(t, src)
+	prog, err := parser.Parse("test.js", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	art, err := compiler.Compile(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := hot.FieldLoadsForTest()
+	v := New(mem.New(1<<24, 1<<17), WithNative(), WithTier2("b"))
+	if err := v.LoadProgram(art); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := v.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := v.strContentBE(got.Ref()); s != want {
+		t.Fatalf("tier 2 %q, bytecode %q", s, want)
+	}
+	if hot.FieldLoadsForTest() == before {
+		s, _ := v.Tier2Stats()
+		t.Fatalf("f emitted no field load: %+v", s)
+	}
+}
+
 // tier2Capture is a second tier that keeps the requests it gets and compiles as relink does.
 type tier2Capture struct {
 	mu   sync.Mutex
@@ -348,6 +474,72 @@ func TestTier2Feedback(t *testing.T) {
 	if props == 0 || plain != 5 || calls != 1 || adds == 0 || subs != 1 {
 		t.Fatalf("filled property sites %d, reads of plain receivers %d, monomorphic calls of g %d, int32 adds %d, mixed subtractions %d",
 			props, plain, calls, adds, subs)
+	}
+}
+
+// A loop's test records its operands' kinds in a recording body that an activation enters at the
+// loop's back edge (OSR): the recording link does not rotate the loop, whose back edge would run the
+// test unrecorded (baseline.LoopTest).
+//
+// Ablate: let the recording link rotate loops; the JUMPIFNOTLT site records nothing.
+func TestTier2FeedbackLoopTest(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
+	defer SetTier2ThresholdsForTest(20, 400)()
+	defer compiler.SetInlineForTest(false)()
+	src := `function f(n, x) { let s = 0; for (let i = 0; i < n; i++) s = (s + i * x) % 1000003; return s; }
+		let t = 0; for (let k = 0; k < 3; k++) t += f(100000, 3); String(t)`
+	want := evalStrTier(t, src)
+	prog, err := parser.Parse("test.js", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	art, err := compiler.Compile(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := New(mem.New(1<<24, 1<<17), WithNative(), WithTier2("zzcapture"))
+	if err := v.LoadProgram(art); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := v.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := v.strContentBE(got.Ref()); s != want {
+		t.Fatalf("tier 2 %q, bytecode %q", s, want)
+	}
+	var req *baseline.Tier2Request
+	for range 100 {
+		tier2Captured.mu.Lock()
+		for _, r := range tier2Captured.reqs {
+			if r.Art == art && r.Art.Funcs[r.Fi].Name == "f" {
+				req = r
+			}
+		}
+		tier2Captured.mu.Unlock()
+		if req != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if req == nil || req.Feedback == nil {
+		s, _ := v.Tier2Stats()
+		t.Fatalf("no tier-2 request with feedback for f: %+v", s)
+	}
+	tests := 0
+	for _, site := range req.Feedback.Sites {
+		if site.Op == bytecode.OpJumpIfNotLt {
+			if site.Kinds != [2]uint32{1 << value.KindNumber, 1 << value.KindNumber} {
+				t.Fatalf("loop test at pc %d recorded %#x, want int32s", site.PC, site.Kinds)
+			}
+			tests++
+		}
+	}
+	if tests != 1 {
+		t.Fatalf("%d loop tests among the sites, want 1", tests)
 	}
 }
 

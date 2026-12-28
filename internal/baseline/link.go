@@ -674,7 +674,8 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 		fwd, fwdReg = 0, a
 		reload := 0
 		rotated := -1 // a loop's back edge that runs its test (loopTest): the test's instruction
-		if op == bytecode.OpJump && k.hot == nil {
+		// A recording body keeps its loops' tests where they are, at their sites, which record them.
+		if op == bytecode.OpJump && k.hot == nil && k.recording == 0 {
 			var test int
 			var top bytecode.Op
 			var tb, tc uint16

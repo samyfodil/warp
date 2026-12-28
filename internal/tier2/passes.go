@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"sync/atomic"
 
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -129,6 +130,10 @@ func cleanup(f *Func) {
 		for _, v := range b.Values {
 			fix(v.State)
 		}
+		for i, v := range b.Rechecks {
+			b.Rechecks[i] = resolve(v)
+		}
+		b.Rechecks = slices.Compact(b.Rechecks)
 	}
 	dce(f)
 }
@@ -419,7 +424,7 @@ func unbox(f *Func, blk *Block, a *Value, rep Rep) *Value {
 		if a.Op == OpBoxBool {
 			return a.Args[0]
 		}
-		c := f.NewValue(blk, OpConst, RepBool, int(blk.PC))
+		c := f.NewValueAtEnd(blk, OpConst, RepBool, int(blk.PC))
 		c.Aux = int64(a.AuxV.Payload & 1)
 		return c
 	}
@@ -428,12 +433,12 @@ func unbox(f *Func, blk *Block, a *Value, rep Rep) *Value {
 		if rep == RepInt32 {
 			return a.Args[0]
 		}
-		return f.NewValue(blk, OpI32ToF64, RepFloat64, int(blk.PC), a.Args[0])
+		return f.NewValueAtEnd(blk, OpI32ToF64, RepFloat64, int(blk.PC), a.Args[0])
 	case OpBoxF64:
 		return a.Args[0]
 	}
 	x := math.Float64frombits(a.AuxV.Payload)
-	c := f.NewValue(blk, OpConst, rep, int(blk.PC))
+	c := f.NewValueAtEnd(blk, OpConst, rep, int(blk.PC))
 	if rep == RepInt32 {
 		i, _ := exactI32(x)
 		c.Aux = int64(i)
@@ -616,7 +621,7 @@ func foldValue(f *Func, v *Value) {
 		} else {
 			setConst(v, RepBool, boolAux(v.Aux&(1<<kind) != 0))
 		}
-	case OpAddI32, OpSubI32, OpMulI32, OpAndI32, OpOrI32, OpXorI32, OpShlI32, OpSarI32,
+	case OpAddI32, OpSubI32, OpMulI32, OpModI32, OpAndI32, OpOrI32, OpXorI32, OpShlI32, OpSarI32,
 		OpLtI32, OpLeI32, OpGtI32, OpGeI32, OpEqI32, OpNeI32:
 		x, y := arg(0), arg(1)
 		if x.Op != OpConst || y.Op != OpConst {
@@ -647,6 +652,18 @@ func evalI32(op Op, x, y int32) (int64, bool) {
 	case OpMulI32:
 		r = int64(x) * int64(y)
 		if r == 0 && (x < 0 || y < 0) {
+			return 0, false
+		}
+	case OpModI32:
+		if y == 0 {
+			return 0, false
+		}
+		if y == -1 {
+			r = 0
+		} else {
+			r = int64(x % y)
+		}
+		if r == 0 && x < 0 {
 			return 0, false
 		}
 	case OpAndI32:
@@ -725,7 +742,7 @@ type gvnKey struct {
 // do not (a safe point between can change the object).
 func gvnable(v *Value) bool {
 	switch v.Op {
-	case OpPhi, OpLoadReg, OpParam, OpLoadField, OpLoadHolder, OpCheckToken, OpCopy, OpLoadBox:
+	case OpPhi, OpLoadReg, OpParam, OpLoadField, OpLoadProto, OpLoadSlot, OpLoadHolder, OpCheckToken, OpCopy, OpLoadBox:
 		return false
 	case OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool, OpCheckInit, OpCheckCallee:
 		return true // checking an equal value again is checking nothing
@@ -909,7 +926,7 @@ func forwardLoads(f *Func) {
 			for i, a := range v.Args {
 				v.Args[i] = resolve(a)
 			}
-			if v.Op.IsSafePoint() || v.Op == OpStoreField || v.Op == OpStoreBox {
+			if v.Op.IsSafePoint() || v.Op == OpStoreField || v.Op == OpStoreBox || v.Op == OpStoreSlot {
 				clean[b] = false
 			}
 			switch {
@@ -958,18 +975,112 @@ func forwardLoads(f *Func) {
 					}
 				}
 				fields[fieldKey{v.Args[0].ID, v.Aux}] = v.Args[1]
+			case v.Op == OpCheckShape:
+				// A store into an entry changes no shape.
+				k := fieldKey{v.Args[0].ID, -1<<33 - v.Aux}
+				if w, ok := fields[k]; ok {
+					replace(v, w)
+				} else {
+					fields[k] = v
+				}
+			case v.Op == OpLoadSlot:
+				k := fieldKey{v.Args[0].ID, 1<<50 | v.Aux}
+				if w, ok := fields[k]; ok {
+					replace(v, w)
+				} else {
+					fields[k] = v
+				}
+			case v.Op == OpStoreSlot:
+				for k := range fields {
+					if k.idx >= 0 {
+						delete(fields, k)
+					}
+				}
+				fields[fieldKey{v.Args[0].ID, 1<<50 | int64(PropOwn(v.Aux))}] = v.Args[1]
 			}
 		}
 		out[b] = fields
 	}
 }
 
+// shapeAccesses makes each name-checked field access (OpLoadField, OpStoreField) of an object whose
+// shape a check proves a slot access at the entry the shape holds the name at (PropFeedback.ShapeOwn):
+// an access after the check in its block, or before a later one there that no safe point separates
+// it from, which then moves up to the access (a store into an entry changes no shape) and deopts with
+// the access's state.
+func shapeAccesses(f *Func, pf PropFeedback) {
+	base := func(v *Value) *Value {
+		if v = resolve(v); v.Op == OpCheckPlain {
+			return resolve(v.Args[0])
+		}
+		return v
+	}
+	for _, b := range f.Blocks {
+		known := map[*Value]*Value{}
+		for i := 0; i < len(b.Values); i++ {
+			v := b.Values[i]
+			switch {
+			case v.Op == OpCheckShape:
+				known[base(v.Args[0])] = v
+				continue
+			case v.Op.IsSafePoint():
+				clear(known)
+				continue
+			case v.Op != OpLoadField && v.Op != OpStoreField || v.State == nil:
+				continue
+			}
+			o := base(v.Args[0])
+			chk, later := known[o], -1
+			for j := i + 1; chk == nil && j < len(b.Values) && !b.Values[j].Op.IsSafePoint(); j++ {
+				if w := b.Values[j]; w.Op == OpCheckShape && base(w.Args[0]) == o {
+					chk, later = w, j
+				}
+			}
+			if chk == nil {
+				continue
+			}
+			own, ok := pf.ShapeOwn(v.State.Fn, int(v.PC), uint32(chk.Aux), v.Op == OpStoreField)
+			if !ok {
+				continue
+			}
+			if later >= 0 {
+				copy(b.Values[i+1:later+1], b.Values[i:later])
+				b.Values[i] = chk
+				chk.Args[0], chk.State, chk.PC = v.Args[0], v.State, v.PC
+				known[o] = chk
+				i++
+			}
+			shapedAccesses.Add(1)
+			if v.Op == OpLoadField {
+				v.Op, v.Aux, v.State = OpLoadSlot, int64(own), nil
+			} else {
+				v.Op, v.Aux = OpStoreSlot, PropAux(PropKey(v.Aux), own, -1)
+			}
+		}
+	}
+}
+
+// shapedAccesses counts the field accesses shapeAccesses made slot accesses.
+var shapedAccesses atomic.Uint64
+
+// ShapedAccessesForTest is how many field accesses builds made slot accesses by another site's shape
+// check so far.
+func ShapedAccessesForTest() uint64 { return shapedAccesses.Load() }
+
 // hoist moves the loop-invariant work of each loop with a preheader into the preheader: pure values
 // whose arguments come from outside the loop, from any block of it, and the numeric guards of such
 // arguments from the blocks every iteration runs (they dominate the back edges). A hoisted guard
 // deopts with the loop header's entry state, its phis taken at their preheader inputs: baseline code
-// then runs the loop from its first instruction. The headers' entry states are dropped after.
+// then runs the loop from its first instruction. A loop whose only safe points are its polls (an
+// exit to baseline code, which comes back through an OSR entry) changes no object's shape: its shape
+// checks of objects from outside it move too, and every header inside it gets them as Rechecks. The
+// headers' entry states are dropped after.
 func hoist(f *Func) {
+	type loop struct {
+		in     map[*Block]bool
+		checks []*Value
+	}
+	var shaped []loop
 	idom := dominators(f)
 	dominates := func(a, b *Block) bool {
 		for ; b != nil; b = idom[b] {
@@ -1018,13 +1129,20 @@ func hoist(f *Func) {
 			}
 			return true
 		}
+		polls := true
+		for b := range inLoop {
+			for _, v := range b.Values {
+				polls = polls && (!v.Op.IsSafePoint() || v.Op == OpPoll)
+			}
+		}
+		var checks []*Value
 		for _, b := range f.Blocks {
 			if !inLoop[b] {
 				continue
 			}
 			kept := b.Values[:0]
 			for _, v := range b.Values {
-				if !hoistable(v, inLoop) || (v.Op.IsGuard() && !everyIter(b)) {
+				if !hoistable(v, inLoop, polls) || (v.Op.IsGuard() && !everyIter(b)) {
 					kept = append(kept, v)
 					continue
 				}
@@ -1037,11 +1155,25 @@ func hoist(f *Func) {
 					}
 					v.State = st
 				}
+				if v.Op == OpCheckShape {
+					hoistedShapes.Add(1)
+					checks = append(checks, v)
+				}
 				v.Block = pre
 				pre.Values = append(pre.Values, v)
 			}
 			clear(b.Values[len(kept):])
 			b.Values = kept
+		}
+		if len(checks) > 0 {
+			shaped = append(shaped, loop{inLoop, checks})
+		}
+	}
+	for _, l := range shaped {
+		for b := range l.in {
+			if b.Entry != nil {
+				b.Rechecks = append(b.Rechecks, l.checks...)
+			}
 		}
 	}
 	for _, b := range f.Blocks {
@@ -1049,11 +1181,22 @@ func hoist(f *Func) {
 	}
 }
 
+// hoistedShapes counts the shape checks hoist moved out of a loop.
+var hoistedShapes atomic.Uint64
+
+// HoistedShapesForTest is how many shape checks builds moved out of their loops so far.
+func HoistedShapesForTest() uint64 { return hoistedShapes.Load() }
+
 // hoistable reports whether v may run before its loop: pure, or a guard on an immutable value's
-// representation, with every argument defined outside the loop.
-func hoistable(v *Value, inLoop map[*Block]bool) bool {
+// representation or a plain object's being one, or, in a loop whose only safe points are polls
+// (polls), a shape check, with every argument defined outside the loop.
+func hoistable(v *Value, inLoop map[*Block]bool, polls bool) bool {
 	switch v.Op {
-	case OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool:
+	case OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool, OpCheckPlain:
+	case OpCheckShape:
+		if !polls {
+			return false
+		}
 	default:
 		if !gvnable(v) || v.Op.IsGuard() || v.Op.HasEffect() || v.Op == OpConst || v.State != nil {
 			return false

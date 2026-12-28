@@ -71,6 +71,9 @@ const (
 	OpShlI32
 	OpSarI32
 	OpNotI32 // ~x
+	// OpModI32 is JS % on int32s, the sign of the dividend: it deopts when the divisor is 0 (NaN) or the
+	// result is -0.
+	OpModI32
 
 	// float64 arithmetic, IEEE with JS semantics (OpModF64 is JS %, the sign of the dividend).
 	OpAddF64
@@ -120,15 +123,37 @@ const (
 	// argument is an object whose receiver token is Aux, and returns that object. OpCheckPlain
 	// (tagged) deopts unless its argument is a plain object (an object cell with no internal cell) and
 	// returns it. OpLoadField reads an own data property of the plain object its argument (an
-	// OpCheckPlain) checked: the name, constant PropKey(Aux), at direct entry PropOwn(Aux), else at
-	// PropOwn2(Aux); it deopts unless one of them holds the name as a data property in place (not an
-	// accessor, a private name or a deleted entry, no shared slot and no hole). OpStoreField writes
-	// Args[1] to own entry Aux (with the collector's barrier). OpCheckEpoch deopts unless the
-	// prototype-chain epoch is Aux; OpLoadHolder reads entry Aux of the constant holder AuxV under it.
+	// OpCheckPlain) checked: the name, constant PropKey(Aux), at entry PropOwn(Aux) (past the direct
+	// ones, the first extension cell's, with no second), else at direct entry PropOwn2(Aux); it deopts
+	// unless one of them holds the name as a data property in place (not an accessor, a private name
+	// or a deleted entry, no shared slot and no hole). OpStoreField writes
+	// Args[1] to the own data property of the plain object Args[0] (an OpCheckPlain) checked, name
+	// PropKey(Aux) at direct entry PropOwn(Aux), with the collector's barrier; it deopts unless the
+	// entry holds the name as a writable data property in place of an object neither watched nor a
+	// module namespace, and when the barrier needs Go (a ref into an old object not remembered).
+	// OpLoadProto reads a prototype's data property for the plain object its argument (an OpCheckPlain)
+	// checked: it deopts unless the object's shape is the one in the shape word at arena ref
+	// AuxV.Payload, a way of a pinned inline-cache cell whose data word is the prototype (the shape
+	// proves the object lacks the name and has that prototype; the collector empties the way when the
+	// shape dies), and unless the prototype's direct entry PropOwn(Aux) holds the name PropKey(Aux) as
+	// OpLoadField's does.
+	// OpCheckShape (none) deopts unless the plain object Args[0] (an OpCheckPlain) checked has the shape
+	// Aux, which the shape word at arena ref AuxV.Payload holds while the shape lives (a way of a
+	// pinned inline-cache cell). OpLoadSlot (tagged) reads direct entry Aux's value of the object
+	// Args[0], whose shape an OpCheckShape before it checked: the shape proves the entry holds the name
+	// as a non-shared data property (no pass moves a load). OpStoreSlot writes Args[1] there (entry
+	// PropOwn(Aux)), with the collector's barrier; it deopts unless the entry is writable, and when the
+	// barrier needs Go.
+	// OpCheckEpoch deopts unless the prototype-chain epoch is Aux; OpLoadHolder reads entry Aux of the
+	// constant holder AuxV under it.
 	OpCheckToken
 	OpCheckPlain
 	OpLoadField
 	OpStoreField
+	OpLoadProto
+	OpCheckShape
+	OpLoadSlot
+	OpStoreSlot
 	OpCheckEpoch
 	OpLoadHolder
 
@@ -233,7 +258,7 @@ var opNames = [...]string{
 	OpInvalid: "Invalid", OpConst: "Const", OpLoadConst: "LoadConst", OpLoadReg: "LoadReg", OpThis: "This", OpParam: "Param",
 	OpGeneric: "Generic", OpGenericTest: "GenericTest",
 	OpAddI32: "AddI32", OpSubI32: "SubI32", OpMulI32: "MulI32", OpNegI32: "NegI32", OpAndI32: "AndI32",
-	OpOrI32: "OrI32", OpXorI32: "XorI32", OpShlI32: "ShlI32", OpSarI32: "SarI32", OpNotI32: "NotI32",
+	OpOrI32: "OrI32", OpXorI32: "XorI32", OpShlI32: "ShlI32", OpSarI32: "SarI32", OpNotI32: "NotI32", OpModI32: "ModI32",
 	OpAddF64: "AddF64", OpSubF64: "SubF64", OpMulF64: "MulF64", OpDivF64: "DivF64", OpModF64: "ModF64",
 	OpNegF64: "NegF64", OpShrUF64: "ShrUF64",
 	OpI32ToF64: "I32ToF64", OpF64ToI32: "F64ToI32", OpCheckI32: "CheckI32", OpCheckF64: "CheckF64",
@@ -242,7 +267,8 @@ var opNames = [...]string{
 	OpLtI32: "LtI32", OpLeI32: "LeI32", OpGtI32: "GtI32", OpGeI32: "GeI32", OpEqI32: "EqI32", OpNeI32: "NeI32",
 	OpLtF64: "LtF64", OpLeF64: "LeF64", OpGtF64: "GtF64", OpGeF64: "GeF64", OpEqF64: "EqF64", OpNeF64: "NeF64",
 	OpNot: "Not", OpStrictEq: "StrictEq", OpIsNullish: "IsNullish", OpKindIs: "KindIs",
-	OpCheckToken: "CheckToken", OpCheckPlain: "CheckPlain", OpLoadField: "LoadField", OpStoreField: "StoreField", OpCheckEpoch: "CheckEpoch",
+	OpCheckToken: "CheckToken", OpCheckPlain: "CheckPlain", OpLoadField: "LoadField", OpStoreField: "StoreField", OpLoadProto: "LoadProto", OpCheckShape: "CheckShape", OpLoadSlot: "LoadSlot",
+	OpStoreSlot: "StoreSlot", OpCheckEpoch: "CheckEpoch",
 	OpLoadHolder:  "LoadHolder",
 	OpCheckCallee: "CheckCallee", OpCallDirect: "CallDirect", OpCallKernel: "CallKernel",
 	OpNewObject: "NewObject", OpPoll: "Poll", OpFuncObj: "FuncObj", OpUpvalBox: "UpvalBox", OpLoadBox: "LoadBox",
@@ -261,8 +287,9 @@ func (o Op) String() string { return opNames[o] }
 // IsGuard reports whether o can deopt: it carries the State it deopts to.
 func (o Op) IsGuard() bool {
 	switch o {
-	case OpAddI32, OpSubI32, OpMulI32, OpNegI32, OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool,
-		OpCheckToken, OpCheckPlain, OpLoadField, OpCheckEpoch, OpCheckCallee, OpCheckInit:
+	case OpAddI32, OpSubI32, OpMulI32, OpNegI32, OpModI32, OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool,
+		OpCheckToken, OpCheckPlain, OpLoadField, OpStoreField, OpLoadProto, OpCheckShape, OpStoreSlot, OpCheckEpoch,
+		OpCheckCallee, OpCheckInit:
 		return true
 	}
 	return false
@@ -287,7 +314,7 @@ func (o Op) IsSafePoint() bool {
 // goes.
 func (o Op) HasEffect() bool {
 	switch o {
-	case OpStoreField, OpStoreBox, OpKStore8, OpKStore32, OpKStore64, OpCheckCallee, OpCheckEpoch, OpCheckToken, OpCheckPlain, OpLoadField, OpCheckI32,
+	case OpStoreField, OpStoreBox, OpKStore8, OpKStore32, OpKStore64, OpCheckCallee, OpCheckEpoch, OpCheckToken, OpCheckPlain, OpLoadField, OpLoadProto, OpCheckShape, OpStoreSlot, OpCheckI32,
 		OpCheckF64, OpCheckBool, OpCheckInit:
 		return true
 	}
@@ -404,7 +431,10 @@ type Block struct {
 	// Entry is a loop header's frame state at its first instruction, for the guards Optimize
 	// hoists out of the loop; nil elsewhere and after Optimize.
 	Entry *FrameState
-	bs    *bstate
+	// Rechecks is a loop header's shape checks Optimize hoisted out of its loop or a loop around it:
+	// an entry into the loop that skips the preheaders (OSR) runs them again.
+	Rechecks []*Value
+	bs       *bstate
 }
 
 // bstate is the builder's state of a block: nil once Build returns.
@@ -455,6 +485,16 @@ func (f *Func) NewBlock(kind BlockKind, pc int) *Block {
 func (f *Func) NewValue(b *Block, op Op, rep Rep, pc int, args ...*Value) *Value {
 	v := f.newValue(b, op, rep, pc, args)
 	b.Values = append(b.Values, v)
+	return v
+}
+
+// NewValueAtEnd is NewValue for a value made at the end of b: before its control when that is an
+// OpGenericTest, which stays b's last value.
+func (f *Func) NewValueAtEnd(b *Block, op Op, rep Rep, pc int, args ...*Value) *Value {
+	v := f.NewValue(b, op, rep, pc, args...)
+	if n := len(b.Values); n >= 2 && b.Values[n-2].Op == OpGenericTest && b.Control == b.Values[n-2] {
+		b.Values[n-2], b.Values[n-1] = v, b.Values[n-2]
+	}
 	return v
 }
 

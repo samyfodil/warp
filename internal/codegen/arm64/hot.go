@@ -245,6 +245,88 @@ func (h *HotAsm) IntOp(op, d, x, y int) []int {
 	return fails
 }
 
+// IntOpTo is IntOp computed in d itself: d may be x but for *, and y but for - and *. When + or -
+// overflows into a d that was an operand, IntUndo makes it that operand again.
+func (h *HotAsm) IntOpTo(op, d, x, y int) []int {
+	if op == HotMul {
+		return h.IntOp(op, d, x, y)
+	}
+	h.a.emit32(hotIntOps[op] | uint32(y)<<16 | uint32(x)<<5 | uint32(d))
+	if op <= HotSub {
+		return []int{h.bcond(6)} // b.vs
+	}
+	return nil
+}
+
+// IntUndo is general register d = d - y after an IntOpTo + overflowed into it, d + y after a -.
+func (h *HotAsm) IntUndo(op, d, y int) {
+	if op == HotAdd {
+		h.a.emit32(0x4B000000 | uint32(y)<<16 | uint32(d)<<5 | uint32(d)) // sub wd, wd, wy
+		return
+	}
+	h.a.emit32(0x0B000000 | uint32(y)<<16 | uint32(d)<<5 | uint32(d)) // add wd, wd, wy
+}
+
+// IntImm reports whether IntOpImm has operator op with constant k: + and - of up to 12 bits, the
+// shifts.
+func (h *HotAsm) IntImm(op int, k int32) bool {
+	switch op {
+	case HotAdd, HotSub:
+		return k > -4096 && k < 4096
+	case HotShl, HotSar:
+		return true
+	}
+	return false
+}
+
+// IntOpImm is IntOpTo with the constant k for y (IntImm).
+func (h *HotAsm) IntOpImm(op, d, x int, k int32) []int {
+	switch op {
+	case HotShl:
+		s := uint32(k & 31)
+		h.a.emit32(0x53000000 | (-s&31)<<16 | (31-s)<<10 | uint32(x)<<5 | uint32(d)) // lsl wd, wx, #s
+		return nil
+	case HotSar:
+		h.a.emit32(0x13000000 | uint32(k&31)<<16 | 31<<10 | uint32(x)<<5 | uint32(d)) // asr wd, wx, #s
+		return nil
+	}
+	if op == HotSub {
+		k = -k
+	}
+	if k >= 0 {
+		h.a.emit32(0x31000000 | uint32(k)<<10 | uint32(x)<<5 | uint32(d)) // adds wd, wx, #k
+	} else {
+		h.a.emit32(0x71000000 | uint32(-k)<<10 | uint32(x)<<5 | uint32(d)) // subs wd, wx, #-k
+	}
+	return []int{h.bcond(6)}
+}
+
+// IntUndoImm is IntUndo of an IntOpImm.
+func (h *HotAsm) IntUndoImm(op, d int, k int32) {
+	if op == HotSub {
+		k = -k
+	}
+	if k >= 0 {
+		h.a.emit32(0x51000000 | uint32(k)<<10 | uint32(d)<<5 | uint32(d)) // sub wd, wd, #k
+	} else {
+		h.a.emit32(0x11000000 | uint32(-k)<<10 | uint32(d)<<5 | uint32(d)) // add wd, wd, #-k
+	}
+}
+
+// ModI32 is general register d = x % y (int32, the sign of x), and the branch sites taken when y is 0
+// (NaN) or the result is -0 (x negative, y dividing it). SDIV neither traps on 0 nor on MinInt32 / -1.
+func (h *HotAsm) ModI32(d, x, y int) []int {
+	fails := []int{len(h.a.buf)}
+	h.a.emit32(0x34000000 | uint32(y))                                // cbz wy
+	h.a.emit32(0x1AC00C00 | uint32(y)<<16 | uint32(x)<<5 | 9)         // sdiv w9, wx, wy
+	h.a.emit32(0x1B008000 | uint32(y)<<16 | uint32(x)<<10 | 9<<5 | 9) // msub w9, w9, wy, wx
+	h.a.emit32(0x35000000 | 3<<5 | 9)                                 // cbnz w9, past the -0 test
+	h.a.emit32(0x7100001F | uint32(x)<<5)                             // cmp wx, #0
+	fails = append(fails, h.bcond(11))                                // b.lt: -0
+	h.MoveI(d, 9)
+	return fails
+}
+
 // NegI is d = -x, and the branch sites taken for -0 (x is 0) and an overflow (x is MinInt32).
 func (h *HotAsm) NegI(d, x int) []int {
 	h.a.emit32(0x6B0003E0 | uint32(x)<<16 | 9) // negs w9, wx
@@ -261,19 +343,16 @@ func (h *HotAsm) NotI(d, x int) { h.a.emit32(0x2A2003E0 | uint32(x)<<16 | uint32
 // I32ToF64 is D x = float64(general register g).
 func (h *HotAsm) I32ToF64(x, g int) { h.a.emit32(0x1E620000 | uint32(g)<<5 | uint32(x)) }
 
-// F64CheckI32 is general register g = D x as an int32, and the branch sites taken when x is not one:
-// not integral, out of range, NaN or -0.
+// F64CheckI32 is general register g = D x as an int32, and the branch site taken when x is not one:
+// not integral, out of range, NaN or -0, which the round trip through the int32 does not give back bit
+// for bit. g is written before the branch.
 func (h *HotAsm) F64CheckI32(g, x int) []int {
-	h.a.emit32(0x1E780000 | uint32(x)<<5 | 9)      // fcvtzs w9, dx
-	h.a.emit32(0x1E620000 | 9<<5 | 31)             // scvtf d31, w9
-	h.a.emit32(0x1E602000 | uint32(x)<<16 | 31<<5) // fcmp d31, dx
-	fails := []int{h.bcond(1)}                     // b.ne: unordered too
-	h.a.emit32(0x35000000 | 3<<5 | 9)              // cbnz w9, past the -0 test
-	h.a.emit32(0x9E660000 | uint32(x)<<5 | 16)     // fmov x16, dx
-	fails = append(fails, len(h.a.buf))
-	h.a.emit32(0xB5000000 | 16) // cbnz x16: -0
-	h.MoveI(g, 9)
-	return fails
+	h.a.emit32(0x1E780000 | uint32(x)<<5 | uint32(g)) // fcvtzs wg, dx
+	h.a.emit32(0x1E620000 | uint32(g)<<5 | 31)        // scvtf d31, wg
+	h.a.emit32(0x9E660000 | 31<<5 | 16)               // fmov x16, d31
+	h.a.emit32(0x9E660000 | uint32(x)<<5 | 17)        // fmov x17, dx
+	h.a.emit32(0xEB00001F | 17<<16 | 16<<5)           // cmp x16, x17
+	return []int{h.bcond(1)}                          // b.ne
 }
 
 // CheckI32 is general register g = window slot r as an int32, and the branch sites taken when the
@@ -311,8 +390,8 @@ func (h *HotAsm) StoreI32(r uint16, g int) {
 
 // StoreBool stores general register g (0 or 1) into window slot r as a Boolean.
 func (h *HotAsm) StoreBool(r uint16, g int) {
-	h.a.movz(9, 1, 0)
-	h.a.strX(9, regWindow, hotSlot(r))
+	h.a.movz(16, 1, 0)
+	h.a.strX(16, regWindow, hotSlot(r))
 	h.a.strX(byte(g), regWindow, hotSlot(r)+payloadOff)
 }
 
@@ -349,6 +428,16 @@ func (h *HotAsm) CmpF(sel, x, y int) []int {
 		return []int{h.bcond(1)} // b.ne: unordered too
 	}
 	return []int{h.bcond(0)} // b.eq: equal and ordered
+}
+
+// BranchIHolds is a branch site taken when the CmpI before it holds for sel.
+func (h *HotAsm) BranchIHolds(sel int) int { return h.bcond(hotIntCond[sel]) }
+
+// TestBoolSet is a branch site taken when general register g is not 0.
+func (h *HotAsm) TestBoolSet(g int) int {
+	at := len(h.a.buf)
+	h.a.emit32(0x35000000 | uint32(g)) // cbnz wg
+	return at
 }
 
 // TestBool is a branch site taken when general register g is 0.
@@ -603,15 +692,36 @@ func (h *HotAsm) ShrU(d, x, y int) {
 	h.a.emit32(0x1E630000 | 9<<5 | uint32(d))                 // ucvtf dd, w9
 }
 
-// ParkCounter sets the function's hotness counter (the u32 at counterDisp in the cell the constant
-// pool's word at constDisp names, as the counting checks find it) as far from running out as it goes.
-func (h *HotAsm) ParkCounter(constDisp, counterDisp uint32) {
+// CountDeopt adds one to the uint32 at arena offset at, a deoptimization counted; once it is limit
+// or more, it sets the uint32 at arena offset flag to 1 and asks for a yield exit at the next back
+// edge (g.stackguard0 set to stackPreempt, as Go's preemption sets it), where the runtime reads flag.
+// past is the branch site taken below limit, for the code that follows to patch.
+func (h *HotAsm) CountDeopt(at, limit, flag uint32) (past int) {
+	h.a.movImm64(17, uint64(at))
+	h.a.emit32(0xB8606800 | 17<<16 | regArena<<5 | 16) // ldr w16, [x1, x17]
+	h.a.emit32(0x11000400 | 16<<5 | 16)                // add w16, w16, #1
+	h.a.emit32(0xB8206800 | 17<<16 | regArena<<5 | 16) // str w16, [x1, x17]
+	h.a.movImm64(17, uint64(limit))
+	h.a.emit32(0x6B11001F | 16<<5) // cmp w16, w17
+	past = h.bcond(3)              // b.lo
+	h.a.movImm64(17, uint64(flag))
+	h.a.emit32(0x52800030)                                   // movz w16, #1
+	h.a.emit32(0xB8206800 | 17<<16 | regArena<<5 | 16)       // str w16, [x1, x17]
+	h.a.emit32(0x92800000 | (-stackPreempt-1)<<5 | 16)       // movn x16, #-stackPreempt-1: x16 = stackPreempt
+	h.a.emit32(0xF9000000 | gStackguard0/8<<10 | 28<<5 | 16) // str x16, [x28, #stackguard0]
+	return past
+}
+
+// SetCounter sets the function's hotness counter (the u32 at counterDisp in the cell the constant
+// pool's word at constDisp names, as the counting checks find it) to v: math.MaxInt32 parks it, as
+// far from running out as it goes; 0 has its next check run out.
+func (h *HotAsm) SetCounter(constDisp, counterDisp, v uint32) {
 	h.a.movImm64(16, uint64(constDisp))
 	h.a.ldrRegW(9, 2, 16) // ldr w9, [x2, x16]
 	h.arenaAddr(9)
 	h.a.movImm64(16, uint64(counterDisp))
 	h.a.addX(9, 9, 16)
-	h.a.movImm64(16, 0x7FFFFFFF)
+	h.a.movImm64(16, uint64(v))
 	h.a.emit32(0xB9000000 | 9<<5 | 16) // str w16, [x9]
 }
 

@@ -232,6 +232,20 @@ The analysis is local to the function after inlining, with no loop-carried virtu
   assumptions inline, docs/74 §2.5's rule: epoch guards (chain epoch, protectors) are compares, not
   dependencies.
 
+As built (step 5, ahead of the IC entries): the counters are per instruction, not per guard, in one
+pinned arena cell per function (one u32 per instruction, `Tier2Request.Deopts`); every guard made
+from an instruction counts against it. A deopt stub adds one; at `baseline.DeoptLimit` (16) it sets
+the VM's flag word (`DeoptFlag`), runs the function's hotness counter out, and asks for a yield exit
+the way Go's preemption does (`g.stackguard0 = stackPreempt`). At the next yield exit the runtime
+reads the flag, clears every count, and queues each function with an instruction at the limit for a
+compile that builds those instructions generic (`Options.Generic`). The function keeps its tier-2
+code meanwhile; the new body is appended as any recompile's is. A property access at the limit
+makes every access of its name in the function generic: today's entries cannot tell an own hit at
+entry 0 from no hit (an out-of-line property, an append), so a wrong speculation on one name repeats
+at each of its sites, and a deopt leaves the function at the first. After eight recompiles a function
+reverts as before. The recompile does not yet read new feedback: the recording cell is the one from
+warm-up, so "generic" stands in for "feedback moved on" until the docs/91 entries are read (step 4).
+
 ### 4.9 Python
 
 The same tier serves Python once Python's per-site entries move to docs/91's layout. Python ops then

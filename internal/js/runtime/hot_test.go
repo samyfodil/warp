@@ -3,8 +3,12 @@
 package runtime
 
 import (
+	"fmt"
 	"os"
+	"runtime"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/samyfodil/warp/internal/hot"
 	"github.com/samyfodil/warp/internal/mem"
@@ -171,6 +175,46 @@ func TestHotTierStrictEqNum(t *testing.T) {
 	}
 	if n == 0 || hot.NumEqsForTest() == before {
 		t.Fatalf("installed %d, Number-constant compares emitted %d", n, hot.NumEqsForTest()-before)
+	}
+}
+
+// The SSA tier takes functions whose checks and tests are used again past a safe point, which made
+// them again from their arguments' slots (remat), and int32 % (ModI32), which deopts for a NaN or a -0
+// result: compiled with the feedback their recording bodies kept, every case's functions get tier-2
+// code, and on that feedback and on speculation the results match the bytecode tier's.
+//
+// Ablate: make rematSlot return -1; fib declines. Make ModI32 skip its -0 test; neg differs.
+func TestHotTierRematAndMod(t *testing.T) {
+	cases := []struct {
+		name, src string
+		fns       uint64
+	}{
+		{"fib", `(function(){ function fib(n){ return n < 2 ? n : fib(n - 1) + fib(n - 2); } return fib(20); })()`, 1},
+		{"tr", `(function(){ function id(x){ return x; } function tr(a){ const t = !!a; id(a); return t ? 1 : 2; } const vs = [0, 1, "", "s", null, {}]; let s = 0; for (let k = 0; k < 200; k++) for (let i = 0; i < vs.length; i++) s = (s * 3 + tr(vs[i])) % 1000003; return s; })()`, 1},
+		{"nul", `(function(){ function id(x){ return x; } function nul(a){ const z = a == null; id(a); if (z) return 7; return 9; } let s = ""; for (let k = 0; k < 300; k++) s += [nul(null), nul(0), nul(undefined), nul("")].join(); return s; })()`, 1},
+		{"mod", `(function(){ function m(a, b){ let s = 0; for (let i = 0; i < 40; i++) s += (i * a) % b; return s; } const r = []; for (let k = 0; k < 100; k++) r.push(m(3, 7), m(5, 4), m(2147483647, 1000)); return r.join(); })()`, 1},
+		{"neg", `(function(){ function m(a, b){ const r = a % b; return [r, Object.is(r, -0), 1 / r]; } const out = []; for (let k = 0; k < 60; k++) for (const [a, b] of [[7, 3], [-7, 3], [-6, 3], [6, -3], [-2147483648, -1], [5, 0], [-5, 0], [0, 5], [-3, -1], [3, -1], [9, 4]]) out.push(m(a, b).join(":")); return out.join(); })()`, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want, _ := runStringTiers(t, tc.src)
+			got, st := runHotRecorded(t, tc.src, false, 0, 2, 200)
+			if got != want {
+				t.Fatalf("tier 2 (recorded) = %q, bytecode = %q", got, want)
+			}
+			t.Logf("%+v", st)
+			if st.Installed < tc.fns {
+				t.Fatalf("tier 2 compiled %d functions, want %d: %+v", st.Installed, tc.fns, st)
+			}
+			for _, kinds := range []tier2.KindSet{tier2.SeenInt32, tier2.SeenInt32 | tier2.SeenDouble} {
+				if got, _ := runHot(t, tc.src, false, kinds); got != want {
+					t.Fatalf("tier 2 (speculating %b) = %q, bytecode = %q", kinds, got, want)
+				}
+				if gc, _ := runHot(t, tc.src, true, kinds); gc != want {
+					t.Fatalf("tier 2 (speculating %b) gcstress = %q, bytecode = %q", kinds, gc, want)
+				}
+			}
+		})
 	}
 }
 
@@ -362,5 +406,172 @@ func TestHotTierDeclinedStopsRecording(t *testing.T) {
 	}
 	if st, _ := v.Tier2Stats(); declined == 0 || st.Recording == 0 {
 		t.Errorf("%+v, want a function declined after recording", st)
+	}
+}
+
+// An int32 + or - that overflows deopts with its operands as they were: one computed in an operand's
+// register is undone before the frame state is written back.
+//
+// Ablate: make IntUndo and IntUndoImm emit nothing; commuted (38656015789 for 107375486125) and
+// imm differ.
+func TestHotTierOverflowUndo(t *testing.T) {
+	cases := []struct{ name, src string }{
+		{"add", `(function(){ const f = [function(a, b, n){ let s = a; for (let i = 0; i < n; i++) { s = s + b; s = s + b; } return s; }][0]; let r = 0; for (let k = 0; k < 300; k++) r += f(k < 250 ? k : k & 1 ? 2147483000 : -2147483000, k < 250 ? 7 : k & 1 ? 400 : -400, 30); return r; })()`},
+		{"commuted", `(function(){ const f = [function(a, b, n){ let s = a; for (let i = 0; i < n; i++) { s = b + s; s = b + s; } return s; }][0]; let r = 0; for (let k = 0; k < 300; k++) r += f(k < 250 ? k : 2147483000, k < 250 ? 7 : 400, 30); return r; })()`},
+		{"sub", `(function(){ const f = [function(a, b, n){ let s = a; for (let i = 0; i < n; i++) { s = s - b; s = s - b; } return s; }][0]; let r = 0; for (let k = 0; k < 300; k++) r += f(k < 250 ? k : k & 1 ? -2147483000 : 2147483000, k < 250 ? 7 : k & 1 ? 400 : -400, 30); return r; })()`},
+		{"imm", `(function(){ const f = [function(a, n){ let s = a; for (let i = 0; i < n; i++) { s = s + 1; s = s + 100000000; } return s; }][0]; const g = [function(a, n){ let s = a; for (let i = 0; i < n; i++) { s = s - 1; s = s - 100000000; } return s; }][0]; let r = 0; for (let k = 0; k < 300; k++) r += f(k < 250 ? k : 2100000000, 3) + g(k < 250 ? k : -2100000000, 3); return r; })()`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want, _ := runStringTiers(t, tc.src)
+			before := hot.OverflowUndosForTest()
+			for _, at := range [][2]uint32{{2, 40}, {5, 120}} {
+				if got, st := runHotRecorded(t, tc.src, false, 0, at[0], at[1]); got != want {
+					t.Fatalf("tier 2 (recording from %d to %d) = %q, bytecode = %q (%+v)", at[0], at[1], got, want, st)
+				}
+			}
+			if hot.OverflowUndosForTest() == before {
+				t.Fatal("no + or - computed into an operand's register")
+			}
+		})
+	}
+}
+
+// Code a function gets from the second tier, its recording body's and its tier-2 body's, and the
+// baseline code it goes back to keep the function's site tables: the templates of the instructions
+// the tier hands off read their caches there, a call template with none taking the call kernel's
+// lookup at every call.
+//
+// Ablate: leave Sites and CallSites out of tier2InstallJob's Fn; the tables are 0.
+func TestHotTierKeepsSiteTables(t *testing.T) {
+	src := `(function(){ function g(o){ return o.x + 1; } function f(n){ const o = {x: 1}; let s = 0; for (let i = 0; i < n; i++) s += g(o) + o.x; return s; } let r = 0; for (let k = 0; k < 300; k++) r += f(30); return r; })()`
+	defer SetTier2ForTest("b", 2)()
+	defer SetTier2HotForTest(40)()
+	p := compileProgram(t, "String("+src+")")
+	v := New(mem.New(1<<25, 1<<19), WithNative())
+	if err := v.LoadProgram(p); err != nil {
+		t.Fatalf("LoadProgram: %v", err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatalf("InstallBuiltins: %v", err)
+	}
+	if _, err := v.Run(); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	type tables struct{ sites, calls uint32 }
+	n := 0
+	for i, f := range v.nat.Fns {
+		if f == nil || f.Tier2 == nil {
+			continue
+		}
+		n++
+		m := v.modules[v.fnMid[i]]
+		fi := i - int(m.fnBase)
+		var want tables
+		if m.siteCells != nil {
+			want.sites = m.siteCells[fi]
+		}
+		if m.callSites != nil {
+			want.calls = m.callSites[fi]
+		}
+		if want.sites == 0 && want.calls == 0 {
+			t.Fatalf("function %d has no site table", i)
+		}
+		if got := (tables{f.Sites, f.CallSites}); got != want {
+			t.Errorf("function %d: site tables %+v, its module's %+v", i, got, want)
+		}
+	}
+	if n == 0 {
+		t.Fatal("no function got tier-2 code")
+	}
+}
+
+// A long activation that left its tier-2 body at a back edge's check (Go's preemption request, which
+// collections running meanwhile raise) comes back at the loop's OSR entry, which checks again from
+// their arguments' slots the checked values the loop holds in registers (a hoisted check of a
+// parameter, a plain object's).
+//
+// Ablate: have osrEntries' at give -1 for a value the jump's state does not hold; no OSR entry.
+func TestHotTierOSRReentry(t *testing.T) {
+	const n = 3000000
+	src := fmt.Sprintf(`(function(){ function f(o, n){ let s = 0; for (let i = 0; i < n; i++) { s = (s + o.x + i) & 0xffffff; } return s; } return f({ x: 3 }, %d); })()`, n)
+	s := 0
+	for i := range n {
+		s = (s + 3 + i) & 0xffffff
+	}
+	want := strconv.Itoa(s)
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				runtime.GC()
+				time.Sleep(200 * time.Microsecond)
+			}
+		}
+	}()
+	got, st := runHotRecorded(t, src, false, 0, 2, 40)
+	if got != want {
+		t.Fatalf("tier 2 = %q, want %q (%+v)", got, want, st)
+	}
+	t.Logf("%+v", st)
+	if st.OSR < 2 {
+		t.Fatalf("%+v: want the loop entered again", st)
+	}
+}
+
+// A two-way branch whose false successor comes next branches when its test holds and falls into
+// that successor (an int32 compare, a boolean); a float compare, false on NaN, branches when it fails.
+//
+// Ablate: make BranchIHolds branch on its compare failing (BranchI); int differs.
+func TestHotTierBranchHolds(t *testing.T) {
+	cases := []struct{ name, src string }{
+		{"float", `(function(){ function f(a, b, n){ let c = 0; for (let i = 0; i < n; i++) { if (!(a < b)) c += 1; if (!(a <= b)) c += 2; if (!(a > b)) c += 4; if (!(a >= b)) c += 8; if (!(a == b)) c += 16; if (!(a != b)) c += 32; a += 0.5; } return c; } const xs = [0, 0.5, NaN, -0, 1e300, -Infinity, 2.5]; const r = []; for (let k = 0; k < 300; k++) r.push(f(xs[k % 7], xs[(k * 5) % 7], 4)); return r.join(); })()`},
+		{"int", `(function(){ function f(a, b, n){ let c = 0; for (let i = 0; i < n; i++) { if (!(a < b)) c += 1; if (!(a <= b)) c += 2; if (!(a > b)) c += 4; if (!(a >= b)) c += 8; if (!(a === b)) c += 16; if (!(a !== b)) c += 32; a = (a + 1) | 0; } return c; } const r = []; for (let k = 0; k < 300; k++) r.push(f(k % 7, (k * 5) % 7, 4)); return r.join(); })()`},
+		{"bool", `(function(){ function f(a, n){ let c = 0; for (let i = 0; i < n; i++) { const p = (a & i) > 1; if (!p) c += 1; else c += 3; } return c; } let r = 0; for (let k = 0; k < 300; k++) r += f(k, 9); return r; })()`},
+		{"doWhile", `(function(){ function f(a, b, n){ let c = 0, i = 0; do { c += 1; a += 0.5; i++; } while (a < b && i < n); do { c += 2; a -= 0.25; i++; } while (!(a <= b) && i < 2 * n); return c; } const xs = [0, 0.5, NaN, -0, 1e300, -Infinity, 2.5]; let r = 0; for (let k = 0; k < 300; k++) r += f(xs[k % 7], xs[(k * 5) % 7], 6); return r; })()`},
+		{"breaks", `(function(){ function f(a, b, n){ let c = 0; for (let i = 0; i < n; i++) { if (a > b) break; if (a != b) continue; c += i; a += 0.5; } return c; } const xs = [0, 0.5, NaN, -0, 2.5]; let r = 0; for (let k = 0; k < 300; k++) r += f(xs[k % 5], xs[(k * 3) % 5], 6); return r; })()`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want, _ := runStringTiers(t, tc.src)
+			before := hot.BranchFlipsForTest()
+			for _, at := range [][2]uint32{{2, 40}, {5, 120}} {
+				if got, st := runHotRecorded(t, tc.src, false, 0, at[0], at[1]); got != want {
+					t.Fatalf("tier 2 (recording from %d to %d) = %q, bytecode = %q (%+v)", at[0], at[1], got, want, st)
+				}
+			}
+			if hot.BranchFlipsForTest() == before && tc.name == "int" {
+				t.Fatal("no branch on a test holding")
+			}
+		})
+	}
+}
+
+// A sloppy function's legacy arguments show its parameters' current values, read from their slots
+// while a call it makes runs: tier-2 code writes back a parameter it assigned that no later code
+// reads, its own and a spliced call's (a framed inline run's window).
+//
+// Ablate: drop computeLiveness's keep calls; own reads 0..4 for a, spliced the i passed.
+func TestHotTierLegacyArguments(t *testing.T) {
+	cases := []struct{ name, src, want string }{
+		{"own", `(function(){ function peek() { const A = direct.arguments; return A.length + ':' + Array.prototype.join.call(A, ','); } function direct(a, b) { a = 9; return peek(); } const d = [direct][0]; let r = ''; for (let i = 0; i < 5; i++) r += d(i, 7) + ';'; return r; })()`, "2:9,7;2:9,7;2:9,7;2:9,7;2:9,7;"},
+		{"spliced", `(function(){ function peek() { const A = inl.arguments; return A.length + ':' + Array.prototype.join.call(A, ','); } function inl(a) { a = 3; return peek(); } let r = ''; for (let i = 0; i < 5; i++) r += inl(i, 'x') + ';'; return r; })()`, "2:3,x;2:3,x;2:3,x;2:3,x;2:3,x;"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, at := range [][2]uint32{{2, 0}, {2, 40}} {
+				got, st := runHotRecorded(t, tc.src, false, 0, at[0], at[1])
+				if got != tc.want {
+					t.Fatalf("tier 2 (recording from %d to %d) = %q, want %q (%+v)", at[0], at[1], got, tc.want, st)
+				}
+				if st.Entries == 0 {
+					t.Fatalf("%+v: tier-2 code never ran", st)
+				}
+			}
+		})
 	}
 }

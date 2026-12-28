@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"sync"
@@ -31,6 +32,15 @@ type tier2State struct {
 	// ticks of each function with tier-2 code (tier2MaxReturns).
 	cells   map[int]mem.Ref
 	returns map[int]int
+	// deopts is each function's deopt counts (baseline.Tier2Request.Deopts) and deoptFlag the word code
+	// sets past the limit (DeoptFlag), generic the instructions a function's next compile builds with no
+	// guard, recompiles how many times it was compiled again for them.
+	deopts     map[int]mem.Ref
+	deoptFlag  mem.Ref
+	generic    map[int][]bool
+	recompiles map[int]int
+	// waits counts the windows a warm function's recording body recorded nothing in (tier2MaxWaits).
+	waits map[int]int
 	// wentHot has the functions that ticked hot while their recording body still compiled: they are
 	// hot for the profile record (saveProfiles) whether or not the body got installed.
 	wentHot map[int]bool
@@ -56,6 +66,9 @@ type Tier2Stats struct {
 	Panics uint64
 	// Reverted functions went back to their baseline code for good (tier2MaxReturns).
 	Reverted uint64
+	// Reoptimized functions were compiled again with the instructions whose guards kept deoptimizing
+	// made generic (tier2Deopts).
+	Reoptimized uint64
 }
 
 // The second tier's per-function states: a warm function's recording body is being compiled
@@ -116,7 +129,8 @@ func (vm *VM) initTier2() {
 	if c == nil {
 		return
 	}
-	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, returns: map[int]int{}, wentHot: map[int]bool{}}
+	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, returns: map[int]int{},
+		deopts: map[int]mem.Ref{}, generic: map[int][]bool{}, recompiles: map[int]int{}, waits: map[int]int{}, wentHot: map[int]bool{}}
 	if sync {
 		t.warm, t.hot = calls, max(tier2Forced.hot, calls)
 	}
@@ -167,6 +181,7 @@ func (vm *VM) tier2Counter(idx int) mem.Ref {
 // entry's check, at the instruction's OSR entry for a back edge's. ok is false for any other yield,
 // which the driver takes as Go's stop request.
 func (vm *VM) tier2Yield(idx int, fn *shared.Fn, yield int) (*shared.Fn, int, bool) {
+	vm.tier2Deopts()
 	at := vm.tier2Counter(idx)
 	if int32(vm.mem.ReadUint32(at)) >= 0 {
 		return nil, 0, false
@@ -213,6 +228,13 @@ func (vm *VM) tier2Tick(idx int, at mem.Ref) {
 	case t2Recording:
 		t.wentHot[idx] = true
 	case t2Warm:
+		// A long activation that ticked on its baseline code moves onto its recording body (OSR) only
+		// now: it records the next window.
+		if t.waits[idx] < tier2MaxWaits && !vm.tier2Recorded(idx) {
+			t.waits[idx]++
+			next = t.hot - t.warm
+			break
+		}
 		vm.tier2Queue(idx, false)
 	case t2Done:
 		// Only activations off the body tick now, to move onto it (OSR): at SetTier2ForTest's hot of a
@@ -231,6 +253,39 @@ func (vm *VM) tier2Tick(idx int, at mem.Ref) {
 		next = math.MaxInt32
 	}
 	vm.mem.WriteUint32(at, next-1)
+}
+
+// tier2MaxWaits is how many more windows a warm function whose recording body recorded nothing gets
+// before its compile.
+const tier2MaxWaits = 4
+
+// tier2Recorded reports whether warm function idx's recording body recorded anything: a word of its
+// feedback cell is not what newICCell left.
+func (vm *VM) tier2Recorded(idx int) bool {
+	cell, ok := vm.t2.cells[idx]
+	if !ok {
+		return true
+	}
+	m := vm.modules[vm.fnMid[idx]]
+	fn := &m.art.Funcs[idx-int(m.fnBase)]
+	n := 0
+	for at := fn.Entry; at+bytecode.InstrSize <= fn.Entry+fn.Length; at += bytecode.InstrSize {
+		if op, _, _, _ := bytecode.DecodeAt(m.art.Code, int(at)); baseline.IsSite(op) {
+			n += baseline.SiteEntries(op)
+		}
+	}
+	body := cell + mem.CellHeaderSize
+	for at := mem.Ref(0); at < mem.Ref(n)*value.ICEntrySize; at += 4 {
+		w, way := vm.mem.ReadUint32(body+at), at%value.ICEntrySize
+		empty := uint32(0)
+		if way >= value.ICWayShapeOff && (way-value.ICWayShapeOff)%value.ICWaySize == 0 {
+			empty = value.ICWayEmpty
+		}
+		if w != empty {
+			return true
+		}
+	}
+	return false
 }
 
 // tier2Queue starts flat function idx's compile, its recording body's (record) or its tier-2 code's:
@@ -264,8 +319,12 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 		t.stats.Recording++
 	} else {
 		if cell, ok := t.cells[idx]; ok {
-			j.req.Feedback = vm.tier2Feedback(proto, m.art, cell)
+			j.req.Feedback = vm.tier2Feedback(proto, m, cell)
 		}
+		if cell, err := vm.tier2DeoptCell(idx, proto); err == nil {
+			j.req.Deopts, j.req.DeoptFlag = uint32(cell), uint32(t.deoptFlag)+mem.CellHeaderSize
+		}
+		j.req.Generic = slices.Clone(t.generic[idx])
 		t.state[idx] = t2Queued
 		t.stats.Queued++
 	}
@@ -273,7 +332,8 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 		src := f.Tier2.Src.(*tier2Src)
 		j.req.Base = &baseline.Linked{Code: src.code.Code, Yields: src.code.Yields, NumRegs: f.NumRegs, FrameSlots: f.Code.FrameSlots(),
 			NeedsNewTarget: f.NeedsNewTarget, Offsets: f.Offsets, ColdOffs: f.ColdOffs, ColdPCs: f.ColdPCs, CallResumes: src.code.CallResumes,
-			RetStub: src.code.RetStub, IntrStub: src.code.IntrStub, FwdIns: src.code.FwdIns, Counts: src.code.Counts}
+			RetStub: src.code.RetStub, IntrStub: src.code.IntrStub, FwdIns: src.code.FwdIns, Counts: src.code.Counts,
+			CallEntry: src.code.CallEntry, SiteEntry: src.code.SiteEntry}
 		j.req.BaseKernels = src.code.Kernels
 		j.entry0 = src.entry0
 	}
@@ -290,6 +350,115 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 	if start {
 		go t.work(vm.mem)
 	}
+}
+
+// tier2MaxRecompiles is how many times a function is compiled again for its deopts (tier2Reoptimize)
+// before it goes back to its baseline code for good.
+const tier2MaxRecompiles = 8
+
+// tier2DeoptCell is flat function idx's deopt counts (baseline.Tier2Request.Deopts), made pinned
+// the first time: one uint32 per instruction of fn. The first one makes the VM's DeoptFlag word too.
+func (vm *VM) tier2DeoptCell(idx int, fn *bytecode.FuncProto) (mem.Ref, error) {
+	t := vm.t2
+	if cell, ok := t.deopts[idx]; ok {
+		return cell, nil
+	}
+	if t.deoptFlag == 0 {
+		flag, err := vm.mem.Alloc(value.TagInlineCache, 4)
+		if err != nil {
+			return 0, err
+		}
+		vm.mem.Pin(flag)
+		t.deoptFlag = flag
+	}
+	cell, err := vm.mem.Alloc(value.TagInlineCache, max(fn.Length/bytecode.InstrSize, 1)*4)
+	if err != nil {
+		return 0, err
+	}
+	vm.mem.Pin(cell)
+	t.deopts[idx] = cell
+	return cell, nil
+}
+
+// tier2Deopts handles the deopts tier-2 code asked about, at a yield exit: when the DeoptFlag word is
+// set, each function whose guards made from one instruction deoptimized baseline.DeoptLimit times
+// since its last compile is compiled again with those instructions generic (docs/92 §4.8), or, past
+// tier2MaxRecompiles, goes back to its baseline code for good; its counts start again.
+func (vm *VM) tier2Deopts() {
+	t := vm.t2
+	flag := t.deoptFlag + mem.CellHeaderSize
+	if t.deoptFlag == 0 || vm.mem.ReadUint32(flag) == 0 {
+		return
+	}
+	vm.mem.WriteUint32(flag, 0)
+	for _, idx := range slices.Sorted(maps.Keys(t.deopts)) {
+		vm.tier2Reoptimize(idx)
+	}
+}
+
+// tier2Reoptimize is tier2Deopts for flat function idx.
+func (vm *VM) tier2Reoptimize(idx int) {
+	t := vm.t2
+	cell := t.deopts[idx]
+	m := vm.modules[vm.fnMid[idx]]
+	n := int(m.art.Funcs[idx-int(m.fnBase)].Length) / bytecode.InstrSize
+	var hits []int
+	for pc := range n {
+		at := cell + mem.CellHeaderSize + mem.Ref(pc)*4
+		if c := vm.mem.ReadUint32(at); c != 0 {
+			if c >= baseline.DeoptLimit {
+				hits = append(hits, pc)
+			}
+			vm.mem.WriteUint32(at, 0)
+		}
+	}
+	if len(hits) == 0 || t.state[idx] != t2Done {
+		return
+	}
+	if t.recompiles[idx] >= tier2MaxRecompiles {
+		if vm.tier2Revert(idx) {
+			t.state[idx] = t2Declined
+			t.stats.Reverted++
+			if vm.perfMapHost != nil {
+				vm.perfMapTier2(idx, "reverted", "its guards kept deoptimizing")
+			}
+		}
+		return
+	}
+	g := t.generic[idx]
+	if g == nil {
+		g = make([]bool, n)
+		t.generic[idx] = g
+	}
+	fn := &m.art.Funcs[idx-int(m.fnBase)]
+	body := m.art.Code[fn.Entry : fn.Entry+fn.Length]
+	for _, pc := range hits {
+		g[pc] = true
+		// A property access whose guards keep failing finds its name elsewhere than its feedback said
+		// (an entry the inline cache cannot name): the function's other accesses of the name do too.
+		if name, ok := propName(body, pc); ok {
+			for q := range n {
+				if other, ok := propName(body, q); ok && other == name {
+					g[q] = true
+				}
+			}
+		}
+	}
+	t.recompiles[idx]++
+	t.returns[idx] = 0
+	t.stats.Reoptimized++
+	vm.tier2Queue(idx, false)
+}
+
+// propName is the name constant of instruction pc of body when it is a GETPROP or a SETPROP.
+func propName(body []byte, pc int) (uint16, bool) {
+	switch op, _, b, c := bytecode.DecodeAt(body, pc*bytecode.InstrSize); op {
+	case bytecode.OpGetProp:
+		return c, true
+	case bytecode.OpSetProp:
+		return b, true
+	}
+	return 0, false
 }
 
 // tier2FeedbackCell makes a warm function's feedback cell: pinned, baseline.SiteEntries entries of
@@ -313,15 +482,24 @@ func (vm *VM) tier2FeedbackCell(fn *bytecode.FuncProto, art *bytecode.Artifact) 
 	return cell, nil
 }
 
-// tier2Feedback copies what the sites of warm function fn recorded in its feedback cell.
-func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, art *bytecode.Artifact, cell mem.Ref) *baseline.Feedback {
+// tier2Feedback copies what the sites of warm function fn recorded in its feedback cell. Its property
+// sites' entries are read from a pinned copy of the cell the code may check shapes against
+// (SiteFeedback.At), whose ways the collector empties as their shapes die.
+func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, m *module, cell mem.Ref) *baseline.Feedback {
 	fb := &baseline.Feedback{}
-	body := art.Code[fn.Entry : fn.Entry+fn.Length]
+	body := m.art.Code[fn.Entry : fn.Entry+fn.Length]
 	n := 0
 	for at := 0; at+bytecode.InstrSize <= len(body); at += bytecode.InstrSize {
-		op, _, _, _ := bytecode.DecodeAt(body, at)
+		op, _, b, c := bytecode.DecodeAt(body, at)
 		if !baseline.IsSite(op) {
 			continue
+		}
+		var key uint16
+		switch op {
+		case bytecode.OpGetProp:
+			key = c
+		case bytecode.OpSetProp:
+			key = b
 		}
 		e := cell + mem.CellHeaderSize + mem.Ref(n)*value.ICEntrySize
 		n += baseline.SiteEntries(op)
@@ -335,13 +513,63 @@ func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, art *bytecode.Artifact, cell
 			for w := range s.IC {
 				s.IC[w] = vm.mem.ReadUint32(e + mem.Ref(w)*4)
 			}
+			s.At = uint32(e - cell)
 			if op == bytecode.OpGetProp {
 				s.Recv = vm.mem.ReadUint32(e + value.ICEntrySize)
+			}
+			if uint32(key) < m.numConsts {
+				s.Key = vm.mem.ReadUint32(mem.Ref(m.constsRef) + mem.CellHeaderSize + mem.Ref(key)*mem.SlotSize + payloadOff)
+			}
+			for w := range value.ICWays {
+				if sh := s.IC[(value.ICWayShapeOff+w*value.ICWaySize)/4]; sh != value.ICWayEmpty {
+					vm.tier2Layout(fb, sh)
+				}
 			}
 		}
 		fb.Sites = append(fb.Sites, s)
 	}
+	snap, err := vm.newICCell(uint32(n)*value.ICEntrySize, uint32(n))
+	if err == nil {
+		vm.mem.Pin(snap)
+		b := vm.mem.Bytes()
+		copy(b[snap+mem.CellHeaderSize:], b[cell+mem.CellHeaderSize:cell+mem.CellHeaderSize+mem.Ref(n)*value.ICEntrySize])
+	}
+	for i := range fb.Sites {
+		s := &fb.Sites[i]
+		if snap == 0 || s.Op != bytecode.OpGetProp && s.Op != bytecode.OpSetProp {
+			s.At = 0
+			continue
+		}
+		s.At += uint32(snap)
+		for w := range s.IC {
+			s.IC[w] = vm.mem.ReadUint32(mem.Ref(s.At) + mem.Ref(w)*4)
+		}
+	}
 	return fb
+}
+
+// tier2Layout adds live shape s's entries to fb's layouts, read up its chain of parents.
+func (vm *VM) tier2Layout(fb *baseline.Feedback, s uint32) {
+	if _, ok := fb.Layouts[s]; ok {
+		return
+	}
+	n := vm.readU32(s, value.ShapeNPropsOff)
+	if n > value.MaxShapedProps {
+		return
+	}
+	l := baseline.ShapeLayout{Keys: make([]uint32, n), Attrs: make([]uint32, n),
+		Direct: int(value.ShapeLayoutCap(vm.readU32(s, value.ShapeLayoutOff)))}
+	for e := s; e != 0; e = vm.readU32(e, value.ShapeParentOff) {
+		i := vm.readU32(e, value.ShapeNPropsOff)
+		if i == 0 || i > n {
+			break
+		}
+		l.Keys[i-1], l.Attrs[i-1] = vm.readU32(e, value.ShapeKeyOff), vm.readU32(e, value.ShapeAttrsOff)
+	}
+	if fb.Layouts == nil {
+		fb.Layouts = map[uint32]baseline.ShapeLayout{}
+	}
+	fb.Layouts[s] = l
 }
 
 // work runs the queued compiles, publishing each for the JS thread (m's JITReady word), and ends when
@@ -495,7 +723,7 @@ func (vm *VM) tier2InstallJob(j *tier2Job) {
 	}
 	f := &shared.Fn{Code: cf, NumRegs: b.NumRegs, Metas: b.Metas, NeedsNewTarget: b.NeedsNewTarget, Offsets: b.Offsets,
 		ColdOffs: b.ColdOffs, ColdPCs: b.ColdPCs, Slots: b.Slots, Tier2: body, Plain: b.Plain, Strict: b.Strict, Legacy: b.Legacy,
-		Params: b.Params}
+		Params: b.Params, Sites: b.Sites, CallSites: b.CallSites}
 	vm.nat.Install(idx, f)
 	vm.fillNativeTabEntry(idx)
 	tier := "t2"
@@ -537,7 +765,7 @@ func (vm *VM) tier2Revert(idx int) bool {
 	body := &shared.Tier2Body{Start: f.Tier2.Start, Entry: -1, PCOffs: f.Tier2.PCOffs, PCs: f.Tier2.PCs}
 	f = &shared.Fn{Code: cf, NumRegs: f.NumRegs, Metas: f.Metas, NeedsNewTarget: f.NeedsNewTarget,
 		Offsets: f.Offsets, ColdOffs: f.ColdOffs, ColdPCs: f.ColdPCs, Slots: f.Slots, Tier2: body, Plain: f.Plain, Strict: f.Strict,
-		Legacy: f.Legacy, Params: f.Params}
+		Legacy: f.Legacy, Params: f.Params, Sites: f.Sites, CallSites: f.CallSites}
 	vm.nat.Install(idx, f)
 	vm.fillNativeTabEntry(idx)
 	if vm.perfMapHost != nil {

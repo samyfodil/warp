@@ -2217,6 +2217,12 @@ type FuncRare struct {
 	CapturedParams []uint16
 }
 
+// LegacyAccessors reports whether f's functions have their own legacy arguments and caller, which
+// show each parameter's current value while the function runs: a sloppy ordinary function's.
+func (f *FuncProto) LegacyAccessors() bool {
+	return !f.Strict && !f.NoPrototype && !f.IsGenerator && !f.IsAsync && !f.IsClassCtor
+}
+
 // HoleName is the constant index of the name FuncRare.HoleNames gives the instruction at ip.
 func (f *FuncProto) HoleName(ip int) (uint16, bool) {
 	if f.Rare == nil {

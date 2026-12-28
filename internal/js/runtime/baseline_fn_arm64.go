@@ -32,5 +32,9 @@ func newKernelContFn(frameSlots uint32) (*load.CompiledFn, error) {
 
 // newTier2Fn makes a compiled hot function's code executable (newBaselineFn), in a frame of frameSlots.
 func newTier2Fn(c *baseline.Tier2Code, frameSlots uint32) (*load.CompiledFn, error) {
-	return arm64.NewBaselineFn(c.Code, c.Kernels, c.Yields, frameSlots, 0)
+	f, err := arm64.NewBaselineFn(c.Code, c.Kernels, c.Yields, frameSlots, int(c.CallEntry))
+	if err == nil {
+		f.SetSiteEntry(int(c.SiteEntry))
+	}
+	return f, err
 }

@@ -99,7 +99,11 @@ p.then(x => { last = x; });`
 }
 
 // TestPromiseFinallyRunsDrain runs chains of finally reactions on fulfilled promises: one DrainJobs
-// call takes every job, the thunks' onFinally calls and the rest of thenFinally among them.
+// call takes every job, the thunks' onFinally calls and the rest of thenFinally among them, tier-2
+// code's too. A handler whose hotness counter runs out leaves the drain at its yield exit
+// (DrainExited, code YieldExitFlag) for Go to move it up a tier (tier2Yield), and the driver finishes
+// the job and drains on: rounds on the driver come first until the tiers settle, at once without a
+// second tier, a round or three with ZZ_TIER2's at the second call. Every round's jobs run.
 func TestPromiseFinallyRunsDrain(t *testing.T) {
 	v := drainVM(t, `var out = 0; function g() { out += 1; } function h() { out += 10; return "x"; }
 globalThis.run = function (n) { var p = Promise.resolve(0); for (var i = 0; i < n; i++) p = p.finally(i & 1 ? g : h); p.then(x => { out += 1000 * (x + 1); }); };`, true, false)
@@ -107,18 +111,36 @@ globalThis.run = function (n) { var p = Promise.resolve(0); for (var i = 0; i < 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := v.Call(run, value.Undefined, []value.Value{value.Number(20)}); err != nil {
-		t.Fatal(err)
+	call := func() {
+		if _, err := v.Call(run, value.Undefined, []value.Value{value.Number(20)}); err != nil {
+			t.Fatal(err)
+		}
 	}
+	tiers := func() [3]uint64 {
+		s, _ := v.Tier2Stats()
+		return [3]uint64{s.Recording, s.Queued, s.Installed}
+	}
+	rounds := 0
+	for same := 0; same < 2 && rounds < 10; rounds++ {
+		before := tiers()
+		call()
+		if err := v.RunJobs(); err != nil {
+			t.Fatal(err)
+		}
+		if same++; tiers() != before {
+			same = 0
+		}
+	}
+	call()
 	st := jitcore.DrainState{Then: v.protectedThen(), ThenKey: uint64(v.thenKey), FinData: v.finallyDrainData()}
 	if r := drainJobsOnce(v, &st); r != jitcore.DrainEmpty {
-		t.Fatalf("DrainJobs = %#x, want an empty queue", r)
+		t.Fatalf("DrainJobs after %d rounds = %#x (exit code %#x), want an empty queue", rounds, r, st.Code)
 	}
 	out, err := v.getMember(v.GlobalThis().Ref(), "out")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out != value.Number(1110) {
-		t.Fatalf("out = %v, want 1110", v.ToString(out))
+	if want := value.Number(float64(1110 * (rounds + 1))); out != want {
+		t.Fatalf("out = %v, want %v", v.ToString(out), v.ToString(want))
 	}
 }

@@ -30,6 +30,9 @@ type Options struct {
 	// onto tier-2 code there (a loop's backward jump, not yet run): every register comes from its
 	// slot, and code only the way in from instruction 0 reaches is left out.
 	OSR int
+	// Generic is the instructions of the function's own frame to build as generic ops, with no guard:
+	// ones whose guards deoptimized again and again in an earlier compile (true at an instruction index).
+	Generic []bool
 }
 
 // DefaultOptions are the budgets docs/74 §4 sets.
@@ -115,6 +118,9 @@ func Build(fn *Fn, fb Feedback, opt Options) (*Func, error) {
 		blk.bs = nil
 	}
 	cleanup(b.f)
+	if pf, ok := fb.(PropFeedback); ok {
+		shapeAccesses(b.f, pf)
+	}
 	return b.f, nil
 }
 
@@ -408,7 +414,7 @@ func (fr *frame) addPhiArgs(phi *Value, r uint16) *Value {
 	for _, p := range blk.Preds {
 		a := fr.readIn(p, r)
 		if a == frameRes {
-			a = fr.b.f.NewValue(p, OpLoadReg, RepTagged, int(p.PC))
+			a = fr.b.f.NewValueAtEnd(p, OpLoadReg, RepTagged, int(p.PC))
 			a.Aux = int64(r)
 			p.bst().defs[r] = a
 		}
@@ -523,7 +529,7 @@ func (fr *frame) taggedAt(blk *Block, v *Value) *Value {
 	case RepBool:
 		op = OpBoxBool
 	}
-	return fr.b.f.NewValue(blk, op, RepTagged, int(blk.PC), v)
+	return fr.b.f.NewValueAtEnd(blk, op, RepTagged, int(blk.PC), v)
 }
 
 func (fr *frame) tagged(v *Value) *Value { return fr.taggedAt(fr.cur, v) }
@@ -648,6 +654,26 @@ func (fr *frame) fill(blk *Block, ip int) (why string) {
 	}
 }
 
+// unguarded reports whether instruction ip of the function's own frame is one Options.Generic names.
+func (fr *frame) unguarded(ip int) bool {
+	g := fr.b.opt.Generic
+	return fr.depth == 0 && ip < len(g) && g[ip]
+}
+
+// genericOp reports whether op's instructions, which speculate on their operands, can be built as
+// an OpGeneric instead (Options.Generic).
+func genericOp(op bytecode.Op) bool {
+	switch op {
+	case bytecode.OpNeg, bytecode.OpBitNot, bytecode.OpToNum, bytecode.OpToNumeric, bytecode.OpInc, bytecode.OpGetProp, bytecode.OpSetProp,
+		bytecode.OpCall, bytecode.OpAdd, bytecode.OpSub, bytecode.OpMul, bytecode.OpDiv, bytecode.OpMod,
+		bytecode.OpBitAnd, bytecode.OpBitOr, bytecode.OpBitXor, bytecode.OpShl, bytecode.OpShr, bytecode.OpUShr,
+		bytecode.OpEq, bytecode.OpNeq, bytecode.OpStrictEq, bytecode.OpStrictNeq, bytecode.OpLt, bytecode.OpLte,
+		bytecode.OpGt, bytecode.OpGte:
+		return true
+	}
+	return false
+}
+
 // generic makes instruction ip an OpGeneric and updates the registers it writes.
 func (fr *frame) generic(ip int, op bytecode.Op, a, b, c uint16) {
 	if fr.depth > 0 {
@@ -682,6 +708,10 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 	op, a, b, c := fr.fn.Instr(ip)
 	if isJump(op) && fr.fn.Target(ip) <= ip {
 		fr.poll(ip)
+	}
+	if fr.unguarded(ip) && genericOp(op) {
+		fr.generic(ip, op, a, b, c)
+		return false, ""
 	}
 	switch op {
 	case bytecode.OpNop:
@@ -754,7 +784,7 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 		x, y := fr.use(b, ip), fr.use(c, ip)
 		kb, kc := fr.operands(ip)
 		switch nk := fr.numKind(ip, x, y, kb, kc); {
-		case nk == 'i' && (op == bytecode.OpAdd || op == bytecode.OpSub || op == bytecode.OpMul):
+		case nk == 'i' && (op == bytecode.OpAdd || op == bytecode.OpSub || op == bytecode.OpMul || op == bytecode.OpMod):
 			xi, yi := fr.i32(x, ip), fr.i32(y, ip)
 			fr.write(a, fr.guard(bcNumOps[op][0], RepInt32, ip, xi, yi))
 		case nk != 0:
@@ -869,9 +899,12 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 				jumped = fr.val(OpNot, RepBool, ip, jumped)
 			}
 		default:
-			x, y := fr.use(b, ip), fr.use(c, ip)
-			kb, kc := fr.operands(ip)
-			if v := fr.compare(bytecode.FusedRelOp(op), x, y, kb, kc, ip); v != nil {
+			var v *Value
+			if !fr.unguarded(ip) {
+				kb, kc := fr.operands(ip)
+				v = fr.compare(bytecode.FusedRelOp(op), fr.use(b, ip), fr.use(c, ip), kb, kc, ip)
+			}
+			if v != nil {
 				jumped = fr.val(OpNot, RepBool, ip, v)
 			} else {
 				if fr.depth > 0 {
@@ -930,7 +963,11 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 		}
 		fr.generic(ip, op, a, b, c)
 	case bytecode.OpGetProp:
-		if !fr.getOwn(ip, a, b, c) {
+		if !fr.getShaped(ip, a, b, c) && !fr.getOwn(ip, a, b, c) && !fr.getProto(ip, a, b, c) {
+			fr.generic(ip, op, a, b, c)
+		}
+	case bytecode.OpSetProp:
+		if !fr.setShaped(ip, a, b, c) && !fr.setOwn(ip, a, b, c) {
 			fr.generic(ip, op, a, b, c)
 		}
 	case bytecode.OpPushHandler, bytecode.OpPopHandler:
@@ -957,7 +994,7 @@ func (fr *frame) getOwn(ip int, a, b, c uint16) bool {
 		return false
 	}
 	own, own2, ok := pf.Prop(fr.fn, ip)
-	if !ok || own < 0 || own >= value.DirectProps || own2 >= value.DirectProps || own2 == own {
+	if !ok || own < 0 || own >= value.DirectProps+value.ExtProps || own >= value.DirectProps && own2 >= 0 || own2 >= value.DirectProps || own2 == own {
 		return false
 	}
 	recv := fr.use(b, ip)
@@ -968,6 +1005,101 @@ func (fr *frame) getOwn(ip int, a, b, c uint16) bool {
 	ld := fr.guard(OpLoadField, RepTagged, ip, obj)
 	ld.Aux = PropAux(c, own, own2)
 	fr.write(a, ld)
+	return true
+}
+
+// shaped is the plain receiver in register r of property access ip, its shape checked against its
+// feedback's (PropFeedback.Shaped), and the direct entry the name is at; ok false when the site has
+// no such feedback, an entry from limit on, or the register holds no tagged value.
+func (fr *frame) shaped(ip int, r uint16, limit int) (obj *Value, own int, ok bool) {
+	pf, ok := fr.b.fb.(PropFeedback)
+	if !ok || fr.depth > 0 || fr.fn.Art != fr.b.f.Fn.Art {
+		return nil, 0, false
+	}
+	at, shape, own, ok := pf.Shaped(fr.fn, ip)
+	if !ok || own < 0 || own >= limit {
+		return nil, 0, false
+	}
+	recv := fr.use(r, ip)
+	if recv.Rep != RepTagged {
+		return nil, 0, false
+	}
+	obj = fr.guard(OpCheckPlain, RepTagged, ip, recv)
+	check := fr.guard(OpCheckShape, RepNone, ip, obj)
+	check.Aux = int64(shape)
+	check.AuxV = value.Value{Payload: uint64(at)}
+	return obj, own, true
+}
+
+// getShaped builds property read ip (a = b.<constant c>) as a load from the entry the receiver's
+// shape places the name at (fr.shaped). It reports whether it did.
+func (fr *frame) getShaped(ip int, a, b, c uint16) bool {
+	obj, own, ok := fr.shaped(ip, b, value.DirectProps+value.ExtProps)
+	if !ok {
+		return false
+	}
+	ld := fr.val(OpLoadSlot, RepTagged, ip, obj)
+	ld.Aux = int64(own)
+	fr.write(a, ld)
+	return true
+}
+
+// setShaped builds property write ip (a.<constant b> = c) as a store into the entry the receiver's
+// shape places the name at (fr.shaped), its guard deopting to the write. It reports whether it did.
+func (fr *frame) setShaped(ip int, a, b, c uint16) bool {
+	obj, own, ok := fr.shaped(ip, a, value.DirectProps)
+	if !ok {
+		return false
+	}
+	st := fr.guard(OpStoreSlot, RepNone, ip, obj, fr.tagged(fr.use(c, ip)))
+	st.Aux = PropAux(b, own, -1)
+	return true
+}
+
+// getProto builds property read ip (a = b.<constant c>) as a load from the prototype the receiver's
+// shape proves it has and lacks the name in (PropFeedback.Proto), each guard deopting to the read. It
+// reports whether it did.
+func (fr *frame) getProto(ip int, a, b, c uint16) bool {
+	pf, ok := fr.b.fb.(PropFeedback)
+	if !ok || fr.depth > 0 || fr.fn.Art != fr.b.f.Fn.Art {
+		return false
+	}
+	at, own, ok := pf.Proto(fr.fn, ip)
+	if !ok || own < 0 || own >= value.DirectProps {
+		return false
+	}
+	recv := fr.use(b, ip)
+	if recv.Rep != RepTagged {
+		return false
+	}
+	obj := fr.guard(OpCheckPlain, RepTagged, ip, recv)
+	ld := fr.guard(OpLoadProto, RepTagged, ip, obj)
+	ld.Aux = PropAux(c, own, -1)
+	ld.AuxV = value.Value{Payload: uint64(at)}
+	fr.write(a, ld)
+	return true
+}
+
+// setOwn builds property write ip (a.<constant b> = c) as a store into the own data property of the
+// plain receiver at the direct entry its feedback names (PropFeedback), the guards deopting to the
+// write. It reports whether it did: not for a site with no such feedback or a receiver that is no
+// tagged value.
+func (fr *frame) setOwn(ip int, a, b, c uint16) bool {
+	pf, ok := fr.b.fb.(PropFeedback)
+	if !ok || fr.depth > 0 || fr.fn.Art != fr.b.f.Fn.Art {
+		return false
+	}
+	own, _, ok := pf.Prop(fr.fn, ip)
+	if !ok || own < 0 || own >= value.DirectProps {
+		return false
+	}
+	recv := fr.use(a, ip)
+	if recv.Rep != RepTagged {
+		return false
+	}
+	obj := fr.guard(OpCheckPlain, RepTagged, ip, recv)
+	st := fr.guard(OpStoreField, RepNone, ip, obj, fr.tagged(fr.use(c, ip)))
+	st.Aux = PropAux(b, own, -1)
 	return true
 }
 
@@ -1031,7 +1163,7 @@ func (fr *frame) strictEq(x, y *Value, ip int) *Value {
 // bcNumOps is a bytecode arithmetic, bitwise or compare op's int32 and float64 IR ops.
 var bcNumOps = map[bytecode.Op][2]Op{
 	bytecode.OpAdd: {OpAddI32, OpAddF64}, bytecode.OpSub: {OpSubI32, OpSubF64}, bytecode.OpMul: {OpMulI32, OpMulF64},
-	bytecode.OpDiv: {OpInvalid, OpDivF64}, bytecode.OpMod: {OpInvalid, OpModF64},
+	bytecode.OpDiv: {OpInvalid, OpDivF64}, bytecode.OpMod: {OpModI32, OpModF64},
 	bytecode.OpBitAnd: {OpAndI32}, bytecode.OpBitOr: {OpOrI32}, bytecode.OpBitXor: {OpXorI32},
 	bytecode.OpShl: {OpShlI32}, bytecode.OpShr: {OpSarI32},
 	bytecode.OpLt: {OpLtI32, OpLtF64}, bytecode.OpLte: {OpLeI32, OpLeF64}, bytecode.OpGt: {OpGtI32, OpGtF64},

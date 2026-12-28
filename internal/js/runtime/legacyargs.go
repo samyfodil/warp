@@ -34,9 +34,7 @@ type entryArgs struct {
 
 // hasLegacyAccessors reports whether p's functions have their own legacy arguments and caller: a
 // sloppy ordinary function's (newFunction).
-func hasLegacyAccessors(p *bytecode.FuncProto) bool {
-	return !p.Strict && !p.NoPrototype && !p.IsGenerator && !p.IsAsync && !p.IsClassCtor
-}
+func hasLegacyAccessors(p *bytecode.FuncProto) bool { return p.LegacyAccessors() }
 
 // noteEntryArgs records the arguments a call from Go passes the sloppy function whose frame is f, and
 // returns the mark to drop them to when f is popped.

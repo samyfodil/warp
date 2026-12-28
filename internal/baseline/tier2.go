@@ -41,13 +41,33 @@ type Tier2Request struct {
 	CallSites uint32
 	// Feedback is what the function's sites recorded while it was warm; nil when nothing was.
 	Feedback *Feedback
+	// Deopts is a cell of one uint32 per instruction (0: none), past its header, that the code counts
+	// the deoptimizations of the guards made from each instruction in; past DeoptLimit of one, the code
+	// sets the uint32 at arena offset DeoptFlag and asks for a yield exit. Generic is the instructions
+	// to compile with no guard (true at an instruction index): ones that deoptimized again and again.
+	Deopts, DeoptFlag uint32
+	Generic           []bool
 }
+
+// DeoptLimit is how many times the guards made from one instruction deoptimize before the code asks
+// for its function to be compiled again (Tier2Request.Deopts).
+const DeoptLimit = 16
 
 // A Feedback is a hot function's per-site feedback (docs/74 §2.2), what its recording body saw while
 // it was warm, copied when it went hot.
 type Feedback struct {
 	// Sites is one entry per site, a GETPROP, SETPROP or CALL instruction (IsSite), in instruction order.
 	Sites []SiteFeedback
+	// Layouts is, by shape, the entries of the shapes the property sites' ways hold, copied while
+	// they lived: what a check of the shape proves of an object's other names.
+	Layouts map[uint32]ShapeLayout
+}
+
+// A ShapeLayout is a shape's entries in order, each one's key and attributes (value.ShapeAttrsOff),
+// and how many of them are direct (value.ShapeLayoutCap).
+type ShapeLayout struct {
+	Keys, Attrs []uint32
+	Direct      int
 }
 
 // A SiteFeedback is what one site saw.
@@ -67,6 +87,11 @@ type SiteFeedback struct {
 	// Kinds, for an arithmetic, bitwise or compare instruction (KindSite), is per operand, B then C,
 	// the kinds it saw: bit k for a value of value.Kind k, KindNotInt32 for a Number not an int32.
 	Kinds [2]uint32
+	// At, for a GETPROP or SETPROP, is the arena ref of a pinned copy of IC that the code may read,
+	// whose ways the collector empties as their shapes die; 0 for none.
+	At uint32
+	// Key, for a GETPROP or SETPROP, is its name's key, as a shape's entries hold it.
+	Key uint32
 }
 
 // KindNotInt32 is a Kinds bit: the operand was a Number that is not an int32.
@@ -176,11 +201,13 @@ type Tier2Code struct {
 	PCs []PCRange
 	// CallResumes is Base's (Linked.CallResumes), the baseline code's call resumes, RetStub and
 	// IntrStub Base's return and interrupt stubs, and FwdIns and Counts its forwarded reads and
-	// counts, for the next body.
-	CallResumes       []PCRange
-	RetStub, IntrStub int32
-	FwdIns            []FwdIn
-	Counts            []CountCheck
+	// counts, for the next body. CallEntry and SiteEntry are Base's call and site entries
+	// (Linked.CallEntry, SiteEntry), 0 for none: they enter the code at offset 0, the body's entry jump.
+	CallResumes          []PCRange
+	RetStub, IntrStub    int32
+	FwdIns               []FwdIn
+	Counts               []CountCheck
+	CallEntry, SiteEntry int32
 }
 
 // A PCRange is the code of instruction PC: from Off to the next range's Off.
@@ -271,7 +298,7 @@ func (k *Linker) body(req *Tier2Request, l *Linked) *Tier2Code {
 	n := len(l.Offsets) - 1
 	c := &Tier2Code{Code: slices.Clone(l.Code), Yields: l.Yields, Entry: len(req.Base.Code), OSR: l.Offsets[:n],
 		CallResumes: req.Base.CallResumes, RetStub: req.Base.RetStub, IntrStub: req.Base.IntrStub, FwdIns: req.Base.FwdIns,
-		Counts: req.Base.Counts}
+		Counts: req.Base.Counts, CallEntry: req.Base.CallEntry, SiteEntry: req.Base.SiteEntry}
 	c.Kernels = append(slices.Clone(req.BaseKernels), k.Kernels()...)
 	c.PCs = make([]PCRange, n)
 	for pc := range n {

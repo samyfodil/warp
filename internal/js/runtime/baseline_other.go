@@ -39,7 +39,7 @@ func (vm *VM) genRunBaseline(mem.Ref, int, int) (value.Value, bool, error) {
 type tier2State struct{}
 
 // Tier2Stats counts a VM's second-tier events.
-type Tier2Stats struct{ Recording, Queued, Installed, Declined, Entries, OSR, Panics, Reverted uint64 }
+type Tier2Stats struct{ Recording, Queued, Installed, Declined, Entries, OSR, Panics, Reverted, Reoptimized uint64 }
 
 func (vm *VM) initTier2() {}
 

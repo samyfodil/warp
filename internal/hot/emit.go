@@ -61,6 +61,7 @@ type move struct {
 	dst, src int
 	v        *tier2.Value
 	slot     uint16
+	remat    bool // v made again from its argument in slot (remat)
 }
 
 // A store is one part of a frame state's write-back into slot r: from register reg (holding a value
@@ -72,6 +73,10 @@ type store struct {
 	from int
 	pool int // a copy of constant pool entry pool, -1 for none
 	k    value.Value
+	// remat is a test made again from its argument in slot rslot (rematSlot), when no slot or register
+	// holds it.
+	remat *tier2.Value
+	rslot uint16
 }
 
 // A blockCode is a block's code: its entry registers, once fixed, and the branch sites to it.
@@ -101,6 +106,10 @@ type stub struct {
 	// park is an OSR entry's failed check: the function's hotness counter is parked, so the loop
 	// does not come back to an entry whose checks fail at every back edge.
 	park bool
+	// origin is the instruction a guard's deopt counts against (emitter.deopts), -1 for none.
+	origin int32
+	// undo, when set, emits first what gives the write-back an operand its guard overwrote back.
+	undo func()
 }
 
 // emitter emits a tier2.Func's body.
@@ -120,6 +129,9 @@ type emitter struct {
 	// fwdIns is the baseline code's forwarded reads (baseline.Linked.FwdIns), which a deoptimization
 	// into one loads first.
 	fwdIns []baseline.FwdIn
+	// deopts is the cell the deopts count in per instruction and deoptFlag the word set past the limit
+	// (baseline.Tier2Request.Deopts), 0 for none.
+	deopts, deoptFlag uint32
 
 	order   []*tier2.Block
 	pos     []int // by block ID: its place in order, -1 when unreachable
@@ -180,7 +192,8 @@ func held(v *tier2.Value) int {
 // inVec reports whether tagged value v is held whole in an FP register: a box's value or a
 // property's.
 func inVec(v *tier2.Value) bool {
-	return v.Rep == tier2.RepTagged && (v.Op == tier2.OpLoadBox || v.Op == tier2.OpCheckInit || v.Op == tier2.OpLoadField)
+	return v.Rep == tier2.RepTagged && (v.Op == tier2.OpLoadBox || v.Op == tier2.OpCheckInit || v.Op == tier2.OpLoadField || v.Op == tier2.OpLoadProto ||
+		v.Op == tier2.OpLoadSlot)
 }
 
 func isGP(v *tier2.Value) bool {
@@ -217,7 +230,7 @@ func unsupported(f *tier2.Func) string {
 			}
 			switch v.Op {
 			case tier2.OpConst, tier2.OpLoadReg, tier2.OpCheckI32, tier2.OpCheckF64, tier2.OpCheckBool,
-				tier2.OpF64CheckI32, tier2.OpAddI32, tier2.OpSubI32, tier2.OpMulI32, tier2.OpNegI32,
+				tier2.OpF64CheckI32, tier2.OpAddI32, tier2.OpSubI32, tier2.OpMulI32, tier2.OpNegI32, tier2.OpModI32,
 				tier2.OpAndI32, tier2.OpOrI32, tier2.OpXorI32, tier2.OpShlI32, tier2.OpSarI32, tier2.OpNotI32,
 				tier2.OpAddF64, tier2.OpSubF64, tier2.OpMulF64, tier2.OpDivF64, tier2.OpI32ToF64, tier2.OpNegF64,
 				tier2.OpShrUF64,
@@ -240,7 +253,7 @@ func unsupported(f *tier2.Func) string {
 				if a := root(v.Args[0]); a.Op != tier2.OpUpvalBox && !inSlot(a) {
 					return "a box store into " + a.Op.String()
 				}
-				if c := content(v.Args[1]); !(inReg(c) && c.Op != tier2.OpUpvalBox || (inSlot(c) || inVec(c)) && v.State != nil ||
+				if c := content(v.Args[1]); !(inReg(c) && c.Op != tier2.OpUpvalBox && c.Op != tier2.OpCheckPlain || (inSlot(c) || inVec(c)) && v.State != nil ||
 					c.Op == tier2.OpConst && jitcore.PlainKinds&^(1<<value.KindString|1<<value.KindBigInt)&(1<<constTagged(c).Kind) != 0) {
 					return "a box store of " + c.Op.String() + " (or with no frame state for the barrier)"
 				}
@@ -263,6 +276,22 @@ func unsupported(f *tier2.Func) string {
 			case tier2.OpLoadField:
 				if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst {
 					return "a field load of " + root(v.Args[0]).Op.String() + " (or a name past the pool's reach)"
+				}
+			case tier2.OpLoadProto:
+				if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst || v.AuxV.Payload >= 1<<31-value.ICWaySize {
+					return "a prototype load of " + root(v.Args[0]).Op.String() + " (or a name or shape past reach)"
+				}
+			case tier2.OpCheckShape, tier2.OpLoadSlot:
+				if root(v.Args[0]).Op != tier2.OpCheckPlain || v.AuxV.Payload >= 1<<31 {
+					return "a shaped access of " + root(v.Args[0]).Op.String() + " (or a shape past reach)"
+				}
+			case tier2.OpStoreField, tier2.OpStoreSlot:
+				if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst {
+					return "a field store into " + root(v.Args[0]).Op.String() + " (or a name past the pool's reach)"
+				}
+				if c := content(v.Args[1]); !(inReg(c) && c.Op != tier2.OpUpvalBox && c.Op != tier2.OpCheckPlain || inSlot(c) ||
+					c.Op == tier2.OpConst && jitcore.PlainKinds&^(1<<value.KindString|1<<value.KindBigInt)&(1<<constTagged(c).Kind) != 0) {
+					return "a field store of " + c.Op.String()
 				}
 			case tier2.OpLtI32, tier2.OpLeI32, tier2.OpGtI32, tier2.OpGeI32, tier2.OpEqI32, tier2.OpNeI32,
 				tier2.OpLtF64, tier2.OpLeF64, tier2.OpGtF64, tier2.OpGeF64, tier2.OpEqF64, tier2.OpNeF64:
@@ -388,7 +417,8 @@ func (e *emitter) orderBlocks() {
 	for len(stack) > 0 {
 		top := &stack[len(stack)-1]
 		if top.i < len(top.b.Succs) {
-			s := top.b.Succs[top.i]
+			// The last successor first: the first, a loop's body, then follows its block.
+			s := top.b.Succs[len(top.b.Succs)-1-top.i]
 			top.i++
 			if !seen[s.ID] {
 				seen[s.ID] = true
@@ -542,8 +572,8 @@ func (e *emitter) memFlow() {
 
 // claimSlots gives a tagged value that is live into a block, and in a slot at the end of every
 // predecessor but not one slot in all of them, the slot it has at the end of one: the edges from the
-// others copy it there (edge), and memFixpoint keeps it there (forced). It reports whether it claimed
-// one.
+// others copy it there (edge), and memFixpoint keeps it there (forced). A loop header's back edges do
+// not count: what they leave follows from what the header has. It reports whether it claimed one.
 func (e *emitter) claimSlots(forced []map[int]*tier2.Value, out [][]*tier2.Value) bool {
 	claimed := false
 	for i, b := range e.order {
@@ -559,7 +589,8 @@ func (e *emitter) claimSlots(forced []map[int]*tier2.Value, out [][]*tier2.Value
 			slot := -1
 			for _, p := range b.Preds {
 				pi := e.pos[p.ID]
-				if pi < 0 || out[pi] == nil {
+				if pi < 0 || out[pi] == nil || pi >= i {
+					// A back edge's end is what the loop leaves, which a slot claimed here makes.
 					continue
 				}
 				at := -1
@@ -726,9 +757,20 @@ func (e *emitter) run() error {
 			si := e.pos[s.to.ID]
 			e.code[si].sites = append(e.code[si].sites, e.h.Jump())
 		} else {
+			if s.undo != nil {
+				s.undo()
+			}
+			counter, counterAt := uint32(e.art.TierCountersConst())*16+payloadOff, uint32(mem.CellHeaderSize)+uint32(e.fi)*4
+			if at := uint64(e.deopts) + mem.CellHeaderSize + 4*uint64(s.origin); s.origin >= 0 && int(s.origin)+1 < len(e.offsets) && e.deopts != 0 && e.deoptFlag != 0 && at < 1<<31 {
+				// The function's counter runs out too: its own next check yields where Go code the
+				// activation calls first took the yield request.
+				past := e.h.CountDeopt(uint32(at), baseline.DeoptLimit, e.deoptFlag)
+				e.h.SetCounter(counter, counterAt, 0)
+				e.h.Patch(past, e.h.Len())
+			}
 			e.writeBack(s.stores)
 			if s.park {
-				e.h.ParkCounter(uint32(e.art.TierCountersConst())*16+payloadOff, uint32(mem.CellHeaderSize)+uint32(e.fi)*4)
+				e.h.SetCounter(counter, counterAt, math.MaxInt32)
 			}
 			if !e.toBaseline(s.pc) {
 				return ErrDeclined
@@ -870,10 +912,45 @@ func (e *emitter) load(v *tier2.Value, r int) {
 	}
 	q := e.slotOf(v)
 	if q < 0 {
+		if q = e.rematSlot(e.mem, v); q >= 0 {
+			e.remat(v, r, uint16(q))
+			return
+		}
 		e.fail(fmt.Sprintf("v%d %s %s to load, no slot holds it", v.ID, v.Op, v.Rep))
 		return
 	}
 	e.loadSlot(held(v), r, uint16(q))
+}
+
+// rematSlot is the slot of m holding the argument of v when v is a check or a test made again from
+// it (remat), -1 otherwise: a value a safe point took the register of, and no slot holds.
+func (e *emitter) rematSlot(m []*tier2.Value, v *tier2.Value) int {
+	switch v.Op {
+	case tier2.OpCheckI32, tier2.OpCheckF64, tier2.OpCheckBool, tier2.OpCheckPlain, tier2.OpTruthy, tier2.OpKindIs,
+		tier2.OpIsNullish:
+		a := content(v.Args[0])
+		for r, x := range m {
+			if x == a {
+				return r
+			}
+		}
+	}
+	return -1
+}
+
+// remat makes v in register r again from slot q, which holds its argument (rematSlot): the argument
+// passed v's check before, so it passes again.
+func (e *emitter) remat(v *tier2.Value, r int, q uint16) {
+	switch v.Op {
+	case tier2.OpTruthy:
+		e.h.Patch(e.h.Truthy(r, q), e.h.Len())
+	case tier2.OpKindIs:
+		e.h.KindIn(r, q, uint64(v.Aux))
+	case tier2.OpIsNullish:
+		e.h.KindIn(r, q, 1<<value.KindUndefined|1<<value.KindNull)
+	default:
+		e.loadSlot(held(v), r, q)
+	}
 }
 
 // upvalBox makes upvalue box v into general register r from the closure's slot.
@@ -931,6 +1008,16 @@ func (e *emitter) use(v *tier2.Value) int {
 	return r
 }
 
+// defAt gives v, being defined, general register r when it is free (an operand's, given up), else
+// another.
+func (e *emitter) defAt(v *tier2.Value, r int) int {
+	if !isFP(v) && e.gpv[r] == nil {
+		e.set(v, r)
+		return r
+	}
+	return e.def(v)
+}
+
 // def gives v, being defined, a register.
 func (e *emitter) def(v *tier2.Value) int {
 	r := e.take(v, nil)
@@ -971,9 +1058,18 @@ func (e *emitter) storeOf(r uint16, src *tier2.Value) (store, bool) {
 	case src.Op == tier2.OpLoadConst:
 		st.pool = int(src.Aux)
 	default:
-		if st.from = e.slotOf(src); st.from < 0 {
+		if st.from = e.slotOf(src); st.from >= 0 {
+			break
+		}
+		q := e.rematSlot(e.mem, src)
+		switch {
+		case q < 0:
 			e.fail("a value to store that no slot or register holds: " + src.Op.String())
 			return st, false
+		case held(src) == heldBool && src.Op != tier2.OpCheckBool:
+			st.remat, st.rslot = src, uint16(q)
+		default:
+			st.from = q // a check stores the value it checked
 		}
 	}
 	return st, true
@@ -1046,7 +1142,7 @@ func (e *emitter) writeBack(sts []store) {
 	}
 	for _, st := range sts {
 		switch {
-		case st.from >= 0:
+		case st.from >= 0, st.remat != nil:
 		case st.pool >= 0:
 			e.h.CopyConst(st.r, uint16(st.pool))
 		case st.reg >= 0:
@@ -1054,6 +1150,20 @@ func (e *emitter) writeBack(sts []store) {
 		default:
 			e.h.StoreTagged(st.r, uint64(st.k.Kind), st.k.Payload)
 		}
+	}
+	// The tests made again read their arguments' slots last, after the stores, none of which writes them.
+	for _, st := range sts {
+		if st.remat == nil {
+			continue
+		}
+		for _, o := range sts {
+			if o.r == st.rslot {
+				e.fail("a write-back over the slot a test is made again from")
+				return
+			}
+		}
+		e.remat(st.remat, gpScratch, st.rslot)
+		e.storeReg(st.r, gpScratch, heldBool)
 	}
 }
 
@@ -1137,6 +1247,20 @@ func (e *emitter) decide(s, p *tier2.Block) {
 		bc.entry[j] = r
 		claimed[classKey(v, r)] = true
 	}
+	// A value p holds in no register that s's slots do not hold either (a safe point in p wrote it
+	// back): its edges load it into a register.
+	for j, v := range bc.vals {
+		if bc.entry[j] >= 0 || p == nil || v.Op == tier2.OpUpvalBox || inMem(e.memIn[si], v) || e.rematSlot(e.memIn[si], v) >= 0 {
+			continue
+		}
+		r := e.take(v, claimed)
+		if r < 0 {
+			e.fail("out of registers for a live value")
+			return
+		}
+		bc.entry[j] = r
+		claimed[classKey(v, r)] = true
+	}
 }
 
 // edge is the parallel move from block p, with the registers now, into block s's entry registers,
@@ -1170,7 +1294,7 @@ func (e *emitter) edge(p, s *tier2.Block) ([]move, []store) {
 	for j, v := range bc.vals {
 		r := bc.entry[j]
 		if r < 0 {
-			if v.Op == tier2.OpPhi && v.Block == s || v.Op != tier2.OpUpvalBox && !inMem(e.memIn[si], v) {
+			if v.Op == tier2.OpPhi && v.Block == s || v.Op != tier2.OpUpvalBox && !inMem(e.memIn[si], v) && e.rematSlot(e.memIn[si], v) < 0 {
 				e.fail("a value live into a block with neither a register nor a slot")
 			}
 			continue
@@ -1191,12 +1315,21 @@ func (e *emitter) edge(p, s *tier2.Block) ([]move, []store) {
 			if m.v.Op != tier2.OpConst {
 				q := e.slotOf(src)
 				if q < 0 {
+					q = e.rematSlot(e.mem, src)
+					m.remat = q >= 0
+				}
+				if q < 0 {
 					e.fail(fmt.Sprintf("edge b%d->b%d: v%d %s no slot holds", p.ID, s.ID, src.ID, src.Op))
 					continue
 				}
 				m.slot = uint16(q)
 			}
 			ms = append(ms, m)
+		}
+	}
+	for _, m := range ms {
+		if m.src < 0 && m.v.Op != tier2.OpConst && slices.ContainsFunc(sts, func(st store) bool { return st.r == m.slot }) {
+			e.fail("an edge's store over a slot its move loads from")
 		}
 	}
 	return ms, sts
@@ -1260,6 +1393,8 @@ func (e *emitter) parallel(ms []move) {
 			e.konst(m.v, m.dst)
 		case m.v.Op == tier2.OpUpvalBox:
 			e.h.UpvalBox(m.dst, m.slot, uint16(m.v.Aux))
+		case m.remat:
+			e.remat(m.v, m.dst, m.slot)
 		default:
 			e.loadSlot(held(m.v), m.dst, m.slot)
 		}
@@ -1329,6 +1464,45 @@ func (e *emitter) compare(v *tier2.Value) []int {
 	}
 	e.h.CmpI(x, y)
 	return []int{e.h.BranchI(sel)}
+}
+
+// compareHolds is compare with the branch sites taken when v holds, for an int32 compare; false for
+// the others.
+func (e *emitter) compareHolds(v *tier2.Value) ([]int, bool) {
+	sel, fp, _ := cmpSel(v.Op)
+	if _, _, ok := numConstEq(v); ok || fp {
+		return nil, false
+	}
+	x := e.use(v.Args[0])
+	y := e.use(v.Args[1])
+	e.h.CmpI(x, y)
+	return []int{e.h.BranchIHolds(sel)}, true
+}
+
+// twoWay ends block b with its two-way branch: to yes when the test holds, else to no. The test
+// branches on failing (fails) to no and goes on to yes, unless no comes next and the edge to yes
+// needs no moves: then it branches on holding (holds) and falls into no.
+func (e *emitter) twoWay(b, yes, no, next *tier2.Block, fails func() []int, holds func() ([]int, bool)) {
+	if next == no && yes != no {
+		if ms, sts := e.edge(b, yes); len(ms) == 0 && len(sts) == 0 {
+			if sites, ok := holds(); ok {
+				branchFlips.Add(1)
+				e.branch(sites, b, yes)
+				e.goTo(b, no, next)
+				return
+			}
+		}
+	}
+	e.branch(fails(), b, no)
+	e.goTo(b, yes, next)
+}
+
+// constI32 is v's value when it is an int32 constant.
+func constI32(v *tier2.Value) (int32, bool) {
+	if v.Op == tier2.OpConst && v.Rep == tier2.RepInt32 {
+		return int32(v.Aux), true
+	}
+	return 0, false
 }
 
 // fused reports whether compare v is only its block's control, directly or through a Not used
@@ -1412,14 +1586,14 @@ func (e *emitter) block(b *tier2.Block, i int) {
 		case c.Op == tier2.OpGenericTest:
 			// generic emitted the template and both edges.
 		case fused(b, c):
-			e.branch(e.compare(c), b, b.Succs[1])
-			e.goTo(b, b.Succs[0], next)
+			e.twoWay(b, b.Succs[0], b.Succs[1], next, func() []int { return e.compare(c) }, func() ([]int, bool) { return e.compareHolds(c) })
 		case c.Op == tier2.OpNot && fused(b, root(c.Args[0])):
-			e.branch(e.compare(root(c.Args[0])), b, b.Succs[0])
-			e.goTo(b, b.Succs[1], next)
+			x := root(c.Args[0])
+			e.twoWay(b, b.Succs[1], b.Succs[0], next, func() []int { return e.compare(x) }, func() ([]int, bool) { return e.compareHolds(x) })
 		default:
-			e.branch([]int{e.h.TestBool(e.use(c))}, b, b.Succs[1])
-			e.goTo(b, b.Succs[0], next)
+			g := e.use(c)
+			e.twoWay(b, b.Succs[0], b.Succs[1], next, func() []int { return []int{e.h.TestBool(g)} },
+				func() ([]int, bool) { return []int{e.h.TestBoolSet(g)}, true })
 		}
 	case tier2.BlockReturn:
 		e.ret(root(b.Control))
@@ -1469,11 +1643,15 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		v.Op == tier2.OpStoreBox) {
 		st = e.stores(v.State)
 	}
-	deopt := func(sites []int) {
+	deoptUndo := func(sites []int, undo func()) {
 		if len(sites) > 0 {
-			e.stubs = append(e.stubs, stub{sites: sites, stores: st, pc: v.State.PC})
+			if undo != nil {
+				overflowUndos.Add(1)
+			}
+			e.stubs = append(e.stubs, stub{sites: sites, stores: st, pc: v.State.PC, origin: v.PC, undo: undo})
 		}
 	}
+	deopt := func(sites []int) { deoptUndo(sites, nil) }
 	switch v.Op {
 	case tier2.OpConst, tier2.OpLoadConst, tier2.OpBoxI32, tier2.OpBoxF64, tier2.OpBoxBool:
 		// Made where they are used or stored.
@@ -1621,6 +1799,61 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		e.release(i, j, v)
 		deopt(e.h.LoadField(e.def(v), g, tier2.PropKey(v.Aux), tier2.PropOwn(v.Aux), tier2.PropOwn2(v.Aux)))
 		fieldLoads.Add(1)
+	case tier2.OpLoadProto:
+		g := e.use(v.Args[0])
+		e.release(i, j, v)
+		deopt(e.h.LoadProto(e.def(v), g, tier2.PropKey(v.Aux), tier2.PropOwn(v.Aux), uint32(v.AuxV.Payload)))
+		protoLoads.Add(1)
+	case tier2.OpCheckShape:
+		g := e.use(v.Args[0])
+		e.release(i, j, v)
+		deopt([]int{e.h.CheckShape(g, uint32(v.AuxV.Payload))})
+		shapeChecks.Add(1)
+	case tier2.OpLoadSlot:
+		g := e.use(v.Args[0])
+		e.release(i, j, v)
+		e.h.LoadSlot(e.def(v), g, int(v.Aux))
+		slotLoads.Add(1)
+	case tier2.OpStoreField, tier2.OpStoreSlot:
+		g := e.use(v.Args[0])
+		own := tier2.PropOwn(v.Aux)
+		c := content(v.Args[1])
+		var x int
+		switch {
+		case c.Op == tier2.OpConst:
+		case inVec(c) || isGP(c) || c.Rep == tier2.RepFloat64:
+			x = e.use(c)
+		default:
+			q := e.slotOf(c)
+			if q < 0 {
+				e.fail("a field store of a value no slot holds")
+				return
+			}
+			x = scratchFP
+			e.h.LoadVec(x, uint16(q))
+		}
+		var fails []int
+		if v.Op == tier2.OpStoreSlot {
+			fails = []int{e.h.StoreSlotCheck(g, own)}
+		} else {
+			fails = e.h.StoreFieldCheck(g, tier2.PropKey(v.Aux), own)
+		}
+		switch {
+		case c.Op == tier2.OpConst:
+			k := constTagged(c)
+			e.h.StoreFieldImm(own, uint32(k.Kind), k.Payload)
+		case !isGP(c) && c.Rep != tier2.RepFloat64:
+			fails = append(fails, e.h.StoreFieldVec(own, x)...)
+		case held(c) == heldI32:
+			e.h.I32ToF64(scratchFP, x)
+			e.h.StoreFieldNum(own, value.KindNumber, scratchFP, true)
+		case held(c) == heldF64:
+			e.h.StoreFieldNum(own, value.KindNumber, x, true)
+		default:
+			e.h.StoreFieldNum(own, value.KindBool, x, false)
+		}
+		deopt(fails)
+		fieldStores.Add(1)
 	case tier2.OpCheckInit:
 		if a := root(v.Args[0]); !inVec(a) {
 			q := e.slotOf(a)
@@ -1677,13 +1910,50 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		deopt(e.h.F64CheckI32(e.def(v), x))
 	case tier2.OpAddI32, tier2.OpSubI32, tier2.OpMulI32, tier2.OpAndI32, tier2.OpOrI32, tier2.OpXorI32,
 		tier2.OpShlI32, tier2.OpSarI32:
-		x := e.use(v.Args[0])
-		y := e.use(v.Args[1])
+		op := intOps[v.Op]
+		a, c := root(v.Args[0]), root(v.Args[1])
+		if _, ok := constI32(a); ok && op != hotSub && op != hotShl && op != hotSar {
+			a, c = c, a
+		}
+		x := e.use(a)
+		if k, ok := constI32(c); ok && e.h.IntImm(op, k) {
+			if v.State != nil {
+				st = e.stores(v.State) // the operands' registers, before they are given up
+			}
+			e.release(i, j, v)
+			d := e.defAt(v, x)
+			sites := e.h.IntOpImm(op, d, x, k)
+			if d == x {
+				deoptUndo(sites, func() { e.h.IntUndoImm(op, d, k) })
+			} else {
+				deopt(sites)
+			}
+			break
+		}
+		y := e.use(c)
 		if v.State != nil {
-			st = e.stores(v.State) // the operands' registers, before they are given up
+			st = e.stores(v.State)
 		}
 		e.release(i, j, v)
-		deopt(e.h.IntOp(intOps[v.Op], e.def(v), x, y))
+		d := e.defAt(v, x)
+		switch {
+		case op == hotMul && (d == x || d == y), op <= hotSub && x == y && d == x, op == hotSub && d == y:
+			deopt(e.h.IntOp(op, d, x, y)) // through the scratch register
+		case d == x || d == y:
+			o := y
+			if d != x {
+				o = x
+			}
+			deoptUndo(e.h.IntOpTo(op, d, x, y), func() { e.h.IntUndo(op, d, o) })
+		default:
+			deopt(e.h.IntOpTo(op, d, x, y))
+		}
+	case tier2.OpModI32:
+		x := e.use(v.Args[0])
+		y := e.use(v.Args[1])
+		st = e.stores(v.State)
+		e.release(i, j, v)
+		deopt(e.h.ModI32(e.def(v), x, y))
 	case tier2.OpNegI32:
 		x := e.use(v.Args[0])
 		st = e.stores(v.State)
@@ -1758,7 +2028,8 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 // holds a constant in still holds it, makes the slots hold what the header's code expects of them
 // (copies from the live registers' slots), loads the header's entry registers, and checks every
 // number it relies on to have its representation (baseline code may have left a double where tier 2
-// holds an int32): a check that fails goes back to the baseline code of the jump. A header that
+// holds an int32), and the shapes of the checks hoisted out of the loop (Block.Rechecks), which
+// baseline code may have changed: a check that fails goes back to the baseline code of the jump. A header that
 // expects a value the jump's live registers do not hold has no entry.
 func (e *emitter) osrEntries() {
 	for _, p := range e.polls {
@@ -1775,6 +2046,12 @@ func (e *emitter) osrEntries() {
 		at := func(v *tier2.Value) int {
 			if v.Op == tier2.OpPhi && v.Block == p.header {
 				return int(v.Aux) // its register holds the back edge's input there
+			}
+			if have[v] == 0 {
+				switch v.Op {
+				case tier2.OpCheckPlain, tier2.OpCheckI32, tier2.OpCheckF64, tier2.OpCheckBool:
+					return have[content(v.Args[0])] - 1 // checked again from its argument's slot
+				}
 			}
 			return have[v] - 1
 		}
@@ -1835,6 +2112,19 @@ func (e *emitter) osrEntries() {
 			}
 			checks = append(checks, check{v, q, bc.entry[j]})
 		}
+		type shape struct {
+			slot uint16
+			at   uint32
+		}
+		var shapes []shape
+		for _, s := range p.header.Rechecks {
+			q := at(root(s.Args[0]))
+			if q < 0 || q >= e.nregs {
+				ok = false
+				break
+			}
+			shapes = append(shapes, shape{uint16(q), uint32(s.AuxV.Payload)})
+		}
 		if !ok {
 			continue
 		}
@@ -1842,6 +2132,10 @@ func (e *emitter) osrEntries() {
 		var fails []int
 		for _, c := range consts {
 			fails = append(fails, e.h.SlotIs(c.r, uint64(c.k.Kind), c.k.Payload)...)
+		}
+		for _, s := range shapes {
+			fails = append(fails, e.h.CheckPlain(gpScratch, s.slot)...)
+			fails = append(fails, e.h.CheckShape(gpScratch, s.at))
 		}
 		e.writeBack(copies)
 		for _, c := range checks {
@@ -1878,7 +2172,7 @@ func (e *emitter) osrEntries() {
 			}
 		}
 		bc.sites = append(bc.sites, e.h.Jump())
-		e.stubs = append(e.stubs, stub{sites: fails, pc: p.pc, park: true})
+		e.stubs = append(e.stubs, stub{sites: fails, pc: p.pc, park: true, origin: -1})
 		if e.osr == nil {
 			e.osr = make([]int32, len(e.offsets)-1)
 			for i := range e.osr {

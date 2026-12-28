@@ -306,6 +306,121 @@ func (h *HotAsm) IntOp(op, d, x, y int) []int {
 	return fails
 }
 
+// hotIntDigit is the /digit of ADD, SUB, AND, OR and XOR r/m32, imm by HotIntOp.
+var hotIntDigit = [5]byte{0, 5, 4, 1, 6}
+
+// IntOpTo is IntOp computed in d itself: d may be x but for *, and y but for - and *. When + or -
+// overflows into a d that was an operand, IntUndo makes it that operand again.
+func (h *HotAsm) IntOpTo(op, d, x, y int) []int {
+	switch op {
+	case HotShl, HotSar:
+		h.MoveI(1, y)
+		h.MoveI(d, x)
+		h.rex(false, 0, d)
+		h.a.emit(0xD3, 0xC0|byte(4+3*(op-HotShl))<<3|byte(d&7)) // shl d, cl or sar d, cl
+		return nil
+	case HotMul:
+		h.MoveI(d, x)
+		h.rex(false, d, y)
+		h.a.emit(0x0F, 0xAF, 0xC0|byte(d&7)<<3|byte(y&7)) // imul d, y
+		fails := []int{h.a.jLongCond(0x80)}
+		h.alu(0x85, d, d) // test d, d
+		h.a.emit(0x75, 0) // jnz past the -0 test
+		skip := len(h.a.buf)
+		h.MoveI(1, x)
+		h.alu(0x09, 1, y) // or ecx, y: a negative operand makes the 0 a -0
+		fails = append(fails, h.a.jLongCond(0x88))
+		h.a.buf[skip-1] = byte(len(h.a.buf) - skip)
+		return fails
+	}
+	if d == y && d != x {
+		x, y = y, x
+	}
+	h.MoveI(d, x)
+	h.alu(hotIntOps[op], d, y)
+	if op <= HotSub {
+		return []int{h.a.jLongCond(0x80)} // jo
+	}
+	return nil
+}
+
+// IntUndo is general register d = d - y after an IntOpTo + overflowed into it, d + y after a -.
+func (h *HotAsm) IntUndo(op, d, y int) {
+	if op == HotAdd {
+		h.alu(0x29, d, y)
+		return
+	}
+	h.alu(0x01, d, y)
+}
+
+// IntImm reports whether IntOpImm has operator op with constant k.
+func (h *HotAsm) IntImm(op int, k int32) bool { return op != HotMul }
+
+// IntOpImm is IntOpTo with the constant k for y.
+func (h *HotAsm) IntOpImm(op, d, x int, k int32) []int {
+	h.MoveI(d, x)
+	if op == HotShl || op == HotSar {
+		h.rex(false, 0, d)
+		h.a.emit(0xC1, 0xC0|byte(4+3*(op-HotShl))<<3|byte(d&7), byte(k&31)) // shl d, k or sar d, k
+		return nil
+	}
+	h.aluImm(hotIntDigit[op], d, k)
+	if op <= HotSub {
+		return []int{h.a.jLongCond(0x80)}
+	}
+	return nil
+}
+
+// IntUndoImm is IntUndo of an IntOpImm.
+func (h *HotAsm) IntUndoImm(op, d int, k int32) {
+	if op == HotAdd {
+		h.aluImm(5, d, k)
+		return
+	}
+	h.aluImm(0, d, k)
+}
+
+// aluImm is the 32-bit ALU op /digit of general register d and k.
+func (h *HotAsm) aluImm(digit byte, d int, k int32) {
+	h.rex(false, 0, d)
+	if k == int32(int8(k)) {
+		h.a.emit(0x83, 0xC0|digit<<3|byte(d&7), byte(k))
+		return
+	}
+	h.a.emit(0x81, 0xC0|digit<<3|byte(d&7))
+	h.a.u32(uint32(k))
+}
+
+// ModI32 is general register d = x % y (int32, the sign of x), and the branch sites taken when y is 0
+// (NaN) or the result is -0 (x negative, y dividing it). RDX, the constant pool, waits in XMM13 across
+// the IDIV; a y of -1 takes no IDIV (MinInt32 / -1 traps).
+func (h *HotAsm) ModI32(d, x, y int) []int {
+	h.alu(0x85, y, y) // test y, y
+	fails := []int{h.a.jLongCond(0x84)}
+	h.rex(false, 0, y)
+	h.a.emit(0x83, 0xF8|byte(y&7), 0xFF) // cmp y, -1
+	h.a.emit(0x75, 4)                    // jne the division
+	h.a.emit(0x31, 0xC9)                 // xor ecx, ecx
+	h.a.emit(0xEB, 0)                    // jmp the sign test
+	skip := len(h.a.buf)
+	h.MoveI(0, x)
+	h.a.emit(0x66, 0x4C, 0x0F, 0x6E, 0xEA) // movq xmm13, rdx
+	h.a.emit(0x99)                         // cdq
+	h.rex(false, 0, y)
+	h.a.emit(0xF7, 0xF8|byte(y&7))         // idiv y
+	h.a.emit(0x89, 0xD1)                   // mov ecx, edx
+	h.a.emit(0x66, 0x4C, 0x0F, 0x7E, 0xEA) // movq rdx, xmm13
+	h.a.buf[skip-1] = byte(len(h.a.buf) - skip)
+	h.a.emit(0x85, 0xC9) // test ecx, ecx
+	h.a.emit(0x75, 0)    // jnz past the -0 test
+	nz := len(h.a.buf)
+	h.alu(0x85, x, x) // test x, x
+	fails = append(fails, h.a.jLongCond(0x88))
+	h.a.buf[nz-1] = byte(len(h.a.buf) - nz)
+	h.MoveI(d, 1)
+	return fails
+}
+
 // NegI is d = -x, and the branch sites taken for -0 (x is 0) and an overflow (x is MinInt32).
 func (h *HotAsm) NegI(d, x int) []int {
 	h.MoveI(0, x)
@@ -339,22 +454,16 @@ func (h *HotAsm) f64ToI32Trunc(g, x int) {
 	h.a.emit(0x0F, 0x2C, 0xC0|byte(g&7)<<3|byte(x&7))
 }
 
-// F64CheckI32 is general register g = XMM x as an int32, and the branch sites taken when x is not
-// one: not integral, out of range, NaN or -0.
+// F64CheckI32 is general register g = XMM x as an int32, and the branch site taken when x is not
+// one: not integral, out of range, NaN or -0, which the round trip through the int32 does not give
+// back bit for bit. g is written before the branch.
 func (h *HotAsm) F64CheckI32(g, x int) []int {
-	h.f64ToI32Trunc(0, x)
-	h.I32ToF64(hotScratch2, 0)
-	h.sse(0x66, 0x2E, hotScratch2, x) // ucomisd
-	fails := []int{h.a.jLongCond(0x85), h.a.jLongCond(0x8A)}
-	h.a.emit(0x85, 0xC0) // test eax, eax
-	h.a.emit(0x75, 0)    // jnz past the -0 test
-	skip := len(h.a.buf)
-	h.a.emit(0x66, 0x48|byte(x>>3)<<2, 0x0F, 0x7E, 0xC1|byte(x&7)<<3) // movq rcx, x
-	h.a.emit(0x48, 0x85, 0xC9)                                        // test rcx, rcx
-	fails = append(fails, h.a.jLongCond(0x85))                        // jnz: -0
-	h.a.buf[skip-1] = byte(len(h.a.buf) - skip)
-	h.MoveI(g, 0)
-	return fails
+	h.f64ToI32Trunc(g, x)
+	h.I32ToF64(hotScratch2, g)
+	h.sse(0x66, 0x76, hotScratch2, x)      // pcmpeqd xmm13, x
+	h.a.emit(0x66, 0x4C, 0x0F, 0x7E, 0xE9) // movq rcx, xmm13
+	h.a.emit(0x48, 0xFF, 0xC1)             // inc rcx: 0 when the low quadwords matched
+	return []int{h.a.jLongCond(0x85)}
 }
 
 // CheckI32 is general register g = window slot r as an int32, and the branch sites taken when the
@@ -453,6 +562,16 @@ func (h *HotAsm) CmpF(sel, x, y int) []int {
 	// !=: fails when equal and ordered.
 	h.a.emit(0x7A, 6) // jp past the branch: NaN, != holds
 	return []int{h.a.jLongCond(0x84)}
+}
+
+// BranchIHolds is a branch site taken when the CmpI before it holds for sel.
+func (h *HotAsm) BranchIHolds(sel int) int { return h.a.jLongCond(0x80 | hotIntCond[sel]) }
+
+// TestBoolSet is a branch site taken when general register g is not 0.
+func (h *HotAsm) TestBoolSet(g int) int {
+	h.rex(false, g, g)
+	h.a.emit(0x85, 0xC0|byte(g&7)<<3|byte(g&7)) // test g, g
+	return h.a.jLongCond(0x85)
 }
 
 // TestBool is a branch site taken when general register g is 0.
@@ -751,14 +870,35 @@ func (h *HotAsm) ShrU(d, x, y int) {
 	h.a.emit(0xF2, 0x48|byte(d>>3)<<2, 0x0F, 0x2A, 0xC0|byte(d&7)<<3) // cvtsi2sd d, rax: the high word is clear
 }
 
-// ParkCounter sets the function's hotness counter (the u32 at counterDisp in the cell the constant
-// pool's word at constDisp names, as the counting checks find it) as far from running out as it goes.
-func (h *HotAsm) ParkCounter(constDisp, counterDisp uint32) {
+// CountDeopt adds one to the uint32 at arena offset at, a deoptimization counted; once it is limit
+// or more, it sets the uint32 at arena offset flag to 1 and asks for a yield exit at the next back
+// edge (g.stackguard0 set to stackPreempt, as Go's preemption sets it), where the runtime reads flag.
+// past is the branch site taken below limit, for the code that follows to patch.
+func (h *HotAsm) CountDeopt(at, limit, flag uint32) (past int) {
+	h.a.emit(0x83, 0x86) // add dword [rsi+at], 1
+	h.a.u32(at)
+	h.a.emit(1)
+	h.a.emit(0x81, 0xBE) // cmp dword [rsi+at], limit
+	h.a.u32(at)
+	h.a.u32(limit)
+	past = h.a.jLongCond(0x82) // jb
+	h.a.emit(0xC7, 0x86)       // mov dword [rsi+flag], 1
+	h.a.u32(flag)
+	h.a.u32(1)
+	h.a.emit(0x49, 0xC7, 0x46, gStackguard0) // mov qword [r14+stackguard0], stackPreempt
+	h.a.u32(stackPreempt & 0xFFFFFFFF)
+	return past
+}
+
+// SetCounter sets the function's hotness counter (the u32 at counterDisp in the cell the constant
+// pool's word at constDisp names, as the counting checks find it) to v: math.MaxInt32 parks it, as
+// far from running out as it goes; 0 has its next check run out.
+func (h *HotAsm) SetCounter(constDisp, counterDisp, v uint32) {
 	h.a.emit(0x8B, 0x82) // mov eax, [rdx+constDisp]
 	h.a.u32(constDisp)
-	h.a.emit(0xC7, 0x84, 0x06) // mov dword [rsi+rax+counterDisp], MaxInt32
+	h.a.emit(0xC7, 0x84, 0x06) // mov dword [rsi+rax+counterDisp], v
 	h.a.u32(counterDisp)
-	h.a.u32(math.MaxInt32)
+	h.a.u32(v)
 }
 
 // A HotOperand is a tagged operand: window slot At, constant pool entry At (Pool), the constant

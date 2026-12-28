@@ -94,6 +94,25 @@ func computeLiveness(fn *Fn, leader, reach []bool, inner []int32) []liveSet {
 			}
 		}
 	}
+	keep := func(from, to, r0, r1 int) {
+		for ip := from; ip < min(to, n); ip++ {
+			for r := r0; r < min(r1, nr); r++ {
+				live[ip][r/64] |= 1 << (r % 64)
+			}
+		}
+	}
+	// A call can read a sloppy function's legacy arguments, its parameters' slots, and those of a
+	// call spliced in with its frame kept (the run's this, function object and arguments): every
+	// frame state keeps them.
+	if fn.Proto.LegacyAccessors() {
+		keep(0, n, 0, int(fn.Proto.NumParams))
+	}
+	for _, run := range fn.Proto.Inlines() {
+		if !run.Framed || run.Proto != 0 && int(run.Proto) <= len(fn.Art.Funcs) && !fn.Art.Funcs[run.Proto-1].LegacyAccessors() {
+			continue
+		}
+		keep(int(run.Start), int(run.End), int(run.Base), int(run.Base)+2+int(run.Argc))
+	}
 	return live
 }
 

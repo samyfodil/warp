@@ -11,6 +11,31 @@ import (
 // name, a deleted entry.
 const propHidden = value.PropAccessor | value.PropPrivate | value.PropDeleted
 
+// plainCellSize is a plain object cell's size, value.DirectProps entries.
+const plainCellSize = (mem.CellHeaderSize + value.ObjBodySize + 7) &^ 7
+
+// probe is an entry a field load tries: the direct entry idx, or ext, the first extension cell's entry
+// idx-value.DirectProps.
+type probe struct {
+	idx int
+	ext bool
+}
+
+// probes is the entries a field load of own, else own2, tries: an index past the direct ones names
+// the direct entry of a cell with more, else the extension cell's.
+func probes(own, own2 int) []probe {
+	var ps []probe
+	for _, idx := range []int{own, own2} {
+		if idx >= 0 {
+			ps = append(ps, probe{idx, false})
+		}
+		if idx >= value.DirectProps {
+			ps = append(ps, probe{idx, true})
+		}
+	}
+	return ps
+}
+
 // CheckPlain is general register g = the ref of the plain object (an object cell with no internal
 // cell) window slot r holds, and the branch sites taken when it holds anything else.
 func (h *HotAsm) CheckPlain(g int, r uint16) []int {
@@ -58,20 +83,54 @@ func (h *HotAsm) StoreObjRef(r uint16, g int) {
 // private name or a deleted entry, a shared slot or a hole.
 func (h *HotAsm) LoadField(x, g int, key uint16, own, own2 int) []int {
 	h.MoveI(0, g)
+	return h.field(x, key, own, own2)
+}
+
+// LoadProto is XMM x = the data property at direct entry own of the prototype the shape word at arena
+// ref at proves the plain object whose ref general register g holds has, the way's data word (tier2
+// OpLoadProto); and the branch sites taken when the object has another shape or the entry does not
+// hold the name as LoadField's must.
+func (h *HotAsm) LoadProto(x, g int, key uint16, own int, at uint32) []int {
+	h.MoveI(0, g)
+	h.a.emit(0x8B, 0x8E) // mov ecx, [rsi+at]: the shape
+	h.a.u32(at)
+	h.a.emit(0x3B, 0x8C, 0x06) // cmp ecx, [rsi+rax+shape]
+	h.a.u32(uint32(mem.CellHeaderSize) + value.ObjShapeOff)
+	miss := []int{h.a.jLongCond(0x85)}
+	h.a.emit(0x8B, 0x86) // mov eax, [rsi+at+data]: the prototype
+	h.a.u32(at + value.ICWayDataOff - value.ICWayShapeOff)
+	return append(miss, h.field(x, key, own, -1)...)
+}
+
+// field is LoadField of the object whose ref RAX holds. An index past the direct ones is a direct
+// entry of a bigger cell or one of the first extension cell of a plain object cell of the usual size,
+// whose ref then replaces the object's in RAX: such an index is the only one.
+func (h *HotAsm) field(x int, key uint16, own, own2 int) []int {
 	var done, miss []int
-	for _, idx := range []int{own, own2} {
-		if idx < 0 {
-			continue
-		}
+	ps := probes(own, own2)
+	for n, p := range ps {
+		idx := p.idx
 		for _, s := range miss {
 			h.Patch(s, h.Len())
 		}
 		e := uint32(hotEntries + idx*value.PropEntrySize)
-		h.a.emit(0x81, 0xBC, 0x06) // cmp dword [rsi+rax+size], end of the entry
-		h.a.u32(4)
-		h.a.u32(e + value.PropEntrySize)
-		miss = []int{h.a.jLongCond(0x82)} // jb
-		h.a.emit(0x8B, 0x8C, 0x06)        // mov ecx, [rsi+rax+name]
+		if !p.ext {
+			h.a.emit(0x81, 0xBC, 0x06) // cmp dword [rsi+rax+size], end of the entry
+			h.a.u32(4)
+			h.a.u32(e + value.PropEntrySize)
+			miss = []int{h.a.jLongCond(0x82)} // jb
+		} else {
+			h.a.emit(0x81, 0xBC, 0x06) // cmp dword [rsi+rax+size], a plain object cell's
+			h.a.u32(4)
+			h.a.u32(plainCellSize)
+			miss = []int{h.a.jLongCond(0x85)}
+			h.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+next]
+			h.a.u32(uint32(mem.CellHeaderSize) + value.ObjNextOff)
+			h.a.emit(0x85, 0xC0) // test eax, eax
+			miss = append(miss, h.a.jLongCond(0x84))
+			e = uint32(mem.CellHeaderSize + value.ExtEntriesOff + (idx-value.DirectProps)*value.PropEntrySize)
+		}
+		h.a.emit(0x8B, 0x8C, 0x06) // mov ecx, [rsi+rax+name]
 		h.a.u32(e + value.PropNameOff)
 		h.a.emit(0x3B, 0x8A) // cmp ecx, [rdx+key's payload]
 		h.a.u32(slot(key) + payloadOff)
@@ -92,7 +151,9 @@ func (h *HotAsm) LoadField(x, g int, key uint16, own, own2 int) []int {
 		}
 		h.a.emit(0x0F, 0x6F, 0x84|byte(x&7)<<3, 0x06) // movdqu x, [rsi+rax+value]
 		h.a.u32(e + value.PropValueOff)
-		done = append(done, h.Jump())
+		if n+1 < len(ps) {
+			done = append(done, h.Jump())
+		}
 	}
 	for _, s := range done {
 		h.Patch(s, h.Len())
@@ -164,4 +225,133 @@ func (h *HotAsm) TruthyNum(g, x int, fp bool) {
 	h.a.emit(0x0F, 0x95, 0xC0) // setne al
 	h.a.emit(0x0F, 0xB6, 0xC0) // movzx eax, al
 	h.MoveI(g, 0)
+}
+
+// StoreFieldCheck is the test of a store into the own data property of the plain object whose ref
+// general register g holds, its name constant key, at direct entry own: the branch sites taken unless
+// the entry, in the cell, holds the name as a writable data property in place (no accessor, deleted
+// entry or shared slot) of an object neither watched nor a module namespace. It leaves the ref in RAX
+// for StoreFieldVec, StoreFieldNum or StoreFieldImm.
+func (h *HotAsm) StoreFieldCheck(g int, key uint16, own int) []int {
+	h.MoveI(0, g)
+	e := uint32(hotEntries + own*value.PropEntrySize)
+	h.a.emit(0xF7, 0x84, 0x06) // test dword [rsi+rax+flags], namespace|watched
+	h.a.u32(uint32(mem.CellHeaderSize) + value.ObjFlagsOff)
+	h.a.u32(value.ObjModuleNamespace | value.ObjWatched)
+	fails := []int{h.a.jLongCond(0x85)}
+	h.a.emit(0x81, 0xBC, 0x06) // cmp dword [rsi+rax+size], end of the entry
+	h.a.u32(4)
+	h.a.u32(e + value.PropEntrySize)
+	fails = append(fails, h.a.jLongCond(0x82)) // jb
+	h.a.emit(0x8B, 0x8C, 0x06)                 // mov ecx, [rsi+rax+name]
+	h.a.u32(e + value.PropNameOff)
+	h.a.emit(0x3B, 0x8A) // cmp ecx, [rdx+key's payload]
+	h.a.u32(slot(key) + payloadOff)
+	fails = append(fails, h.a.jLongCond(0x85))
+	h.a.emit(0x8B, 0x8C, 0x06) // mov ecx, [rsi+rax+flags]
+	h.a.u32(e + value.PropFlagsOff)
+	h.a.emit(0x81, 0xE1) // and ecx, accessor|deleted|writable
+	h.a.u32(value.PropAccessor | value.PropDeleted | value.PropWritable)
+	h.a.emit(0x83, 0xF9, value.PropWritable) // cmp ecx, writable
+	fails = append(fails, h.a.jLongCond(0x85))
+	h.a.emit(0x48, 0x83, 0xBC, 0x06) // cmp qword [rsi+rax+value's kind], KindBox
+	h.a.u32(e + value.PropValueOff)
+	h.a.emit(value.KindBox)
+	return append(fails, h.a.jLongCond(0x84))
+}
+
+// StoreFieldVec stores XMM x, a tagged value, into direct entry own of the object whose ref RAX holds
+// (StoreFieldCheck), with the collector's barrier as SETPROP has it: a value holding a ref goes into an
+// old object only when the object is already remembered; the branch site is taken otherwise (Go
+// remembers it).
+func (h *HotAsm) StoreFieldVec(own, x int) []int {
+	e := uint32(hotEntries + own*value.PropEntrySize)
+	h.a.emit(0x66, 0x48|byte(x>>3)<<2, 0x0F, 0x7E, 0xC1|byte(x&7)<<3) // movq rcx, x: the kind
+	h.a.emit(0x48, 0x83, 0xF9, value.KindNull)                        // cmp rcx, KindNull
+	ref := h.a.jLongCond(0x87)                                        // ja: a ref
+	h.a.emit(0x48, 0x83, 0xF9, value.KindString)                      // cmp rcx, KindString
+	str := h.a.jLongCond(0x84)
+	plain := h.Jump()
+	h.Patch(ref, h.Len())
+	h.Patch(str, h.Len())
+	h.a.emit(0xF6, 0x44, 0x06, 1, mem.FlagOld) // test byte [rsi+rax+gcflags], FlagOld: a young object
+	young := h.a.jLongCond(0x84)
+	h.a.emit(0xF6, 0x44, 0x06, 1, mem.FlagRemembered) // test byte [rsi+rax+gcflags], FlagRemembered
+	fails := []int{h.a.jLongCond(0x84)}
+	h.Patch(plain, h.Len())
+	h.Patch(young, h.Len())
+	h.a.emit(0xF3)
+	if x >= 8 {
+		h.a.emit(0x44)
+	}
+	h.a.emit(0x0F, 0x7F, 0x84|byte(x&7)<<3, 0x06) // movdqu [rsi+rax+value], x
+	h.a.u32(e + value.PropValueOff)
+	return fails
+}
+
+// StoreFieldNum stores a value that holds no ref (no barrier) into direct entry own of the object
+// whose ref RAX holds (StoreFieldCheck): kind, and the payload in XMM x (fp) or general register x.
+func (h *HotAsm) StoreFieldNum(own int, kind uint32, x int, fp bool) {
+	e := uint32(hotEntries + own*value.PropEntrySize)
+	h.a.emit(0x48, 0xC7, 0x84, 0x06) // mov qword [rsi+rax+value's kind], kind
+	h.a.u32(e + value.PropValueOff)
+	h.a.u32(kind)
+	if fp {
+		h.a.emit(0xF2)
+		if x >= 8 {
+			h.a.emit(0x44)
+		}
+		h.a.emit(0x0F, 0x11, 0x84|byte(x&7)<<3, 0x06) // movsd [rsi+rax+value's payload], x
+	} else {
+		h.rex(true, x, 0)
+		h.a.emit(0x89, 0x84|byte(x&7)<<3, 0x06) // mov [rsi+rax+value's payload], x
+	}
+	h.a.u32(e + value.PropValueOff + payloadOff)
+}
+
+// StoreFieldImm stores the constant kind, payload, which holds no ref (no barrier), into direct entry
+// own of the object whose ref RAX holds (StoreFieldCheck).
+func (h *HotAsm) StoreFieldImm(own int, kind uint32, payload uint64) {
+	e := uint32(hotEntries + own*value.PropEntrySize)
+	h.a.emit(0x48, 0xC7, 0x84, 0x06) // mov qword [rsi+rax+value's kind], kind
+	h.a.u32(e + value.PropValueOff)
+	h.a.u32(kind)
+	h.a.emit(0x48, 0xB9) // mov rcx, payload
+	h.a.u64(payload)
+	h.a.emit(0x48, 0x89, 0x8C, 0x06) // mov [rsi+rax+value's payload], rcx
+	h.a.u32(e + value.PropValueOff + payloadOff)
+}
+
+// CheckShape is the branch site taken unless the object whose ref general register g holds has the
+// shape the shape word at arena ref at holds (tier2 OpCheckShape).
+func (h *HotAsm) CheckShape(g int, at uint32) int {
+	h.MoveI(0, g)
+	h.a.emit(0x8B, 0x8E) // mov ecx, [rsi+at]
+	h.a.u32(at)
+	h.a.emit(0x3B, 0x8C, 0x06) // cmp ecx, [rsi+rax+shape]
+	h.a.u32(uint32(mem.CellHeaderSize) + value.ObjShapeOff)
+	return h.a.jLongCond(0x85)
+}
+
+// LoadSlot is XMM x = the value of direct entry own of the object whose ref general register g holds,
+// its shape checked (tier2 OpLoadSlot).
+func (h *HotAsm) LoadSlot(x, g, own int) {
+	h.MoveI(0, g)
+	h.a.emit(0xF3)
+	if x >= 8 {
+		h.a.emit(0x44)
+	}
+	h.a.emit(0x0F, 0x6F, 0x84|byte(x&7)<<3, 0x06) // movdqu x, [rsi+rax+value]
+	h.a.u32(uint32(hotEntries + own*value.PropEntrySize + value.PropValueOff))
+}
+
+// StoreSlotCheck is the branch site taken unless direct entry own of the object whose ref general
+// register g holds, its shape checked, is writable (tier2 OpStoreSlot). It leaves the ref in RAX for
+// StoreFieldVec, StoreFieldNum or StoreFieldImm.
+func (h *HotAsm) StoreSlotCheck(g, own int) int {
+	h.MoveI(0, g)
+	h.a.emit(0xF7, 0x84, 0x06) // test dword [rsi+rax+flags], writable
+	h.a.u32(uint32(hotEntries + own*value.PropEntrySize + value.PropFlagsOff))
+	h.a.u32(value.PropWritable)
+	return h.a.jLongCond(0x84)
 }
