@@ -1,0 +1,25 @@
+utf-16 '\ufffd\x00\x00\x00\x00' 1
+utf-32 '\ufffd\x00\x00' 1
+utf-16-le '\ufffd\x00\x00\x00\x00' 1
+utf-32-be '\ufffd\x00\x00' 1
+utf-8 '\ufffd\x00\x00\x00\x00\x00\x00\x00\x00' 1
+ascii '\ufffd\x00\x00\x00\x00\x00\x00\x00\x00' 1
+utf-7 '\ufffd\x00\x00\x00\x00\x00\x00\x00\x00' 1
+TypeError object attribute must be bytes
+IndexError position 5 from error handler out of bounds
+'?A' [(b'\xff\xfe\x00\xd8A\x00', 2, 4)]
+replace_errors UnicodeEncodeError TypeError object attribute must be unicode
+replace_errors UnicodeDecodeError TypeError object attribute must be bytes
+ignore_errors UnicodeEncodeError TypeError object attribute must be unicode
+ignore_errors UnicodeDecodeError TypeError object attribute must be bytes
+backslashreplace_errors UnicodeEncodeError TypeError object attribute must be unicode
+backslashreplace_errors UnicodeDecodeError TypeError object attribute must be bytes
+utf-8 (b'\xed\xa0\x80', 2) 
+UTF8 (b'\xed\xa0\x80', 2) 
+utf-16le (b'\x00\xd8', 2) ('\ud800', 3)
+utf_16_be (b'\xd8\x00', 2) ('\ud800', 3)
+UTF-32-LE (b'\x00\xd8\x00\x00', 2) ('\ud800', 5)
+utf32be (b'\x00\x00\xd8\x00', 2) 
+utf-16 UnicodeDecodeError 'utf-16' codec can't decode bytes in position 1-4: x
+utf-16x UnicodeEncodeError 'utf-16x' codec can't encode character '\ud800' in position 1: x
+latin-1 UnicodeEncodeError 'latin-1' codec can't encode character '\ud800' in position 1: x

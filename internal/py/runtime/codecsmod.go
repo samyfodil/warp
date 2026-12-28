@@ -165,8 +165,13 @@ func (r *Runtime) encodeStr(e *encoder, s, errors string) (string, error) {
 }
 
 func (r *Runtime) decodeStr(d *decoder, s, errors string, final bool) (string, int, error) {
+	return r.decodeStrAt(d, s, 0, errors, final)
+}
+
+// decodeStrAt decodes s from byte i on. It returns where decoding stopped, in s or, when an error
+// handler replaced the exception's object, in that object.
+func (r *Runtime) decodeStrAt(d *decoder, s string, i int, errors string, final bool) (string, int, error) {
 	var sb strings.Builder
-	i := 0
 	for i < len(s) {
 		n, bad, reason := d.step(s, i, final, &sb)
 		if n > 0 {
@@ -218,12 +223,12 @@ func (r *Runtime) decodeStr(d *decoder, s, errors string, final bool) (string, i
 		case "xmlcharrefreplace", "namereplace":
 			return "", 0, raise("TypeError", "don't know how to handle UnicodeDecodeError in error callback")
 		default:
-			rep, pos, err := r.callErrorHandler(errors, fail, len(s))
+			rep, pos, obj, err := r.callErrorHandlerObj(errors, fail, len(s))
 			if err != nil {
 				return "", 0, err
 			}
 			sb.WriteString(r.m.ReadString(mem.Ref(rep.Payload)))
-			i = pos
+			s, i = obj, pos
 		}
 	}
 	return sb.String(), i, nil
@@ -232,42 +237,61 @@ func (r *Runtime) decodeStr(d *decoder, s, errors string, final bool) (string, i
 // callErrorHandler calls a registered error handler with the exception for fail, and checks what
 // it returns: a replacement (str, or bytes when encoding) and where to go on in an input of n.
 func (r *Runtime) callErrorHandler(name string, fail *codecError, n int) (Value, int, error) {
+	rep, pos, _, err := r.callErrorHandlerObj(name, fail, n)
+	return rep, pos, err
+}
+
+// callErrorHandlerObj is callErrorHandler that also returns the exception's object after the call: a
+// decoding handler may replace it, and decoding goes on in the new object (n is then its length).
+func (r *Runtime) callErrorHandlerObj(name string, fail *codecError, n int) (Value, int, string, error) {
 	h, ok := r.errorHandlers[name]
 	if !ok {
-		return Value{}, 0, raise("LookupError", "unknown error handler name '%s'", name)
+		return Value{}, 0, "", raise("LookupError", "unknown error handler name '%s'", name)
 	}
 	exc, err := r.newUniExc(fail)
 	if err != nil {
-		return Value{}, 0, err
+		return Value{}, 0, "", err
 	}
 	res, err := r.call(h, []Value{exc})
 	if err != nil {
-		return Value{}, 0, err
+		return Value{}, 0, "", err
 	}
 	what := "encoding error handler must return (str/bytes, int) tuple"
 	if fail.kind == "decode" {
 		what = "decoding error handler must return (str, int) tuple"
 	}
 	if res.Kind != model.KTuple || r.tupleLen(mem.Ref(res.Payload)) != 2 {
-		return Value{}, 0, raise("TypeError", "%s", what)
+		return Value{}, 0, "", raise("TypeError", "%s", what)
 	}
 	t := r.tupleItems(res)
 	if !(t[0].Kind == value.KindString || fail.kind == "encode" && t[0].Kind == model.KBytes) || !isIntLike(t[1]) {
-		return Value{}, 0, raise("TypeError", "%s", what)
+		return Value{}, 0, "", raise("TypeError", "%s", what)
 	}
 	r.hold(t[0])
+	obj := fail.object
+	if fail.kind == "decode" {
+		o, _, err := r.uniAttr(exc, "object")
+		if err != nil {
+			return Value{}, 0, "", err
+		}
+		if o.Kind != model.KBytes {
+			return Value{}, 0, "", raise("TypeError", "object attribute must be bytes")
+		}
+		obj = r.bytesOf(o)
+		n = len(obj)
+	}
 	pos := r.bigOf(t[1])
 	if !pos.IsInt64() {
-		return Value{}, 0, raise("IndexError", "position %s from error handler out of bounds", pos)
+		return Value{}, 0, "", raise("IndexError", "position %s from error handler out of bounds", pos)
 	}
 	p := pos.Int64()
 	if p < 0 {
 		p += int64(n)
 	}
 	if p < 0 || p > int64(n) {
-		return Value{}, 0, raise("IndexError", "position %d from error handler out of bounds", pos.Int64())
+		return Value{}, 0, "", raise("IndexError", "position %d from error handler out of bounds", pos.Int64())
 	}
-	return t[0], int(p), nil
+	return t[0], int(p), obj, nil
 }
 
 var (
@@ -428,12 +452,11 @@ func (r *Runtime) utfBOM(s, errors string, order int, final bool, width int) (st
 	if width == 4 {
 		d = map[int]*decoder{-1: utf32LEDec, 0: utf32LEDec, 1: utf32BEDec}[order]
 	}
-	out, n, err := r.decodeStr(d, s[start:], errors, final)
+	out, n, err := r.decodeStrAt(d, s, start, errors, final)
 	if ce, ok := err.(*codecError); ok {
-		ce.object, ce.start, ce.end = s, ce.start+start, ce.end+start
 		ce.encoding = map[int]string{2: "utf-16", 4: "utf-32"}[width] + map[int]string{-1: "-le", 0: "-le", 1: "-be"}[order]
 	}
-	return out, start + n, order, err
+	return out, n, order, err
 }
 
 // fastEncoding is the codec str.encode and bytes.decode run without the registry, as CPython's
@@ -460,6 +483,35 @@ func fastEncoding(enc string) string {
 
 // normalizeEncoding is CPython's _Py_normalize_encoding: lower case, with each run of characters
 // other than ASCII letters, digits and dots between two kept ones a single underscore.
+// standardEncoding is CPython's get_standard_encoding for surrogatepass: "utf8", "utf16",
+// "utf16le", "utf16be", "utf32", "utf32le" or "utf32be" for the spellings it accepts
+// (case-insensitive, "-" or "_" after "utf" and before the byte order), else "".
+func standardEncoding(name string) string {
+	s := strings.ToLower(name)
+	if !strings.HasPrefix(s, "utf") {
+		return ""
+	}
+	s = s[3:]
+	if s != "" && (s[0] == '-' || s[0] == '_') {
+		s = s[1:]
+	}
+	if s == "8" {
+		return "utf8"
+	}
+	if !strings.HasPrefix(s, "16") && !strings.HasPrefix(s, "32") {
+		return ""
+	}
+	w, s := s[:2], s[2:]
+	if s != "" && (s[0] == '-' || s[0] == '_') {
+		s = s[1:]
+	}
+	switch s {
+	case "", "le", "be":
+		return "utf" + w + s
+	}
+	return ""
+}
+
 func normalizeEncoding(s string) string {
 	var b strings.Builder
 	punct := false
@@ -1596,10 +1648,11 @@ func (r *Runtime) utf7Decode(s, errors string, final bool) (string, int, error) 
 			}
 			return 0, fail
 		}
-		rep, pos, err := r.callErrorHandler(errors, fail, len(s))
+		rep, pos, obj, err := r.callErrorHandlerObj(errors, fail, len(s))
 		if err != nil {
 			return 0, err
 		}
+		s = obj
 		out = append(out, runes(r.m.ReadString(mem.Ref(rep.Payload)))...)
 		return pos, nil
 	}
@@ -1742,10 +1795,15 @@ func errorHandlerFns() {
 				return Value{}, raise("TypeError", "don't know how to handle %s in error callback", r.typeName(exc))
 			}
 			n := 0
-			if f[1].Kind == value.KindString {
+			switch {
+			case kind != "decode" && f[1].Kind == value.KindString:
 				n = runeCount(r.m.ReadString(mem.Ref(f[1].Payload)))
-			} else if f[1].Kind == model.KBytes {
+			case kind == "decode" && (f[1].Kind == model.KBytes || f[1].Kind == model.KByteArray):
 				n = len(r.bytesOf(f[1]))
+			case kind == "decode":
+				return Value{}, raise("TypeError", "object attribute must be bytes")
+			default:
+				return Value{}, raise("TypeError", "object attribute must be unicode")
 			}
 			start, end := int(int64(f[2].Payload)), int(int64(f[3].Payload))
 			start, end = max(0, min(start, n-1)), max(1, min(end, n))
@@ -1849,20 +1907,20 @@ func errorHandlerFns() {
 		}
 		enc := ""
 		if f[0].Kind == value.KindString {
-			enc = normalizeEncoding(r.m.ReadString(mem.Ref(f[0].Payload)))
+			enc = standardEncoding(r.m.ReadString(mem.Ref(f[0].Payload)))
 		}
 		var e *encoder
 		var d *decoder
 		switch enc {
-		case "utf_8", "utf8":
+		case "utf8":
 			e, d = utf8Encoder, utf8Decoder
-		case "utf_16", "utf_16_le", "utf16":
+		case "utf16", "utf16le":
 			e, d = utf16LE, utf16LEDec
-		case "utf_16_be":
+		case "utf16be":
 			e, d = utf16BE, utf16BEDec
-		case "utf_32", "utf_32_le", "utf32":
+		case "utf32", "utf32le":
 			e, d = utf32LE, utf32LEDec
-		case "utf_32_be":
+		case "utf32be":
 			e, d = utf32BE, utf32BEDec
 		default:
 			return Value{}, r.excError(exc)
