@@ -17,7 +17,9 @@ port1.on('message', () => {});
 show('port');
 port1.close();
 port2.close();
-setTimeout(() => dns.lookup('localhost', () => {
+// The timer starts from the check phase, so the immediate and the port's close are behind it even
+// when the loop is held up past its 20ms before its first iteration (a loaded machine), in node too.
+setImmediate(() => setTimeout(() => dns.lookup('localhost', () => {
   show('lookup done');
   const srv = net.createServer((s) => { s.pause(); s.on('close', () => { show('peer closed'); }); });
   srv.listen(0, '127.0.0.1', () => {
@@ -33,4 +35,4 @@ setTimeout(() => dns.lookup('localhost', () => {
     c.on('error', () => {});
     show('connecting');
   });
-}) && show('lookup'), 20);
+}) && show('lookup'), 20));
