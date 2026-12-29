@@ -378,6 +378,31 @@ var tier2Captured = &tier2Capture{}
 
 func init() { baseline.RegisterTier2("zzcapture", tier2Captured) }
 
+// tier2RequestFor is the last tier-2 request the capture got for art's function name, or nil. A
+// recording body compiles on the background goroutine, which a short program can outlast (one P: it
+// runs only once the program ends), so while none has come, more runs on v.
+func tier2RequestFor(t *testing.T, v *VM, art *bytecode.Artifact, name, more string) *baseline.Tier2Request {
+	t.Helper()
+	for range 300 {
+		var req *baseline.Tier2Request
+		tier2Captured.mu.Lock()
+		for _, r := range tier2Captured.reqs {
+			if r.Art == art && r.Art.Funcs[r.Fi].Name == name {
+				req = r
+			}
+		}
+		tier2Captured.mu.Unlock()
+		if req != nil {
+			return req
+		}
+		time.Sleep(10 * time.Millisecond)
+		if _, err := v.EvalScript(more); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return nil
+}
+
 // TestTier2Feedback: a warm function runs a recording body whose sites keep what they saw, and its
 // tier-2 compile gets it: a property site's own inline-cache entry, a call site's one callee, an
 // arithmetic site's operand kinds (an int32, a double or NaN).
@@ -411,20 +436,7 @@ func TestTier2Feedback(t *testing.T) {
 	if s := v.strContentBE(got.Ref()); s != want {
 		t.Fatalf("tier 2 %q, bytecode %q", s, want)
 	}
-	var req *baseline.Tier2Request
-	for range 100 {
-		tier2Captured.mu.Lock()
-		for _, r := range tier2Captured.reqs {
-			if r.Art == art && r.Art.Funcs[r.Fi].Name == "f" {
-				req = r
-			}
-		}
-		tier2Captured.mu.Unlock()
-		if req != nil {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	req := tier2RequestFor(t, v, art, "f", "for (let i = 0; i < 300000; i++) f({a: 1, x: i, y: 2, w: i & 1 ? NaN : 0.5});")
 	s, _ := v.Tier2Stats()
 	t.Logf("%+v", s)
 	if req == nil || req.Feedback == nil {
@@ -511,20 +523,7 @@ func TestTier2FeedbackLoopTest(t *testing.T) {
 	if s := v.strContentBE(got.Ref()); s != want {
 		t.Fatalf("tier 2 %q, bytecode %q", s, want)
 	}
-	var req *baseline.Tier2Request
-	for range 100 {
-		tier2Captured.mu.Lock()
-		for _, r := range tier2Captured.reqs {
-			if r.Art == art && r.Art.Funcs[r.Fi].Name == "f" {
-				req = r
-			}
-		}
-		tier2Captured.mu.Unlock()
-		if req != nil {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	req := tier2RequestFor(t, v, art, "f", "for (let k = 0; k < 3; k++) f(100000, 3);")
 	if req == nil || req.Feedback == nil {
 		s, _ := v.Tier2Stats()
 		t.Fatalf("no tier-2 request with feedback for f: %+v", s)
