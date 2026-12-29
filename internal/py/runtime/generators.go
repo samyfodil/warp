@@ -350,8 +350,9 @@ func (r *Runtime) resumeIn(g, sent Value, thrown error, step *delegateStep, clos
 		if err := r.suspend(g, ref, frame, y, hs); err != nil {
 			return Value{}, false, false, err
 		}
-		if state == genCreated && g.Kind == model.KGen {
-			// Suspended, a generator the collector frees is closed first (_PyGen_Finalize).
+		if state == genCreated && (g.Kind == model.KGen || g.Kind == model.KAsyncGen && !r.agHasFinalizer(g)) {
+			// Suspended, a generator the collector frees is closed first (_PyGen_Finalize); an
+			// async generator with a finalizer hook is on agFinList, which calls that instead.
 			if err := r.weakListAdd(&r.delFinList, g); err != nil {
 				return Value{}, false, false, err
 			}
@@ -521,12 +522,27 @@ func (r *Runtime) delegate(sub, sent Value) (Value, bool, error) {
 }
 
 // genClose is close(): GeneratorExit thrown in, which the generator must not answer with a yield.
+// Suspended at a yield that no try or with statement and no except or finally clause surrounds,
+// there is nothing to run: as CPython's gen_close, it finishes without resuming the frame, whose
+// locals live until the generator dies. A trace function that moved the frame at its yield leaves it
+// resuming elsewhere, after an instruction that need not be the yield.
 func (r *Runtime) genClose(g Value) error {
 	ref := r.genCell(g)
 	switch r.genState(ref) {
 	case genCreated, genDone:
 		r.setGenState(ref, genDone)
 		return nil
+	case genSuspended:
+		f := r.fn(r.genFunc(ref))
+		code := r.unitOf(r.genFunc(ref)).art.Code[f.Entry:]
+		pc := int(r.m.ReadU32(ref, value.GenPcOff))
+		if pc == 0 {
+			break
+		}
+		if op, _, _, c := bytecode.DecodeAt(code, (pc-1)*bytecode.InstrSize); op == bytecode.OpPyYield && c&bytecode.PyYieldHandled == 0 {
+			r.setGenState(ref, genDone)
+			return nil
+		}
 	}
 	exit, err := r.newExc(typeIDs["GeneratorExit"], nil)
 	if err != nil {
@@ -537,7 +553,11 @@ func (r *Runtime) genClose(g Value) error {
 		return nil
 	}
 	if err == nil && !done {
-		return raise("RuntimeError", "generator ignored GeneratorExit")
+		return raise("RuntimeError", "%s ignored GeneratorExit", genKindName(g))
+	}
+	if err == nil && g.Kind == model.KAsyncGen {
+		// It returned: gen_close clears a StopIteration, not the StopAsyncIteration this is.
+		return raise("StopAsyncIteration", "")
 	}
 	return err
 }

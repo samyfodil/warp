@@ -112,7 +112,7 @@ func (b *TemplateBuf) PyYieldTemplate(a, v, c uint16, pc uint32, numRegs uint16,
 	nested := t.a.jLongCond(0x85)
 	t.returned()
 	t.a.patchRel32At(nested, t.a.label())
-	if park && c == 0 {
+	if park && c&bytecode.PyYieldWrapped == 0 {
 		t.pyPark(a, v, pc, numRegs)
 	}
 	t.handoff()

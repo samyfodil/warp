@@ -84,6 +84,11 @@ func SetNativeThresholdForTest(n uint32) (restore func()) {
 	return func() { nativeThreshold = old }
 }
 
+// maxNativeInstrs is the largest function that gets baseline code; a larger one stays interpreted,
+// as with HotSpot's HugeMethodLimit. Python's templates take about 1.2 KiB an instruction, so a
+// generated function of hundreds of thousands of instructions would map and buffer gigabytes.
+const maxNativeInstrs = 1 << 16
+
 // nativeIn is function fi's baseline code (nativeOf) for a frame whose globals are g, whose builtins
 // are b (0: the runtime's) and which has a locals mapping or not (named): nil when the code's global
 // loads were linked for other dicts, or a frame without a locals mapping.
@@ -129,7 +134,11 @@ func (r *Runtime) nativeOf(u *codeUnit, fi int, deaths [][]uint16, env, g, b mem
 			return nil
 		}
 		u.natDone[k] = true
-		if u.art.Funcs[k].NumRegs > 0 {
+		if f := &u.art.Funcs[k]; int(f.Length)/bytecode.InstrSize > maxNativeInstrs {
+			if r.opts.CallStats {
+				r.noteHandoff("link: too large")
+			}
+		} else if f.NumRegs > 0 {
 			var glob nativeGlobals
 			switch {
 			case g != 0 && b != 0 && r.epochWord() != 0:

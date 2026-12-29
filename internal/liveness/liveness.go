@@ -248,17 +248,19 @@ func instrEffects(art *bytecode.Artifact, op bytecode.Op, a, b, c uint16, read f
 		}
 	case bytecode.OpPyWithExit, bytecode.OpPyImportStar:
 		read(a)
-	case bytecode.OpPyReraise: // R[A] whether to suppress, R[B] the exception
+	case bytecode.OpPyReraise: // R[A] whether to suppress, R[B] the exception, R[B+1] where to re-raise it
 		read(a)
 		read(b)
+		read(b + 1)
 	case bytecode.OpPyWithEnter, bytecode.OpPyAWithEnter: // R[C] the bound exit, R[A] what enter returns
 		read(b)
 		write(c)
 		write(a)
-	case bytecode.OpPyAWithExc: // R[B] the exit, R[C] the exception
+	case bytecode.OpPyAWithExc: // R[B] the exit, R[C] the exception; R[C+1] takes the handler's entry
 		read(b)
 		read(c)
 		write(a)
+		write(c + 1)
 	case bytecode.OpPyYield: // R[B] the value; R[A] is the sent value, written on resume
 		read(b)
 		write(a)
