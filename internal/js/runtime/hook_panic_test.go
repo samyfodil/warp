@@ -118,6 +118,17 @@ func TestHookPanicRecovered(t *testing.T) {
 		{"init", `(async () => 1)()`, promiseHook(PromiseHookInit)},
 		{"init-await", `(async () => { await 0; })()`, promiseHook(PromiseHookInit)},
 		{"init-builtin", `Promise.resolve(1)`, promiseHook(PromiseHookInit)},
+		// The second promise an async function makes is its await's, with the frame parking.
+		{"init-park", `(async () => { await 0; })()`, func(p *panicVM, armed *panicOnce) {
+			made := 0
+			p.SetPromiseHook(func(k PromiseHookType, _, _ value.Value) {
+				if k == PromiseHookInit && bool(*armed) {
+					if made++; made == 2 {
+						armed.fire()
+					}
+				}
+			})
+		}},
 		{"resolve", `(async () => 1)()`, promiseHook(PromiseHookResolve)},
 		{"codegen", `eval(5)`, func(p *panicVM, armed *panicOnce) {
 			p.SetModifyCodeGenHook(func(value.Value, bool) (CodeGenVerdict, error) {
