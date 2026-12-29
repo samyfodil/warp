@@ -492,6 +492,12 @@ const (
 	// HandPyDeathAlive found stays alive: a mortal object counted one fewer, the slot unbound. Entered
 	// as HandPyCountedSwap; uses R11 and R13 (R7, R8, R10 and R12).
 	HandPyDeathRelease
+	// HandGetIC and HandSetIC are a property site's inline cache past the template's way 0 (docs/96),
+	// jumped to with no ops: R12 the shaped receiver's ref, the site's entry's base in R8 (arm64 R15),
+	// and BX (arm64 R13) the key's ref for a read, the value's slot offset for a write. A miss returns
+	// to R11 (arm64 R17), a hit ICReturn bytes past it, a read's value in X0 (arm64 R14 and R15).
+	HandGetIC
+	HandSetIC
 	NumHand
 )
 
@@ -1287,11 +1293,9 @@ const (
 	hkDerivedEnter    = value.FuncFlagDerivedEnter
 	hkDerivedChecked  = value.FuncFlagDerivedChecked
 	// The instance super() births for a JavaScript base constructor (handSuperCall): a plain object of
-	// the default direct capacity, as ordinaryCreateFromConstructor makes one for another new.target,
-	// and its root's layout (noteDerived).
+	// new.target's direct capacity when it is a derived constructor (derivedInstanceCap), else the
+	// default one, and its root's layout (noteDerived), the default capacity's plus the difference.
 	hkSuperCap    = value.DirectProps
-	hkSuperTotal  = hkEntriesStart + value.DirectProps*value.PropEntrySize
-	hkSuperHeader = uint64(value.TagObject) | uint64(hkSuperTotal)<<32
 	hkSuperLayout = value.ShapePlainLayout
 
 	// An array iterator's birth (handGetIter): the for-of table's Array.prototype[@@iterator] and

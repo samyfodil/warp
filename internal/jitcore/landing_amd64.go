@@ -26,6 +26,7 @@ const (
 	hkConstructLanding = ConstructLanding
 	hkHandoffLen       = HandoffLen
 	hkX0Return         = X0Return
+	hkICReturn         = ICReturn
 )
 
 func handNativeLand()
@@ -60,3 +61,7 @@ func KernelContCode() []byte {
 	binary.LittleEndian.PutUint64(c[26:], uint64(uintptr(unsafe.Pointer(kernelHandoffKernel()))))
 	return c
 }
+
+// ICReturn is where an IC kernel (HandGetIC, HandSetIC) returns on a hit, relative to its miss: past
+// the jmp the miss takes.
+const ICReturn = 2

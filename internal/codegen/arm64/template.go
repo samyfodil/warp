@@ -1191,7 +1191,9 @@ func (t *tmpl) storeBoxLive(b uint16, hole bool, slow *[]int) {
 // whose direct entry at the index the site's inline cache entry holds (siteIC, else name const c's in
 // cell nameIC) is name const c with a plain data value, it copies the value to slot a and goes on to
 // the next instruction; anything else falls past it. The index is direct while its entry lies in the
-// cell, whose size tells its capacity. With shaped, a shaped receiver is first read through way 0.
+// cell, whose size tells its capacity. With shaped, a shaped receiver is first read through way 0; what
+// the index does not answer, and a way 0 that is past the receiver, goes to the other ways in the IC
+// kernel (getIC).
 func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32, shaped bool) {
 	const entries = mem.CellHeaderSize + value.ObjEntriesOff
 	var slow []int
@@ -1206,12 +1208,13 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32, shaped bool) {
 		t.ldrWAt(10, regWindow, t.slot(b)+payloadOff)
 		t.a.addX(10, 10, regArena)
 	}
+	var past []int // the branches the IC kernel is tried from
 	if shaped {
 		// W12 the internal word, W11 the shape word after it.
 		t.a.emit32(0x29400000 | (mem.CellHeaderSize+value.ObjInternalOff)/4<<15 | 11<<10 | 10<<5 | 12) // ldp w12, w11
 		slow = append(slow, len(t.a.buf))
 		t.a.emit32(0x35000000 | 12) // cbnz w12
-		t.shapeRead(a, c, nameIC)
+		past = append(past, t.shapeRead(a, c, nameIC))
 	} else {
 		t.a.ldrW(11, 10, mem.CellHeaderSize+value.ObjInternalOff)
 		slow = append(slow, len(t.a.buf))
@@ -1239,7 +1242,7 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32, shaped bool) {
 	t.a.ldrW(15, 10, 4)                               // the cell's size
 	t.a.emit32(0xD1000000 | entries<<10 | 15<<5 | 15) // sub x15, x15, entries: the direct block's
 	t.a.emit32(0xEB000C1F | 16<<16 | 15<<5)           // cmp x15, x16, lsl #3
-	slow = append(slow, t.a.bCond(condLS))
+	past = append(past, t.a.bCond(condLS))
 	t.a.emit32(0x8B000C00 | 16<<16 | 10<<5 | 13) // add x13, x10, x16, lsl #3: the entry
 	// The name and the flags in one word.
 	if value.PropFlagsOff != value.PropNameOff+4 || (entries+value.PropNameOff)%8 != 0 {
@@ -1248,9 +1251,9 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32, shaped bool) {
 	t.a.ldrX(14, 13, entries+value.PropNameOff)
 	t.ldrConstRef(15, uint32(c))
 	t.a.emit32(0x6B0F01DF) // cmp w14, w15
-	slow = append(slow, t.a.bCond(condNE))
+	past = append(past, t.a.bCond(condNE))
 	t.a.emit32(0xF200001F | logImm64(uint64(value.PropAccessor|value.PropPrivate|value.PropDeleted)<<32) | 14<<5) // tst x14, flags<<32
-	slow = append(slow, t.a.bCond(condNE))
+	past = append(past, t.a.bCond(condNE))
 	t.ldpFwd(13, entries+value.PropValueOff) // the value, through the forward registers (fwdTail ends the template)
 	// A box or the hole, kinds one bit apart: with the bit set, either is a box.
 	const bit = value.KindBox ^ value.KindMissing
@@ -1259,11 +1262,17 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32, shaped bool) {
 	}
 	t.a.emit32(0xB2000000 | logImm64(bit) | regFwdKind<<5 | 14) // orr x14, x5, #bit
 	t.a.cmpXImm(14, value.KindBox)
-	slow = append(slow, t.a.bCond(condEQ))
+	past = append(past, t.a.bCond(condEQ))
 	t.stpFwd(t.slot(a))
 	t.fwdOut = true
 	t.edge(EdgeToNext)
-	t.coldFrom(slow) // the kernel's call
+	t.coldFrom(nil)
+	if shaped {
+		t.getIC(a, b, c, nameIC, past)
+	} else {
+		slow = append(slow, past...)
+	}
+	t.patchAll(slow) // the kernel's call
 }
 
 // way0 compares way 0 of the inline cache entry at address X(e), its shape and handler one doubleword,
@@ -1286,8 +1295,9 @@ func (t *tmpl) way0(e, shape, tr byte) int {
 // shapeRead is the read of a plain receiver, X10 its cell's address, W11 its shape: when that is the
 // shape of the inline cache entry's way 0, a field way, the way's displacement in the cell is that of
 // name const c's direct entry's value, a data value (docs/45: the shape proves it), which goes to slot
-// a and the next instruction. Anything else goes on past it.
-func (t *tmpl) shapeRead(a, c uint16, nameIC uint32) {
+// a and the next instruction. Anything else goes on past it, but a way 0 of the receiver's shape that
+// is past the receiver leaves by the branch whose offset it returns, which only the IC kernel reads.
+func (t *tmpl) shapeRead(a, c uint16, nameIC uint32) int {
 	t.icRef(12, nameIC, c)
 	t.a.addX(12, 12, regArena)
 	miss := t.way0(12, 11, 13)
@@ -1296,14 +1306,34 @@ func (t *tmpl) shapeRead(a, c uint16, nameIC uint32) {
 	t.stpFwd(t.slot(a))
 	t.edge(EdgeToNext)
 	t.a.patchBCond(miss, len(t.a.buf))
+	past := len(t.a.buf)
+	t.a.emit32(0x34000000 | 13) // cbz w13: the shapes matched
+	return past
+}
+
+// getIC is GETPROP's read through the IC kernel, of the ways the template does not probe: the branches
+// at sites its way in. It reloads the receiver from slot b; name const c is the key. A hit stores the
+// value to slot a and goes on to the next instruction; a miss falls past it.
+func (t *tmpl) getIC(a, b, c uint16, nameIC uint32, sites []int) {
+	t.patchAll(sites)
+	t.ldrWAt(12, regWindow, t.slot(b)+payloadOff) // the receiver
+	t.ldrConstRef(13, uint32(c))                  // the key
+	t.icRef(15, nameIC, c)
+	miss := t.jumpKernel(jitcore.HandGetIC)
+	t.a.emit32(0xAA0003E0 | 14<<16 | regFwdKind)    // mov x5, x14
+	t.a.emit32(0xAA0003E0 | 15<<16 | regFwdPayload) // mov x6, x15
+	t.stpFwd(t.slot(a))
+	t.edge(EdgeToNext)
+	t.a.patchBUncond(miss, len(t.a.buf))
 }
 
 // shapeWrite is SETPROP's write of slot c into the shaped receiver in slot a: when the receiver's
 // shape is that of the inline cache entry's way 0, a field way, the way's displacement in the cell is
 // that of name const b's direct entry's value, a data value (docs/45), which, writable, takes slot
 // c's value in place when it needs no barrier (no reference, or a young or remembered receiver, as
-// mem.Barrier) and goes on to the next instruction. Anything else goes on past it. A shaped object
-// carries no flag a write must stop at (value.ShapedObjFlags).
+// mem.Barrier) and goes on to the next instruction. A receiver of another shape than way 0's tries the
+// other ways in the IC kernel; anything else goes on past it. A shaped object carries no flag a write
+// must stop at (value.ShapedObjFlags).
 func (t *tmpl) shapeWrite(a, b, c uint16, nameIC uint32) {
 	var miss, tbz []int
 	t.ldrAbs(9, regWindow, t.slot(a))
@@ -1314,7 +1344,7 @@ func (t *tmpl) shapeWrite(a, b, c uint16, nameIC uint32) {
 	t.a.ldrW(12, 11, mem.CellHeaderSize+value.ObjShapeOff)
 	t.icRef(13, nameIC, b)
 	t.a.addX(13, 13, regArena)
-	miss = append(miss, t.way0(13, 12, 14))
+	other := t.way0(13, 12, 14)
 	t.a.emit32(0x8B400000 | 14<<16 | 32<<10 | 11<<5 | 14) // add x14, x11, x14, lsr #32: the value
 	const flags = (value.PropFlagsOff - value.PropValueOff) & 0x1FF
 	t.a.emit32(0xB8400000 | flags<<12 | 14<<5 | 15) // ldur w15, [x14, #flags]: the entry's flags
@@ -1324,10 +1354,22 @@ func (t *tmpl) shapeWrite(a, b, c uint16, nameIC uint32) {
 	t.ldrAbs(16, regWindow, t.slot(c)+payloadOff)
 	t.a.emit32(0xA9000000 | 16<<10 | 14<<5 | 9) // stp x9, x16, [x14]
 	t.edge(EdgeToNext)
-	t.patchAll(miss)
 	for _, at := range tbz {
 		t.a.patchTbz(at, len(t.a.buf))
 	}
+	t.patchAll(miss)
+	slow := t.a.bUncond() // to the kernel, past the IC kernel's part
+	t.coldFrom([]int{other})
+	way := len(t.a.buf)
+	t.a.emit32(0x34000000 | 14)          // cbz w14: way 0 is the receiver's, and refused it
+	t.a.emit32(0x2A0003E0 | 10<<16 | 12) // mov w12, w10: the receiver
+	t.a.movImm64(13, uint64(t.slot(c)))
+	t.icRef(15, nameIC, b)
+	stubMiss := t.jumpKernel(jitcore.HandSetIC)
+	t.edge(EdgeToNext)
+	t.a.patchBUncond(stubMiss, len(t.a.buf))
+	t.a.patchBUncond(slow, len(t.a.buf))
+	t.a.patchCbz(way, len(t.a.buf))
 }
 
 // fpArith is FADD, FSUB, FMUL and FDIV D0, D0, D1, by the selector of + - * /.
@@ -1678,6 +1720,11 @@ func (t *tmpl) getPropCall(a, b, c, d uint16) {
 // placement sets, or through the kernel table when t is indirect.
 func (t *tmpl) enter(k jitcore.HandKernel, ops uint64) int {
 	t.a.movImm64(9, ops)
+	return t.jumpKernel(k)
+}
+
+// jumpKernel is enter with no ops.
+func (t *tmpl) jumpKernel(k jitcore.HandKernel) int {
 	if !t.indirect {
 		t.a.emit32(0x10000000 | 2<<5 | 17) // adr x17, the B two instructions on
 		t.kernels = append(t.kernels, KernelRef{At: t.kbase + int32(len(t.a.buf)), K: k})
