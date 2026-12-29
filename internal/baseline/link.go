@@ -190,11 +190,14 @@ func (in *island) reset(since int) {
 
 // coldPart is where template t of a split link, reloading a forwarded result at reload, starts its
 // cold part (TemplateBuf.Cold), 0 to link it whole: a template that marks none, has an exit before it
-// or reloads there, calls the host, or resumes a call (but in Python's, which keep a call's pc in its
-// record, and do not count).
+// or reloads there, resumes a call in its cold part, or calls the host. A Python template that resumes
+// a call or calls the host is split only in a link that does not count.
 func (k *Linker) coldPart(t *template, reload int) int {
 	cold, _ := k.tb.Cold()
-	if cold == 0 || (t.Resume != 0 || len(t.HostCalls) != 0) && (k.at.art.Lang != bytecode.LangPy || k.counting) || reload != 0 && reload < cold {
+	py := k.at.art.Lang == bytecode.LangPy
+	if cold == 0 || reload != 0 && reload < cold ||
+		py && k.counting && (t.Resume != 0 || len(t.HostCalls) != 0) ||
+		!py && (t.Resume >= cold || len(t.HostCalls) != 0) {
 		return 0
 	}
 	for _, x := range t.Exits {
@@ -235,6 +238,9 @@ func (k *Linker) linkSplit(l *Linked, t *template, pc int, op bytecode.Op, cold,
 		}
 	}
 	l.Code = append(l.Code, hot...)
+	if t.Resume > 0 && k.counting {
+		l.CallResumes = append(l.CallResumes, PCRange{Off: int32(base + t.Resume), PC: int32(pc)})
+	}
 	_, refs := k.tb.Cold()
 	for _, r := range refs {
 		to := coldTarget(t.Code, r)
