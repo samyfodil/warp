@@ -1,0 +1,88 @@
+== dropped
+  dropped call 0
+  dropped line 1
+  gf call 0
+  gf line 1
+  gf line 2
+  gf return 2
+  gf call 2
+  gf exception 2
+  gf line 5
+  gf return 5
+  dropped line 2
+  dropped line 3
+  dropped line 2
+  dropped line 3
+  dropped line 2
+  dropped return 2
+== yf_iter
+  yf_iter call 1
+  yf_iter exception 1
+  yf_iter return 1
+  raised ValueError [('yf_iter', 1, 1, (4, 18))]
+-- untraced
+  raised [('yf_iter', 1, 1, (4, 18))]
+== yf_gen
+  sub call 1
+  sub exception 1
+  sub return 1
+  yf_gen call 1
+  yf_gen exception 1
+  yf_gen return 1
+  raised ValueError [('yf_gen', 1, 1, (4, 20)), ('sub', 1, 1, (4, 11))]
+-- untraced
+  raised [('yf_gen', 1, 1, (4, 20)), ('sub', 1, 1, (4, 11))]
+== multi
+  multi call 2
+  multi exception 2
+  multi return 2
+  raised ValueError [('multi', 2, 2, (8, 9))]
+-- untraced
+  raised [('multi', 2, 2, (8, 9))]
+== expr_yield
+  expr_yield call 1
+  expr_yield exception 1
+  expr_yield return 1
+  raised ValueError [('expr_yield', 1, 1, (10, 17))]
+-- untraced
+  raised [('expr_yield', 1, 1, (10, 17))]
+== caught
+  caught call 2
+  caught exception 2
+  caught line 4
+  caught line 5
+  caught line 6
+  caught return 6
+  yielded 3
+-- untraced
+== reraise
+  reraise call 2
+  reraise exception 2
+  reraise line 4
+  reraise line 5
+  reraise line 6
+  reraise return 6
+  raised ValueError [('reraise', 2, 2, (8, 15))]
+-- untraced
+  raised [('reraise', 2, 2, (8, 15))]
+== co
+  __await__ call 1
+  __await__ exception 1
+  __await__ return 1
+  co call 1
+  co exception 1
+  co return 1
+  raised ValueError [('co', 1, 1, (4, 14)), ('__await__', 1, 1, (8, 15))]
+-- untraced
+  raised [('co', 1, 1, (4, 14)), ('__await__', 1, 1, (8, 15))]
+== genexp throw
+  <genexpr> call 0
+  <genexpr> exception 0
+  <genexpr> return 0
+  raised ValueError [('<genexpr>', 0, 0, (5, 6))]
+== agen athrow
+  agen call 2
+  agen exception 2
+  agen line 5
+  agen return 5
+  raised [('agen', 2, 2, (8, 15))]

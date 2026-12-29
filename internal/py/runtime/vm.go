@@ -1848,7 +1848,7 @@ type handler struct {
 // resumes. An exception raised while a handler is installed continues at the innermost one.
 func (r *Runtime) run(fi int, frame mem.Ref, pc int) (Value, error) {
 	hs := r.takeHandlers()
-	v, err := r.runFrom(fi, frame, pc, &hs, nil)
+	v, err := r.runFrom(fi, frame, pc, pc, &hs, nil)
 	r.putHandlers(hs)
 	return v, err
 }
@@ -1869,8 +1869,9 @@ func (r *Runtime) putHandlers(hs []handler) {
 }
 
 // runFrom is run with the caller's handler stack, which a generator keeps across suspensions, and an
-// exception to raise at pc before anything runs (a generator's throw).
-func (r *Runtime) runFrom(fi int, frame mem.Ref, pc int, handlers *[]handler, pending error) (Value, error) {
+// exception to raise before anything runs (a generator's throw). The frame is entered at pc and
+// raises pending at instruction at: the yield before pc, where the generator still stands.
+func (r *Runtime) runFrom(fi int, frame mem.Ref, pc, at int, handlers *[]handler, pending error) (Value, error) {
 	if r.tracers != 0 {
 		top := len(r.frames) - 1
 		r.frames[top].pc = pc
@@ -1883,9 +1884,13 @@ func (r *Runtime) runFrom(fi int, frame mem.Ref, pc int, handlers *[]handler, pe
 		}
 		if r.frames[top].jumping {
 			pc = r.jumped(top, handlers)
+			at = pc
 		}
 	}
-	return r.resumeFrom(fi, frame, pc, handlers, pending)
+	if pending == nil {
+		at = pc
+	}
+	return r.resumeFrom(fi, frame, at, handlers, pending)
 }
 
 // resumeFrom is runFrom for an activation already entered: no call event, while tracing.
