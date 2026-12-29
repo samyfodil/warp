@@ -55,7 +55,7 @@ export encrypted throws Error ERR_OSSL_EVP_UNSUPPORTED error:0308010C:digital en
 equals true
 createSecretKey 4
 ecdh 32
-getDiffieHellman 96
+getDiffieHellman [96,true,true]
 randomBytes 4
 randomUUID 36
 randomInt "number"
