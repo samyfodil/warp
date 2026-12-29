@@ -80,17 +80,14 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpLoadWideConst:
 		t.copyFwd(0x82, (u.WideConsts+(uint32(b)|uint32(c)<<16))*slotSize, slot(a), false)
 	case bytecode.OpLoadUndef:
-		t.storeKind(slot(a), value.KindUndefined)
-		t.storeImm(slot(a)+payloadOff, 0)
+		t.storeEmpty(a, value.KindUndefined)
 	case bytecode.OpLoadSmallInt:
-		t.storeKind(slot(a), value.KindNumber)
 		t.a.emit(0x48, 0xB8) // mov rax, the Number's bits
 		t.a.u64(math.Float64bits(float64(int16(b))))
-		t.a.emit(0x48, 0x89, 0x87) // mov [rdi+d+8], rax
-		t.a.disp(slot(a) + payloadOff)
+		t.a.emit(0x66, 0x48, 0x0F, 0x6E, 0xC0) // movq xmm0, rax
+		t.storeNumber(a)
 	case bytecode.OpLoadTDZ, bytecode.OpLoadHole: // the TDZ sentinel is the hole
-		t.storeKind(slot(a), value.KindMissing)
-		t.storeImm(slot(a)+payloadOff, 0)
+		t.storeEmpty(a, value.KindMissing)
 	case bytecode.OpLoadThis:
 		t.handoffIfKind(slot(this), value.KindMissing) // a derived constructor's before super()
 		t.copy16(0x87, slot(this), slot(a))
@@ -688,8 +685,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		t.call(jitcore.HandIn, jitcore.Ops(a, b, c, sel))
 	case bytecode.OpMethodGuard:
 		// The probe may always answer unproven; the property read after it runs in machine code.
-		t.storeKind(slot(a), value.KindUndefined)
-		t.storeImm(slot(a)+payloadOff, 0)
+		t.storeEmpty(a, value.KindUndefined)
 	case bytecode.OpFuncIs:
 		// The linker hands the flat function in c and d.
 		t.call(jitcore.HandFuncIs, jitcore.Ops(a, b, c, uint8(d)))
@@ -1317,6 +1313,22 @@ func (t *tmpl) int32s(b, c uint16) []int {
 	return slow
 }
 
+// storeEmpty stores a value with no payload (undefined, the hole) into slot a in one 16-byte store.
+func (t *tmpl) storeEmpty(a uint16, kind byte) {
+	t.a.emit(0xB8, kind, 0, 0, 0)    // mov eax, kind
+	t.a.emit(0x66, 0x0F, 0x6E, 0xC0) // movd xmm0, eax
+	t.a.emit(0x0F, 0x11, 0x87)       // movups [rdi+a], xmm0
+	t.a.disp(slot(a))
+}
+
+// storeNumber stores the Number whose bits are in XMM0 into slot a in one 16-byte store, so that a
+// 16-byte load of the slot forwards from it; KindNumber is zero, which the shift leaves.
+func (t *tmpl) storeNumber(a uint16) {
+	t.a.emit(0x66, 0x0F, 0x73, 0xF8, 0x08) // pslldq xmm0, 8
+	t.a.emit(0x0F, 0x11, 0x87)             // movups [rdi+a], xmm0
+	t.a.disp(slot(a))
+}
+
 // int32Result stores EAX into slot a as a Number, an int32 (a uint32 when unsigned), and goes on to
 // the next instruction; the rel32s int32s returned go past the code.
 func (t *tmpl) int32Result(a uint16, unsigned bool, slow []int) {
@@ -1326,9 +1338,7 @@ func (t *tmpl) int32Result(a uint16, unsigned bool, slow []int) {
 	} else {
 		t.a.emit(0xF2, 0x0F, 0x2A, 0xC0) // cvtsi2sd xmm0, eax
 	}
-	t.storeKind(slot(a), value.KindNumber)
-	t.a.emit(0xF2, 0x0F, 0x11, 0x87) // movsd [rdi+a payload], xmm0
-	t.a.disp(slot(a) + payloadOff)
+	t.storeNumber(a)
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
 	t.coldFrom(slow)
@@ -1339,9 +1349,7 @@ func (t *tmpl) int32Result(a uint16, unsigned bool, slow []int) {
 func (t *tmpl) numberResult(a uint16, notNumber int) {
 	t.a.emit(0x66, 0x0F, 0x2E, 0xC0) // ucomisd xmm0, xmm0
 	nan := t.a.jLongCond(0x8A)       // jp
-	t.storeKind(slot(a), value.KindNumber)
-	t.a.emit(0xF2, 0x0F, 0x11, 0x87) // movsd [rdi+a payload], xmm0
-	t.a.disp(slot(a) + payloadOff)
+	t.storeNumber(a)
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
 	t.coldFrom([]int{notNumber, nan})

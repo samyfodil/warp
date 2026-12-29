@@ -8339,10 +8339,8 @@ meta:
 	MOVQ R10, 8(SI)(CX*1)
 	MOVQ const_hkCurrent(SI), R10
 	MOVQ R10, (SI)(CX*1)
-	MOVQ const_hkScratch1(SI), R10
-	MOVQ R10, 16(SI)(CX*1)
-	MOVQ const_hkScratch2(SI), R10
-	MOVQ R10, 24(SI)(CX*1)
+	MOVOU const_hkScratch1(SI), X0
+	MOVOU X0, 16(SI)(CX*1)
 	MOVQ $const_hkKindFunction, 32(SI)(CX*1)
 	MOVQ BX, 40(SI)(CX*1)
 	MOVQ const_hkScratch0(SI), R10
@@ -8822,11 +8820,10 @@ this:
 	CMPQ AX, $const_hkKindNull
 	JNE  xhandoff
 thisglob:
+	// Built in X2 and stored as one word pair: the frame takes this with a 16-byte load.
 	MOVQ $const_hkKindObject, AX
-	MOVQ AX, const_hkScratch1(SI)
-	MOVQ const_hkGlobalVal(SI), AX
-	MOVQ AX, const_hkScratch2(SI)
-	JMP  push
+	MOVQ AX, X2
+	MOVHPS const_hkGlobalVal(SI), X2
 thisraw:
 	MOVOU X2, const_hkScratch1(SI)
 push:
