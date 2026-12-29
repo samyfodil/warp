@@ -17675,89 +17675,6 @@ unbind:
 	STP  (ZR, ZR), (R12)
 	JMP  (R17)
 
-// handTextEnd marks where the kernels' code ends (TextRange).
-TEXT ·handTextEnd(SB), NOSPLIT|NOFRAME, $0-0
-	RET
-
-// handGoCall makes in place the call of a host function, entered from handCall, through HdrGoCall,
-// with the function cell and the operands where a host call's exit leaves them (HdrScratch0 and
-// HdrScratch1), or from handConstruct, handCallJS and handGetterCall with theirs (GoCallLayouts).
-// It lies past the kernels' code (Text), which may run from a copy, so it runs from Go's own and
-// its call into Go is one Go's unwinder walks. goCall makes it, told the arena and the exit's
-// handoff: past an answer the code goes on at R17, the window and the constant pool moved with the
-// arena; past a decline it takes the exit, the host call mark set where the exit makes the call or
-// ends it. Its frame keeps R30, the return into the trampoline that entered the code, where a Go
-// function keeps its own, so Go's unwinder walks from goCall through this frame to the
-// trampoline's; the assembler tracks the frame's size only through an ADD or SUB of RSP. Its top
-// word, 72(RSP), is left as it is: the trampoline's prologue saved the frame pointer there (R29
-// names it). The template code keeps no value in a register across the call.
-TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
-	NO_LOCAL_POINTERS
-	SUB  $80, RSP
-	MOVD R30, (RSP)
-	MOVD R1, 8(RSP)
-	ADD  $4, R17, R3
-	MOVD R3, 16(RSP)
-	MOVD R0, 40(RSP)
-	MOVD R1, 48(RSP)
-	MOVD R2, 56(RSP)
-	MOVD R17, 64(RSP)
-	CALL ·goCall(SB)
-	MOVD 24(RSP), R1
-	MOVBU 32(RSP), R3
-	MOVD 48(RSP), R4
-	MOVD 40(RSP), R0
-	MOVD 56(RSP), R2
-	MOVD 64(RSP), R17
-	MOVD (RSP), R30
-	ADD  $80, RSP
-	SUB  R4, R1, R4
-	ADD  R4, R0, R0
-	ADD  R4, R2, R2
-	CBZ  R3, out
-	JMP  (R17)
-declined:
-	MOVBU const_hkScratch1+7(R1), R7
-	TST  $const_hkGoCallLayouts, R7
-	BNE  out
-	MOVD $1, R7
-	MOVB R7, const_hkHostCall(R1)
-out:
-	HANDOFF
-
-// goCallKernel is handGoCall's address (HdrGoCall).
-TEXT ·goCallKernel(SB), NOSPLIT, $0-8
-	MOVD $·handGoCall(SB), R0
-	MOVD R0, ret+0(FP)
-	RET
-
-// labRefillKernel is labRefill's address (HdrLabCall).
-TEXT ·labRefillKernel(SB), NOSPLIT, $0-8
-	MOVD $·labRefill(SB), R0
-	MOVD R0, ret+0(FP)
-	RET
-
-// textRange is the kernels' code (Text): handEntries' address and the bytes to handTextEnd.
-TEXT ·textRange(SB), NOSPLIT, $0-16
-	MOVD $·handEntries(SB), R3
-	MOVD R3, p+0(FP)
-	MOVD $·handTextEnd(SB), R4
-	SUB  R3, R4, R4
-	MOVD R4, n+8(FP)
-	RET
-
-// kernelResumeKernel is handKernelResume's address.
-TEXT ·kernelResumeKernel(SB), NOSPLIT, $0-8
-	MOVD $·handKernelResume(SB), R0
-	MOVD R0, ret+0(FP)
-	RET
-
-// kernelHandoffKernel is handKernelHandoff's address.
-TEXT ·kernelHandoffKernel(SB), NOSPLIT, $0-8
-	MOVD $·handKernelHandoff(SB), R0
-	MOVD R0, ret+0(FP)
-	RET
-
 // handGetIC: hand_amd64.s's. R12 the receiver's ref, R13 the key, R15 the site's entry, R17 where a
 // miss returns; a hit leaves the value in R14 and R15 and returns ICReturn bytes past R17. It uses R3
 // to R7, R11 and R16.
@@ -17861,3 +17778,86 @@ store:
 	ADD   $const_hkICReturn, R17
 miss:
 	JMP   (R17)
+
+// handTextEnd marks where the kernels' code ends (TextRange).
+TEXT ·handTextEnd(SB), NOSPLIT|NOFRAME, $0-0
+	RET
+
+// handGoCall makes in place the call of a host function, entered from handCall, through HdrGoCall,
+// with the function cell and the operands where a host call's exit leaves them (HdrScratch0 and
+// HdrScratch1), or from handConstruct, handCallJS and handGetterCall with theirs (GoCallLayouts).
+// It lies past the kernels' code (Text), which may run from a copy, so it runs from Go's own and
+// its call into Go is one Go's unwinder walks. goCall makes it, told the arena and the exit's
+// handoff: past an answer the code goes on at R17, the window and the constant pool moved with the
+// arena; past a decline it takes the exit, the host call mark set where the exit makes the call or
+// ends it. Its frame keeps R30, the return into the trampoline that entered the code, where a Go
+// function keeps its own, so Go's unwinder walks from goCall through this frame to the
+// trampoline's; the assembler tracks the frame's size only through an ADD or SUB of RSP. Its top
+// word, 72(RSP), is left as it is: the trampoline's prologue saved the frame pointer there (R29
+// names it). The template code keeps no value in a register across the call.
+TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
+	NO_LOCAL_POINTERS
+	SUB  $80, RSP
+	MOVD R30, (RSP)
+	MOVD R1, 8(RSP)
+	ADD  $4, R17, R3
+	MOVD R3, 16(RSP)
+	MOVD R0, 40(RSP)
+	MOVD R1, 48(RSP)
+	MOVD R2, 56(RSP)
+	MOVD R17, 64(RSP)
+	CALL ·goCall(SB)
+	MOVD 24(RSP), R1
+	MOVBU 32(RSP), R3
+	MOVD 48(RSP), R4
+	MOVD 40(RSP), R0
+	MOVD 56(RSP), R2
+	MOVD 64(RSP), R17
+	MOVD (RSP), R30
+	ADD  $80, RSP
+	SUB  R4, R1, R4
+	ADD  R4, R0, R0
+	ADD  R4, R2, R2
+	CBZ  R3, out
+	JMP  (R17)
+declined:
+	MOVBU const_hkScratch1+7(R1), R7
+	TST  $const_hkGoCallLayouts, R7
+	BNE  out
+	MOVD $1, R7
+	MOVB R7, const_hkHostCall(R1)
+out:
+	HANDOFF
+
+// goCallKernel is handGoCall's address (HdrGoCall).
+TEXT ·goCallKernel(SB), NOSPLIT, $0-8
+	MOVD $·handGoCall(SB), R0
+	MOVD R0, ret+0(FP)
+	RET
+
+// labRefillKernel is labRefill's address (HdrLabCall).
+TEXT ·labRefillKernel(SB), NOSPLIT, $0-8
+	MOVD $·labRefill(SB), R0
+	MOVD R0, ret+0(FP)
+	RET
+
+// textRange is the kernels' code (Text): handEntries' address and the bytes to handTextEnd.
+TEXT ·textRange(SB), NOSPLIT, $0-16
+	MOVD $·handEntries(SB), R3
+	MOVD R3, p+0(FP)
+	MOVD $·handTextEnd(SB), R4
+	SUB  R3, R4, R4
+	MOVD R4, n+8(FP)
+	RET
+
+// kernelResumeKernel is handKernelResume's address.
+TEXT ·kernelResumeKernel(SB), NOSPLIT, $0-8
+	MOVD $·handKernelResume(SB), R0
+	MOVD R0, ret+0(FP)
+	RET
+
+// kernelHandoffKernel is handKernelHandoff's address.
+TEXT ·kernelHandoffKernel(SB), NOSPLIT, $0-8
+	MOVD $·handKernelHandoff(SB), R0
+	MOVD R0, ret+0(FP)
+	RET
