@@ -17677,7 +17677,7 @@ unbind:
 
 // handGetIC: hand_amd64.s's. R12 the receiver's ref, R13 the key, R15 the site's entry, R17 where a
 // miss returns; a hit leaves the value in R14 and R15 and returns ICReturn bytes past R17. It uses R3
-// to R7, R11 and R16.
+// to R7 and R16.
 TEXT ·handGetIC(SB), NOSPLIT|NOFRAME, $0-0
 	ADD   R12, R1, R3
 	MOVWU const_hkObjShape(R3), R6

@@ -17726,7 +17726,7 @@ unbind:
 
 // handGetIC is a property read's inline cache past the template's way 0, for a shaped receiver
 // (docs/96): R12 its ref, BX the key, R8 the site's entry, R11 where a miss returns. A hit leaves the
-// value in X0 and returns X0Return bytes past R11. A way past the receiver holds as handPropWalk's
+// value in X0 and returns ICReturn bytes past R11. A way past the receiver holds as handPropWalk's
 // arms hold it; one whose holder is not a plain object with the entry in its direct block misses.
 // It uses CX, R9, R10 and X0.
 TEXT ·handGetIC(SB), NOSPLIT|NOFRAME, $0-0
@@ -17793,7 +17793,7 @@ miss:
 
 // handSetIC is a property write's field ways past the template's way 0 (docs/96): R12 the receiver's
 // ref, BX the value's slot offset, R8 the site's entry, R11 where a miss returns. It stores into a
-// writable entry that needs no barrier and returns X0Return bytes past R11. It uses CX, R9, R10 and
+// writable entry that needs no barrier and returns ICReturn bytes past R11. It uses CX, R9, R10 and
 // X0.
 TEXT ·handSetIC(SB), NOSPLIT|NOFRAME, $0-0
 	MOVL const_hkObjShape(SI)(R12*1), CX

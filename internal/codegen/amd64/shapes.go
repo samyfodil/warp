@@ -73,7 +73,7 @@ func (t *tmpl) getIC(a, b, c uint16, sites []int) {
 }
 
 // icStub jumps to IC kernel k, R11 its return: a jmp rel8, whose displacement's offset it returns,
-// for the miss, and jitcore.X0Return bytes past it, the hit's code the caller emits next.
+// for the miss, and jitcore.ICReturn bytes past it, the hit's code the caller emits next.
 func (t *tmpl) icStub(k jitcore.HandKernel) int {
 	ret := t.jumpKernel(k)
 	t.a.patchRel32At(ret, len(t.a.buf))
