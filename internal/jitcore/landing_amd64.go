@@ -25,6 +25,8 @@ const (
 	hkGetterLanding    = GetterLanding
 	hkConstructLanding = ConstructLanding
 	hkHandoffLen       = HandoffLen
+	hkX0Return         = X0Return
+	hkICReturn         = ICReturn
 )
 
 func handNativeLand()

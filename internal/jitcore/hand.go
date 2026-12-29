@@ -1033,8 +1033,6 @@ const (
 	hkKeyOut      = keyOut
 	hkKeyOutBit   = 48 + 10
 	hkKeyX0Bit    = 48 + 12
-	hkX0Return    = X0Return
-	hkICReturn    = ICReturn
 	// The function-meta cell's interned tail key names (value.FnMeta*).
 	hkFnMetaPrototype = mem.CellHeaderSize + value.FnMetaKeyPrototype
 	hkFnMetaCaller    = mem.CellHeaderSize + value.FnMetaKeyCaller
