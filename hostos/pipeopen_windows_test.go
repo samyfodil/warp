@@ -99,6 +99,58 @@ func TestPipeOpenSync(t *testing.T) {
 	}
 }
 
+// TestPipeOpenBlockingBehindWrite: a blocking write right after a write that is still under way
+// waits for it instead of failing, and the bytes arrive in order.
+func TestPipeOpenBlockingBehindWrite(t *testing.T) {
+	for _, overlapped := range []bool{false, true} {
+		ps := Real().Net.(PipeStreams)
+		io1 := Real().Proc.(StreamIO)
+		var r io.ReadCloser
+		var wfd int
+		if overlapped {
+			fd, h, err := ps.StdioPipe(false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := os.NewFile(h, "child")
+			r, wfd = f, fd
+		} else {
+			rf, w, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer w.Close()
+			fd, err := ps.PipeOpen(w.Fd())
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, wfd = rf, fd
+		}
+		for i := 0; i < 50; i++ {
+			if err := ps.PipeSetBlocking(wfd, false); err != nil {
+				t.Fatal(err)
+			}
+			if n, err := io1.Write(wfd, []byte("ping")); err != nil || n != 4 {
+				t.Fatalf("overlapped %v: Write: %d %v", overlapped, n, err)
+			}
+			if err := ps.PipeSetBlocking(wfd, true); err != nil {
+				t.Fatal(err)
+			}
+			if n, err := io1.Write(wfd, []byte("pong")); err != nil || n != 4 {
+				t.Fatalf("overlapped %v: blocking Write behind a write: %d %v", overlapped, n, err)
+			}
+			buf := make([]byte, 8)
+			if _, err := io.ReadFull(r, buf); err != nil || string(buf) != "pingpong" {
+				t.Fatalf("overlapped %v: Read: %q %v", overlapped, buf, err)
+			}
+		}
+		if err := io1.Close(wfd); err != nil {
+			t.Fatal(err)
+		}
+		r.Close()
+	}
+}
+
 // TestPipeOpenCloseReading: closing a pipe whose thread waits for data interrupts the wait.
 func TestPipeOpenCloseReading(t *testing.T) {
 	ps := Real().Net.(PipeStreams)

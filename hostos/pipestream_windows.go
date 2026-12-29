@@ -786,18 +786,32 @@ func (p *pipeStream) read(b []byte) (int, error) {
 func (p *pipeStream) writeTo(b []byte) (int, error) {
 	pipes.Lock()
 	defer pipes.Unlock()
-	if p.closed || p.server != nil {
-		return 0, syscall.Errno(windows.ERROR_INVALID_HANDLE)
-	}
-	if err := p.werr; err != nil {
-		p.werr = nil
-		return 0, err
-	}
-	if p.shut || p.gone {
-		return 0, syscall.EPIPE
-	}
-	if p.write != nil {
-		return 0, syscall.Errno(wsaEWouldBlock)
+	for {
+		if p.closed || p.server != nil {
+			return 0, syscall.Errno(windows.ERROR_INVALID_HANDLE)
+		}
+		if err := p.werr; err != nil {
+			p.werr = nil
+			return 0, err
+		}
+		if p.shut || p.gone {
+			return 0, syscall.EPIPE
+		}
+		if p.write == nil {
+			break
+		}
+		if !p.blocking {
+			return 0, syscall.Errno(wsaEWouldBlock)
+		}
+		// A blocking write never fails for the one under way (libuv calls WriteFile at once): it
+		// waits for it, which keeps the bytes in order.
+		w := p.write
+		if w.done == nil {
+			w.done = make(chan struct{})
+		}
+		pipes.Unlock()
+		<-w.done
+		pipes.Lock()
 	}
 	if len(b) == 0 {
 		return 0, nil
