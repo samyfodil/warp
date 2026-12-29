@@ -63,6 +63,7 @@ func (vm *VM) ensureHandlerCap(n uint32) error {
 		vm.mem.Unpin(vm.handlerStack())
 		vm.heapProfFreed(mem.Ref(vm.handlerStack()))
 		vm.mem.Free(vm.handlerStack())
+		vm.handlerGrows++
 	}
 	vm.setHandlerStack(uint32(cell))
 	vm.setHandlerCap(newCap)
@@ -217,7 +218,7 @@ func (vm *VM) closeFastForOfOnThrow(f mem.Ref, fnRef uint32, ip, catchIP int, th
 		vm.flushHost()
 		savedFrame, savedFunc := vm.activeFrame, vm.activeFunc
 		vm.activeFrame, vm.activeFunc = f, fnRef // return() runs as if called from the loop's frame
-		vm.closeRoots = append(vm.closeRoots, thrown)
+		vm.holdRoot(thrown)
 		vm.closeElidedForOfIterator(vm.getReg(f, srcSlot), vm.getReg(f, idxSlot).Number(), true)
 		vm.closeRoots = vm.closeRoots[:len(vm.closeRoots)-1]
 		vm.activeFrame, vm.activeFunc = savedFrame, savedFunc

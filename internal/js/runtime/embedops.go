@@ -567,8 +567,20 @@ func (vm *VM) IterableToArray(v value.Value) (value.Value, error) {
 // releaseRoots of the mark it returns.
 func (vm *VM) holdRoots(vals ...value.Value) int {
 	n := len(vm.closeRoots)
-	vm.closeRoots = append(vm.closeRoots, vals...)
+	for _, v := range vals {
+		vm.holdRoot(v)
+	}
 	return n
+}
+
+// A heldRoot is a value of closeRoots and the host call depth it was held at (unwindHost).
+type heldRoot struct {
+	v     value.Value
+	depth int
+}
+
+func (vm *VM) holdRoot(v value.Value) {
+	vm.closeRoots = append(vm.closeRoots, heldRoot{v, vm.hostCallDepth})
 }
 
 // releaseRoots ends the holdRoots that returned mark, and every one made since.

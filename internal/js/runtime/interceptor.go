@@ -703,69 +703,96 @@ func (vm *VM) icPutGlobal(e *interceptorEntry, target, keyRef uint32, v value.Va
 // A callback runs as a host function does (callHost counts it in hostCallDepth): the engine code that
 // asks holds values only Go has, a builtin's that reads an intercepted object's items among them, so
 // collection waits for the callback. One that calls JS holding no raw values lifts its own hold
-// (LeaveHostCall), and no other.
+// (LeaveHostCall), and no other. It ends as a host call does (unwindHost), also when it recovered a
+// panic out of the JS it called.
+
+// A callbackEntry is what a callback's call finds (hostEntry); under a pending host call (a read
+// machine code made, goProxyGet), what only JS changes is what that call's bookkeeping finds
+// (foundSince of saves).
+type callbackEntry struct {
+	depth, lifted, saves int
+	found                hostFound
+}
+
+func (vm *VM) enterCallback() (e callbackEntry) {
+	e.depth, e.lifted, e.saves = vm.hostCallDepth, vm.hostLifted, -1
+	if vm.pendHost.set {
+		e.saves = len(vm.hostSaves)
+	} else {
+		e.found = vm.hostFound()
+	}
+	vm.hostCallDepth++
+	return e
+}
+
+func (vm *VM) leaveCallback(e *callbackEntry) {
+	if vm.hostCallDepth != e.depth+1 {
+		vm.unwindCallback(e)
+	}
+	vm.hostCallDepth = e.depth
+}
+
+func (vm *VM) unwindCallback(e *callbackEntry) {
+	f := e.found
+	if e.saves >= 0 {
+		f = vm.foundSince(e.saves)
+	}
+	vm.unwindHost(&hostEntry{e.depth, e.lifted, f})
+}
 
 func (vm *VM) icCallGet(ic Interceptor, holder, key value.Value) (value.Value, bool, error) {
-	depth := vm.hostCallDepth
-	vm.hostCallDepth = depth + 1
+	e := vm.enterCallback()
 	v, hit, err := ic.Get(holder, key)
-	vm.hostCallDepth = depth
+	vm.leaveCallback(&e)
 	return v, hit, err
 }
 
 func (vm *VM) icCallSet(ic Interceptor, holder, key, v value.Value, contextual, throwOnError bool) (bool, error) {
-	depth := vm.hostCallDepth
-	vm.hostCallDepth = depth + 1
+	e := vm.enterCallback()
 	hit, err := ic.Set(holder, key, v, contextual, throwOnError)
-	vm.hostCallDepth = depth
+	vm.leaveCallback(&e)
 	return hit, err
 }
 
 func (vm *VM) icCallQuery(ic Interceptor, holder, key value.Value) (uint32, bool, error) {
-	depth := vm.hostCallDepth
-	vm.hostCallDepth = depth + 1
+	e := vm.enterCallback()
 	flags, hit, err := ic.Query(holder, key)
-	vm.hostCallDepth = depth
+	vm.leaveCallback(&e)
 	return flags, hit, err
 }
 
 func (vm *VM) icCallDelete(ic Interceptor, holder, key value.Value) (bool, bool, error) {
-	depth := vm.hostCallDepth
-	vm.hostCallDepth = depth + 1
+	e := vm.enterCallback()
 	deleted, hit, err := ic.Delete(holder, key)
-	vm.hostCallDepth = depth
+	vm.leaveCallback(&e)
 	return deleted, hit, err
 }
 
 func (vm *VM) icCallDefine(ic Interceptor, holder, key, desc value.Value) (bool, error) {
-	depth := vm.hostCallDepth
-	vm.hostCallDepth = depth + 1
+	e := vm.enterCallback()
 	hit, err := ic.Define(holder, key, desc)
-	vm.hostCallDepth = depth
+	vm.leaveCallback(&e)
 	return hit, err
 }
 
 func (vm *VM) icCallDescriptor(ic Interceptor, holder, key value.Value) (value.Value, bool, error) {
-	depth := vm.hostCallDepth
-	vm.hostCallDepth = depth + 1
+	e := vm.enterCallback()
 	desc, hit, err := ic.Descriptor(holder, key)
-	vm.hostCallDepth = depth
+	vm.leaveCallback(&e)
 	return desc, hit, err
 }
 
 func (vm *VM) icCallKeys(ic Interceptor, holder value.Value) ([]value.Value, error) {
-	depth := vm.hostCallDepth
-	vm.hostCallDepth = depth + 1
+	e := vm.enterCallback()
 	keys, err := ic.Keys(holder)
-	vm.hostCallDepth = depth
+	vm.leaveCallback(&e)
 	return keys, err
 }
 
 func (vm *VM) icCallForward(fi ForwardingInterceptor, holder value.Value) value.Value {
-	depth := vm.hostCallDepth
-	vm.hostCallDepth = depth + 1
+	e := vm.enterCallback()
 	fwd := fi.Forward(holder)
-	vm.hostCallDepth = depth
+	vm.leaveCallback(&e)
 	return fwd
 }
 

@@ -79,6 +79,7 @@ type jsonStringifier struct {
 	locs      []jsonLoc
 	runs      int
 	protoRuns int
+	at        int // hostCallDepth while it is active (unwindHost)
 }
 
 // jsonBuf is the stringifier's output, the bytes.Buffer methods it writes with over a plain slice,
@@ -303,7 +304,7 @@ func (vm *VM) jsonStringify(s *jsonStringifier, args []value.Value) (value.Value
 	// From here the collector marks everything the serialization holds (markRoots), so the JS it runs
 	// collects as JS called from JS does: the builtin's hold on collection lifts. A replacer serializing
 	// a large document makes its garbage there.
-	s.root = wrapper
+	s.root, s.at = wrapper, vm.hostCallDepth
 	vm.jsonActive = append(vm.jsonActive, s)
 	vm.hostLifted++
 	var ok bool

@@ -147,6 +147,7 @@ type hostSave struct {
 	markOld        uintptr
 	cellOld        uint32
 	actsOld        int
+	found          hostFound // what the call found (foundSince)
 }
 
 // flushHost makes the pending host call's bookkeeping, if one is pending (makeHost).
@@ -193,7 +194,7 @@ func (vm *VM) makeHost() {
 		// The call's return ends what this makes (fastRestore).
 		l := &vm.fast
 		frame, idx, ip, parked = mem.Ref(uint32(l.cur)), int(uint32(l.cur>>32)), load.HandoffPC(l.code), false
-		l.flushed, l.saves = true, len(vm.hostSaves)
+		l.flushed, l.saves, l.lifted = true, len(vm.hostSaves), vm.hostLifted
 	}
 	s := hostSave{activeFrame: vm.activeFrame, callIPFrame: vm.callIPFrame, dispFrame: vm.dispFrame, activeFunc: vm.activeFunc,
 		callIP: vm.callIP, dispPC: vm.dispPC, segs: len(vm.stackSegs), deopts: len(vm.deoptFrames),
@@ -202,6 +203,7 @@ func (vm *VM) makeHost() {
 		s.sp, s.cur, s.mid, s.realmMark, s.markOld = p.sp, uint64(frame)|uint64(idx)<<32, p.mid, p.realm, p.markOld
 		s.cellOld, s.actsOld = p.cellOld, p.actsOld
 	}
+	s.found = vm.hostFound()
 	if !parked {
 		s.exit, s.pushed = vm.nat.PushHandoffExit(uint32(frame), idx, int32(ip)), true
 	}
