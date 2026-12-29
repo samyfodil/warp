@@ -533,6 +533,8 @@ const (
 // PyBKReceiver the builtin's first argument, self for a method of a builtin type, is the kernel's
 // receiver and the rest its arguments; otherwise every argument is. The call must pass exactly the
 // arguments the entry's count says, unless that is PyBKAnyArgc: the kernel checks them itself.
+// PyBKHost marks the builtin host functions are bound methods of, which has no kernel: the call
+// template makes such a call in place (jitcore's handGoCall).
 const (
 	PyBKEntrySize  = 8
 	PyBKEntryShift = 3
@@ -540,6 +542,7 @@ const (
 	PyBKKernelMask = 0xFFFF
 	PyBKArgcShift  = 16
 	PyBKReceiver   = 1 << 24
+	PyBKHost       = 1 << 25
 	PyBKAnyArgc    = 0xFF
 )
 
