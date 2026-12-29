@@ -767,8 +767,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpGetProp:
 		t.ownEntryProbe(a, b, c, u.NameIC, t.shapes && d&jitcore.KeyExotic == 0)
 		t.icRefR8(u.NameIC, c)
-		t.callLanding(jitcore.GetPropKernel(d), jitcore.PropOps(a, b, c, d), a)
-		t.fwdTail(a)
+		t.getPropCall(a, b, c, d)
 	case bytecode.OpSetProp:
 		if t.shapes {
 			t.shapeWrite(a, b, c, u.NameIC)
@@ -1763,6 +1762,25 @@ func (t *tmpl) callLanding(k jitcore.HandKernel, ops uint64, dst uint16) {
 	t.a.emit(0xEB, jitcore.HandoffLen) // jmp past the handoff
 	t.handoff()
 	t.a.patchRel32At(ok, len(t.a.buf))
+}
+
+// getPropCall is callLanding and fwdTail for GETPROP, with jitcore.KeyX0: its kernel's data reads
+// return to a store of X0 that skips the reload.
+func (t *tmpl) getPropCall(a, b, c, d uint16) {
+	t.callLanding(jitcore.GetPropKernel(d), jitcore.PropOps(a, b, c, d|jitcore.KeyX0), a)
+	slow := len(t.a.buf)
+	t.a.emit(0xEB, 0)          // jmp past the store
+	t.a.emit(0x0F, 0x11, 0x87) // movups [rdi+a], xmm0
+	t.a.disp(slot(a))
+	if !t.ftail {
+		t.a.buf[slow+1] = byte(len(t.a.buf) - slow - jitcore.X0Return)
+		return
+	}
+	done := len(t.a.buf)
+	t.a.emit(0xEB, 0) // jmp past the reload
+	t.a.buf[slow+1] = byte(len(t.a.buf) - slow - jitcore.X0Return)
+	t.fwdTail(a)
+	t.a.buf[done+1] = byte(len(t.a.buf) - done - 2)
 }
 
 // enter jumps to kernel k with ops, R11 the return the caller patches at the offset enter returns:
