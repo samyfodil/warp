@@ -592,6 +592,11 @@ const (
 	keyOut = 1 << 10
 	// KeyMeta is a key a lazy function's meta defers (FuncFlagLazyMeta): "length", "name".
 	KeyMeta = 1 << 11
+	// KeyX0 is a read whose site stores a data property's value itself: the kernel leaves it in
+	// registers (X0; R14 and R15 on arm64) and returns X0Return bytes past its return. A load right
+	// after a store the kernel addressed through a register restarts Zen 4's pipeline (CALL's of the
+	// method a GETPROP just read).
+	KeyX0 = 1 << 12
 )
 
 // IdentityKinds are the kinds whose values are === exactly when their payloads are equal, and
@@ -1021,6 +1026,7 @@ const (
 	hkKeyOwnBit   = 48 + 9
 	hkKeyOut      = keyOut
 	hkKeyOutBit   = 48 + 10
+	hkKeyX0Bit    = 48 + 12
 	// The function-meta cell's interned tail key names (value.FnMeta*).
 	hkFnMetaPrototype = mem.CellHeaderSize + value.FnMetaKeyPrototype
 	hkFnMetaCaller    = mem.CellHeaderSize + value.FnMetaKeyCaller

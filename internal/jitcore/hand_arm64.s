@@ -1845,6 +1845,7 @@ object:
 	BNE  shproto
 	ADD  R5, R3, R13
 	LDP  (R13), (R14, R15)
+	TBNZ $const_hkKeyX0Bit, R9, inx0
 	SLOTA
 	STP  (R14, R15), (R10)
 	JMP  (R17)
@@ -1940,8 +1941,12 @@ load:
 	CMP  $const_hkKindMissing, R14
 	BEQ  handoff
 	LDP  (R13), (R14, R15)
+	TBNZ $const_hkKeyX0Bit, R9, inx0
 	SLOTA
 	STP  (R14, R15), (R10)
+	JMP  (R17)
+inx0:
+	ADD  $const_hkX0Return, R17
 	JMP  (R17)
 number:
 	UCVTFWD R13, F0
@@ -2336,8 +2341,12 @@ load:
 	CMP  $const_hkKindMissing, R14
 	BEQ  handoff
 	LDP  (R13), (R14, R15)
+	TBNZ $const_hkKeyX0Bit, R9, inx0
 	SLOTA
 	STP  (R14, R15), (R10)
+	JMP  (R17)
+inx0:
+	ADD  $const_hkX0Return, R17
 	JMP  (R17)
 ownext:
 	// An entry past the direct block takes the index too, counted from the direct block's capacity

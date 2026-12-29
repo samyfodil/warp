@@ -1831,6 +1831,8 @@ object:
 	ADDQ R12, CX
 	MOVOU (SI)(CX*1), X0
 	MOVQ X1, CX
+	BTQ  $const_hkKeyX0Bit, CX
+	JCS  inx0
 	SLOTA
 	MOVOU X0, (DI)(R10*1)
 	JMP  R11
@@ -1919,8 +1921,13 @@ load:
 	JEQ  handoff
 	MOVOU (SI)(R10*1), X0
 	MOVQ X1, CX
+	BTQ  $const_hkKeyX0Bit, CX
+	JCS  inx0
 	SLOTA
 	MOVOU X0, (DI)(R10*1)
+	JMP  R11
+inx0:
+	ADDQ $const_hkX0Return, R11
 	JMP  R11
 number:
 	CVTSQ2SD AX, X0
@@ -2341,8 +2348,13 @@ load:
 	JEQ  handoff
 	MOVOU (SI)(R10*1), X0
 	MOVQ X1, CX
+	BTQ  $const_hkKeyX0Bit, CX
+	JCS  inx0
 	SLOTA
 	MOVOU X0, (DI)(R10*1)
+	JMP  R11
+inx0:
+	ADDQ $const_hkX0Return, R11
 	JMP  R11
 ownext:
 	// An entry past the direct block takes the index too, counted from the direct block's capacity
