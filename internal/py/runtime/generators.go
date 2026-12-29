@@ -346,8 +346,9 @@ func (r *Runtime) resumeIn(g, sent Value, thrown error, step *delegateStep, clos
 		if err := r.suspend(g, ref, frame, y, hs); err != nil {
 			return Value{}, false, false, err
 		}
-		if state == genCreated && g.Kind == model.KGen {
-			// Suspended, a generator the collector frees is closed first (_PyGen_Finalize).
+		if state == genCreated && (g.Kind == model.KGen || g.Kind == model.KAsyncGen && !r.agHasFinalizer(g)) {
+			// Suspended, a generator the collector frees is closed first (_PyGen_Finalize); an
+			// async generator with a finalizer hook is on agFinList, which calls that instead.
 			if err := r.weakListAdd(&r.delFinList, g); err != nil {
 				return Value{}, false, false, err
 			}
@@ -544,7 +545,11 @@ func (r *Runtime) genClose(g Value) error {
 		return nil
 	}
 	if err == nil && !done {
-		return raise("RuntimeError", "generator ignored GeneratorExit")
+		return raise("RuntimeError", "%s ignored GeneratorExit", genKindName(g))
+	}
+	if err == nil && g.Kind == model.KAsyncGen {
+		// It returned: gen_close clears a StopIteration, not the StopAsyncIteration this is.
+		return raise("StopAsyncIteration", "")
 	}
 	return err
 }

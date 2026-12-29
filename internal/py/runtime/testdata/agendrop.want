@@ -1,0 +1,20 @@
+finishes
+  finally ran
+  dropped
+catches
+  got GeneratorExit
+  unraisable StopAsyncIteration 
+  dropped
+awaits
+  unraisable RuntimeError async generator ignored GeneratorExit
+  dropped
+yields
+  unraisable RuntimeError async generator ignored GeneratorExit
+  dropped
+plain
+  dropped
+cycle
+  cyclic finally ran
+  collected
+coroutine
+   coroutine ignored GeneratorExit

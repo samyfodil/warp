@@ -744,6 +744,12 @@ func (r *Runtime) runAgFinalizers() {
 	}
 }
 
+// agHasFinalizer is whether async generator g took a finalizer hook at its first iteration.
+func (r *Runtime) agHasFinalizer(g Value) bool {
+	fin := r.field(r.agState(g), agFinalizer)
+	return fin.Kind != model.KNone && fin.Kind != model.KUnbound
+}
+
 // genFinalize is a generator's finalizer (_PyGen_Finalize): a coroutine that never started warns
 // it was never awaited, an async generator goes to its finalizer hook, and the rest are closed,
 // what close raises reported as unraisable.
@@ -756,13 +762,12 @@ func (r *Runtime) genFinalize(g Value) {
 			r.warnUnawaited(g)
 		}
 	}
-	if g.Kind == model.KAsyncGen {
-		if fin := r.field(r.agState(g), agFinalizer); fin.Kind != model.KNone && fin.Kind != model.KUnbound {
-			if _, err := r.call(fin, []Value{g}); err != nil {
-				r.unraisable(fin, err)
-			}
-			return
+	if g.Kind == model.KAsyncGen && r.agHasFinalizer(g) {
+		fin := r.field(r.agState(g), agFinalizer)
+		if _, err := r.call(fin, []Value{g}); err != nil {
+			r.unraisable(fin, err)
 		}
+		return
 	}
 	if err := r.genClose(g); err != nil {
 		r.unraisable(g, err)
