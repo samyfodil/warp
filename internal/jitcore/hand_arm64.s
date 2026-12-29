@@ -334,6 +334,10 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVD R4, 1280(R3)
 	MOVD $·handPyDeathRelease(SB), R4
 	MOVD R4, 1288(R3)
+	MOVD $·handGetIC(SB), R4
+	MOVD R4, 1296(R3)
+	MOVD $·handSetIC(SB), R4
+	MOVD R4, 1304(R3)
 	RET
 
 // SLOTS leaves slot a's address in R10, b's in R11 and c's in R12.
@@ -17753,3 +17757,107 @@ TEXT ·kernelHandoffKernel(SB), NOSPLIT, $0-8
 	MOVD $·handKernelHandoff(SB), R0
 	MOVD R0, ret+0(FP)
 	RET
+
+// handGetIC: hand_amd64.s's. R12 the receiver's ref, R13 the key, R15 the site's entry, R17 where a
+// miss returns; a hit leaves the value in R14 and R15 and returns ICReturn bytes past R17. It uses R3
+// to R7, R11 and R16.
+TEXT ·handGetIC(SB), NOSPLIT|NOFRAME, $0-0
+	ADD   R12, R1, R3
+	MOVWU const_hkObjShape(R3), R6
+	CBZ   R6, miss
+	ADD   R15, R1, R4
+	ICWAY(R4, R6, R5, R7, miss, gic1, gic2, gic3, gicway)
+	TSTW  $const_hkICKindM, R5
+	BNE   past
+	ADD   R5, R3, R3
+	LDP   (R3), (R14, R15)
+	ADD   $const_hkICReturn, R17
+	JMP   (R17)
+past:
+	MOVWU const_hkObjInt(R3), R6
+	CBNZ  R6, miss
+	LSRW  $const_hkICKindS, R5, R6
+	ANDW  $const_hkICIndexM, R5, R5
+	CMPW  $const_hkICProto, R6
+	BEQ   holder
+	// A deep or an absent way holds while the chain epoch is its guard.
+	MOVWU const_hkSweepMirror(R1), R3
+	ADD   R3, R1, R3
+	MOVWU const_hkChainEpoch(R3), R3
+	MOVWU const_hkICGuard(R4), R16
+	CMPW  R3, R16
+	BNE   miss
+	CMPW  $const_hkICAbsent, R6
+	BEQ   absent
+	CMPW  $const_hkICDeep, R6
+	BNE   miss
+	CBZ   R7, miss
+holder:
+	// R7: the holder, R5 the entry's index in it, checked by name and flags.
+	ADD   R7, R1, R3
+	MOVWU const_hkObjFlags(R3), R6
+	TSTW  $const_hkObjNamespace, R6
+	BNE   miss
+	MOVWU const_hkObjInt(R3), R6
+	CBNZ  R6, miss
+	MOVD  $const_hkPropEntry, R6
+	MUL   R6, R5, R5
+	MOVWU const_hkCellSize(R3), R6
+	SUB   $const_hkEntriesStart, R6, R6
+	CMP   R6, R5
+	BHS   miss
+	ADD   R5, R3, R3
+	MOVWU const_hkEntName(R3), R6
+	CMPW  R13, R6
+	BNE   miss
+	MOVWU const_hkEntFlags(R3), R6
+	TSTW  $(const_hkPropAccessor|const_hkPropHidden), R6
+	BNE   miss
+	// A box or the hole is the kernel's.
+	ADD   $const_hkEntValue, R3, R3
+	LDP   (R3), (R14, R15)
+	CMP   $const_hkKindBox, R14
+	BEQ   miss
+	CMP   $const_hkKindMissing, R14
+	BEQ   miss
+	ADD   $const_hkICReturn, R17
+	JMP   (R17)
+absent:
+	MOVD  $const_hkKindUndef, R14
+	MOVD  ZR, R15
+	ADD   $const_hkICReturn, R17
+miss:
+	JMP   (R17)
+
+// handSetIC: hand_amd64.s's. R12 the receiver's ref, R13 the value's slot offset, R15 the site's
+// entry, R17 where a miss returns; a store returns ICReturn bytes past R17. It uses R3 to R7, R14
+// and R16.
+TEXT ·handSetIC(SB), NOSPLIT|NOFRAME, $0-0
+	ADD   R12, R1, R3
+	MOVWU const_hkObjShape(R3), R6
+	CBZ   R6, miss
+	ADD   R15, R1, R4
+	ICWAY(R4, R6, R5, R7, miss, sic1, sic2, sic3, sicway)
+	TSTW  $const_hkICKindM, R5
+	BNE   miss
+	ADD   R5, R3, R4
+	MOVBU (const_hkEntFlags-const_hkEntValue)(R4), R6
+	TSTW  $const_hkPropWritable, R6
+	BEQ   miss
+	ADD   R13, R0, R5
+	LDP   (R5), (R14, R16)
+	CMP   $const_hkKindNull, R14
+	BHI   ref
+	CMP   $const_hkKindString, R14
+	BNE   store
+ref:
+	MOVBU const_hkGCFlags(R3), R6
+	TSTW  $const_hkOld, R6
+	BEQ   store
+	TSTW  $const_hkRemembered, R6
+	BEQ   miss
+store:
+	STP   (R14, R16), (R4)
+	ADD   $const_hkICReturn, R17
+miss:
+	JMP   (R17)

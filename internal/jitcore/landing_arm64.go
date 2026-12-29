@@ -46,3 +46,7 @@ func KernelContCode() []byte {
 	binary.LittleEndian.PutUint64(c[32:], uint64(uintptr(unsafe.Pointer(kernelHandoffKernel()))))
 	return c
 }
+
+// ICReturn is where an IC kernel (HandGetIC, HandSetIC) returns on a hit, relative to its miss: past
+// the B the miss takes.
+const ICReturn = 4
