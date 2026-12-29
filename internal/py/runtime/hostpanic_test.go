@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unsafe"
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/internal/mem"
@@ -16,9 +17,9 @@ var errBoom = errors.New("boom")
 // bookkeeping is what the calls under way keep on the running thread.
 func bookkeeping(r *Runtime) string {
 	t := r.cur
-	return fmt.Sprintf("frames %d sp %d chunks %d args %d kwn %d cells %d cdepth %d tracing %d imports %d genLive %d parked %d jumps %d hostDepth %d zeroFloor %d pend %d flying %d",
+	return fmt.Sprintf("frames %d sp %d chunks %d args %d kwn %d cells %d cdepth %d tracing %d imports %d genLive %d parked %d jumps %d hostDepth %d found %d zeroFloor %d pend %d flying %d",
 		len(r.frames), r.m.ReadUint64(mem.HdrStackSP), len(t.chunks), len(t.args), len(t.kwn), len(r.cells), t.cDepth, t.tracing,
-		len(t.imports), len(r.genLive), len(t.parked), len(r.jumpHS), t.hostDepth, r.zeroFloor, len(r.pend), len(r.flying))
+		len(t.imports), len(r.genLive), len(t.parked), len(r.jumpHS), t.hostDepth, len(t.found), r.zeroFloor, len(r.pend), len(r.flying))
 }
 
 const hostPanicSrc = `
@@ -286,6 +287,7 @@ func hostPanicRT(t *testing.T, opts Options) *Runtime {
 					panic(p)
 				}
 			}()
+			r.Reentered()
 			_, err := r.Eval("<init>", "deep(20)")
 			return err
 		},
@@ -322,12 +324,50 @@ func hostPanicRT(t *testing.T, opts Options) *Runtime {
 				res, err = Bool(true), nil
 			}
 		}()
+		// As the facade does before it enters Python.
+		r.Reentered()
 		if _, err := r.Call(args[0], nil, nil, nil); err != nil {
 			return Value{}, err
 		}
 		return Bool(false), nil
 	})
 	def("state", func([]Value, []string, []Value) (Value, error) { return r.NewStr(bookkeeping(r)) })
+	// staged recovers the panic of a Go function it calls directly, as the facade calls a RawFunc:
+	// the call's arguments are staged, and no Python runs.
+	def("staged", func([]Value, []string, []Value) (res Value, err error) {
+		defer func() {
+			if p := recover(); p != errBoom {
+				panic(p)
+			}
+			res = None
+		}()
+		if _, err := r.EnterHostCall(); err != nil {
+			return Value{}, err
+		}
+		r.CallStage(3)[0] = None
+		panic(errBoom)
+	})
+	// signalled calls a Go function directly while a signal is due, whose handler runs before the
+	// call, and recovers the handler's panic.
+	def("signalled", func([]Value, []string, []Value) (res Value, err error) {
+		r.Signal(2)
+		r.setDrop(true)
+		defer r.setDrop(false)
+		defer func() {
+			if p := recover(); p != nil {
+				if p != errBoom {
+					panic(p)
+				}
+				res = Bool(true)
+			}
+		}()
+		m, err := r.EnterHostCall()
+		if err != nil {
+			return Value{}, err
+		}
+		r.EndHostCall(m)
+		return Bool(false), nil
+	})
 	if err := r.Exec("defs.py", hostPanicSrc); err != nil {
 		t.Fatal(err)
 	}
@@ -494,6 +534,48 @@ func (r *Runtime) mustMain(t *testing.T) Value {
 		t.Fatal(err)
 	}
 	return m
+}
+
+// A Go function that recovers the panic of a direct call that entered no Python, or none but what
+// came before the call, gets the thread back.
+func TestDirectCallPanicRecovered(t *testing.T) {
+	hostPanicModes(t, func(t *testing.T, r *Runtime) {
+		var idle string
+		facade(t, r, func() error { idle = bookkeeping(r); return nil })
+		facade(t, r, func() error {
+			staged, err := r.getAttr(r.mustMain(t), "staged")
+			if err != nil {
+				return err
+			}
+			// As the facade's direct call, around which nothing truncates the argument stack.
+			m, err := r.EnterHostCall()
+			if err != nil {
+				return err
+			}
+			fn := r.hostFn(unsafe.Pointer(unsafe.SliceData(r.m.Bytes())), staged)
+			if _, err := fn(nil, nil, nil); err != nil {
+				return err
+			}
+			r.EndHostCall(m)
+			if got := bookkeeping(r); got != idle {
+				t.Errorf("staged: %s -> %s", idle, got)
+			}
+			return nil
+		})
+		facade(t, r, func() error {
+			return r.Exec("s.py", `
+import signal
+signal.signal(signal.SIGINT, lambda *a: deep(20))
+def caller():
+    before = state()
+    assert signalled(), "no panic"
+    assert state() == before, "%s -> %s" % (before, state())
+    return sys._getframe().f_code.co_name
+assert caller() == "caller"
+`)
+		})
+		checkCounts(t, r, "direct")
+	})
 }
 
 // An embedding module's init is the embedding's Go code, as a host function's body is.

@@ -119,14 +119,21 @@ func TestPanicLeavesOutermostCallPy(t *testing.T) {
 		}
 		guard, _ := rt.Eval("guard")
 		boom, _ := rt.Eval("boom")
+		booms, _ := rt.Eval("lambda: boom()")
+		// through calls its argument and recovers nothing.
+		through, err := rt.NewFunc("through", func(args []Value, _ map[string]Value) (Value, error) { return args[0].Call() })
+		if err != nil {
+			t.Fatal(err)
+		}
 		for i := range 10 {
 			for what, call := range map[string]func(){
 				"Exec":    func() { rt.Exec("p.py", "deep(150)") },
 				"Call":    func() { deep.Call(n) },
 				"CallAny": func() { deep.CallAny(150, "x", []int{1}) },
 				// Go calling Go functions, no Python around them.
-				"direct": func() { boom.Call(deep) },
-				"nested": func() { guard.Call(boom) },
+				"direct":  func() { boom.Call(deep) },
+				"nested":  func() { guard.Call(boom) },
+				"through": func() { through.Call(booms) },
 			} {
 				if got := recovered(call); got != (what != "nested") {
 					t.Fatalf("%s %s %d: panicked %v", mode, what, i, got)
@@ -137,6 +144,17 @@ func TestPanicLeavesOutermostCallPy(t *testing.T) {
 			}
 		}
 		checkAfter(t, rt, mode)
+		// What the calls the panics left had recorded is gone with them: a later recovery takes the
+		// lowest record at its depth.
+		if err := rt.Exec("after.py", `
+def caller():
+    guard(lambda: deep(150))
+    return where()
+w = caller()
+assert w == 'caller', 'after guard, the caller frame is ' + w
+`); err != nil {
+			t.Errorf("%s: %v", mode, err)
+		}
 	}
 }
 
@@ -323,5 +341,135 @@ w = caller()
 assert w == 'caller', 'after guard, the caller frame is ' + w
 `); err != nil {
 		t.Error(err)
+	}
+}
+
+// TestHostRecoversEveryEntryPy: a Go function recovers a panic out of the one way it entered Python,
+// which alone records what its call found.
+func TestHostRecoversEveryEntryPy(t *testing.T) {
+	const src = `
+import signal
+class Deep:
+    def __str__(self): deep(150)
+    __repr__ = __len__ = __bool__ = __iter__ = __hash__ = __str__
+    def __getitem__(self, k): deep(150)
+    def __setitem__(self, k, v): deep(150)
+    def __delitem__(self, k): deep(150)
+    def __getattr__(self, name): deep(150)
+    def __setattr__(self, name, v): deep(150)
+    def __delattr__(self, name): deep(150)
+class BadError(Exception):
+    def __str__(self): deep(150)
+d = Deep()
+bad = BadError()
+def down(*a, **k): deep(150)
+def nest(): calls()
+`
+	for mode, opts := range panicModes() {
+		var rt *Runtime
+		var key Value
+		recovering := func(f func()) { recovered(f) }
+		opts = append(opts, WithModule("recovering", func(m *Module) error {
+			recovering(func() { m.Set("d", map[any]any{key: 1}) })
+			return nil
+		}))
+		rt = panicRT(t, opts...)
+		if err := rt.Exec("e.py", src); err != nil {
+			t.Fatal(err)
+		}
+		get := func(name string) Value {
+			v, err := rt.Eval(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return v
+		}
+		d, down, bad, sorted, nest := get("d"), get("down"), get("bad"), get("sorted"), get("nest")
+		key = d
+		newFunc := func(name string, fn Func) Value {
+			f, err := rt.NewFunc(name, fn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return f
+		}
+		// Go functions that do not recover, called directly: a Python entry, and errors whose str() is one.
+		calls := newFunc("calls", func([]Value, map[string]Value) (Value, error) { return down.Call() })
+		if err := rt.Set("calls", calls); err != nil {
+			t.Fatal(err)
+		}
+		raises := newFunc("raises", func([]Value, map[string]Value) (Value, error) {
+			return Value{}, &Exception{Value: bad}
+		})
+		rawRaises, err := rt.NewRawFunc("rawraises", func(RawCall) (Raw, error) {
+			return Raw{}, &Exception{Value: bad}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries := map[string]func(){
+			"Call":             func() { down.Call() },
+			"Call a builtin":   func() { sorted.Call(d) },
+			"CallAny":          func() { down.CallAny() },
+			"CallAny builtin":  func() { sorted.CallAny(d) },
+			"CallKw":           func() { sorted.CallKw([]any{d}, map[string]any{"reverse": true}) },
+			"CallMethod":       func() { d.CallMethod("m") },
+			"Exec":             func() { rt.Exec("x.py", "deep(150)") },
+			"Eval":             func() { rt.Eval("deep(150)") },
+			"Str":              func() { d.Str() },
+			"Repr":             func() { d.Repr() },
+			"Len":              func() { d.Len() },
+			"Bool":             func() { d.Bool() },
+			"Iterate":          func() { d.Iterate() },
+			"GetItem":          func() { d.GetItem(1) },
+			"SetItem":          func() { d.SetItem(1, 2) },
+			"DelItem":          func() { d.DelItem(1) },
+			"GetAttr":          func() { d.GetAttr("a") },
+			"SetAttr":          func() { d.SetAttr("a", 1) },
+			"DelAttr":          func() { d.DelAttr("a") },
+			"direct, Python":   func() { calls.Call() },
+			"direct, error":    func() { raises.Call() },
+			"direct, rawerror": func() { rawRaises.Call() },
+			// Two calls record, and the panic skips the ends of both.
+			"nested": func() { nest.Call() },
+		}
+		for name, entry := range entries {
+			f := newFunc("via", func([]Value, map[string]Value) (Value, error) {
+				if !recovered(entry) {
+					t.Errorf("%s %s: no panic", mode, name)
+				}
+				return Value{}, nil
+			})
+			if err := rt.Set("via", f); err != nil {
+				t.Fatal(err)
+			}
+			if err := rt.Exec("v.py", `
+def caller():
+    for i in range(3):
+        via()
+    return where()
+w = caller()
+assert w == 'caller', 'after via, the caller frame is ' + w
+`); err != nil {
+				t.Errorf("%s %s: %v", mode, name, err)
+			}
+			checkAfter(t, rt, mode+" "+name)
+			if t.Failed() {
+				t.Fatalf("%s %s failed", mode, name)
+			}
+		}
+		if err := rt.Exec("m.py", `
+def caller():
+    import recovering
+    return where()
+w = caller()
+assert w == 'caller', 'after the import, the caller frame is ' + w
+`); err != nil {
+			t.Errorf("%s Module.Set: %v", mode, err)
+		}
+		checkAfter(t, rt, mode+" Module.Set")
+		if t.Failed() {
+			t.FailNow()
+		}
 	}
 }

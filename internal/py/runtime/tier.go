@@ -551,10 +551,9 @@ func (r *Runtime) goCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool
 		return base, false
 	}
 	r.frames[len(r.frames)-1].pc = int(load.HandoffPC(code))
-	var h HostMark
-	r.markHost(&h)
+	pend, h := len(r.pend), r.markHost()
 	v, err := fn((*[1 << 16]Value)(unsafe.Add(base, at+mem.SlotSize))[:c:c], nil, nil)
-	r.hostReturned(&h)
+	r.hostReturned(h)
 	base = unsafe.Pointer(unsafe.SliceData(m.Bytes()))
 	*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = cur
 	*(*uint64)(unsafe.Add(base, mem.HdrPyDepth)) = dw
@@ -574,7 +573,7 @@ func (r *Runtime) goCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool
 	if len(r.roots) != h.roots {
 		r.dropRoots(h.roots)
 	}
-	if err != nil || len(r.pend) != int(h.pend) || len(r.zero) > r.zeroKept || r.zeroDue || m.Attention()>>32 != 0 && r.switchOrGCDue() {
+	if err != nil || len(r.pend) != pend || len(r.zero) > r.zeroKept || r.zeroDue || m.Attention()>>32 != 0 && r.switchOrGCDue() {
 		r.hostDone, r.hostErr = true, err
 		return base, false
 	}

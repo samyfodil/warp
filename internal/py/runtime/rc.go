@@ -387,7 +387,7 @@ func (r *Runtime) deathPointWith(err error) {
 	r.landed(pe)
 }
 
-// flight is an exception Go code holds on thread t, depth host calls in.
+// flight is an exception Go code holds on thread t, whose hostDepth was depth.
 type flight struct {
 	pe    *PyError
 	t     *pyThread

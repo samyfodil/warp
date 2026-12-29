@@ -513,7 +513,7 @@ type Runtime struct {
 	pinFree      []int
 	hostFuncs    []hostFunc
 	hostFuncFree []int
-	// entrySP is the stack's top when the facade call under way started (Enter).
+	// entrySP is the main thread's stack top with no call under way, where unwindIdle puts it back.
 	entrySP mem.Ref
 	// xmlParsers are the Go side of pyexpat's parsers, by the id their records hold
 	// (pyexpatmod.go); xmlParserID numbers them.

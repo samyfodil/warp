@@ -133,7 +133,7 @@ func (v Value) CallKw(args []any, kwargs map[string]any) (Value, error) {
 	if rt == nil {
 		return Value{}, errors.New("python: None has no runtime")
 	}
-	outer, err := rt.enter()
+	outer, err := rt.enterCall()
 	if err != nil {
 		return Value{}, err
 	}
@@ -148,6 +148,10 @@ func (v Value) CallKw(args []any, kwargs map[string]any) (Value, error) {
 				return rt.callDirect(body, in)
 			}
 		}
+	}
+	// Converting an argument may run Python too.
+	rt.r.Reentered()
+	if len(kwargs) == 0 {
 		if st := rt.r.CallStage(len(args)); st != nil {
 			for i, a := range args {
 				pa, err := rt.toPy(a)
@@ -194,12 +198,13 @@ func (v Value) Call(args ...Value) (Value, error) {
 	if rt == nil {
 		return Value{}, errors.New("python: None has no runtime")
 	}
-	outer, err := rt.enter()
+	outer, err := rt.enterCall()
 	if err != nil {
 		return Value{}, err
 	}
 	defer rt.leave(outer)
 	if p := rt.r.EntryArgs(v.v, len(args)); p != nil && rt.put(p, args) {
+		rt.r.Reentered()
 		out, ok, err := rt.r.CallEntry(v.v, len(args))
 		if !ok {
 			out, err = rt.r.CallDeclined(v.v, len(args))
@@ -249,8 +254,7 @@ func (rt *Runtime) own(args []Value) bool {
 // runtime's call of it does around the body (EnterHostCall, EndHostCall), with the body run here and
 // the arguments handed over as they are, not made the runtime's values and Values again.
 func (rt *Runtime) callDirect(body any, args []Value) (Value, error) {
-	var mark pyrt.HostMark
-	err := rt.r.EnterHostCall(&mark)
+	mark, err := rt.r.EnterHostCall()
 	if err != nil {
 		return Value{}, rt.convertErr(err)
 	}
@@ -269,6 +273,8 @@ func (rt *Runtime) callDirect(body any, args []Value) (Value, error) {
 		clear(rt.args[base:])
 		rt.args = rt.args[:base]
 		if err != nil {
+			// The exception's str() is Python.
+			rt.r.Reentered()
 			out, err = Value{}, rt.convertErr(rt.raise(err))
 		} else if out.rt == nil {
 			out = Value{rt: rt, v: pyrt.None}
@@ -292,17 +298,21 @@ func (rt *Runtime) callDirect(body any, args []Value) (Value, error) {
 			rt.r.DropStage(len(args))
 		}
 		if ferr != nil {
+			rt.r.Reentered()
 			err = rt.convertErr(rt.raise(ferr))
 		} else {
 			out = rt.wrap(x.val())
 		}
 	}
-	rt.r.EndHostCall(&mark)
+	if !rt.r.EndedClean(mark) {
+		rt.r.EndHostCall(mark)
+	}
 	return out, err
 }
 
 // entered is Call's call in machine code, for CallKw, with the n arguments EntryArgs had written.
 func (rt *Runtime) entered(fn pyrt.Value, n int) (Value, error) {
+	rt.r.Reentered()
 	out, ok, err := rt.r.CallEntry(fn, n)
 	if !ok {
 		out, err = rt.r.CallDeclined(fn, n)
@@ -315,6 +325,7 @@ func (rt *Runtime) entered(fn pyrt.Value, n int) (Value, error) {
 
 // callValues is Call in the interpreter's way, each argument of another runtime converted.
 func (rt *Runtime) callValues(fn pyrt.Value, args []Value) (Value, error) {
+	rt.r.Reentered()
 	st := rt.r.CallStage(len(args))
 	staged := st != nil
 	if !staged {
@@ -932,6 +943,8 @@ type Module struct {
 
 // Set binds name in the module to x, converted as ToValue does.
 func (m *Module) Set(name string, x any) error {
+	// A dict of x's hashes its keys, which is Python.
+	m.rt.r.Reentered()
 	v, err := m.rt.toPy(x)
 	if err != nil {
 		return err
