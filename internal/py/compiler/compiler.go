@@ -591,6 +591,7 @@ func (u *unit) compileGenExp(g *parser.GeneratorExp, parent *fc) *fc {
 func (u *unit) compileLambda(l *parser.Lambda, parent *fc) *fc {
 	f := u.newFunc(parent.nestedName("<lambda>"), l.Args, nil, u.scopes[l])
 	f.u.art.Funcs[f.fi].Upvalues = parent.upvalues(f)
+	f.u.art.PyFuncs[f.fi].FirstLine = uint32(l.At)
 	f.prologue()
 	f.ret(l.Body)
 	f.finish()
