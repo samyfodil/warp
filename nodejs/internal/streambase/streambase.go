@@ -932,25 +932,8 @@ func (st *Stream) Close(cb js.Value) error {
 	if st.closing {
 		return nil
 	}
-	st.closing = true
-	st.reading = false
-	if st.watcher != nil {
-		st.watcher.Stop()
-	}
-	if st.Hooks.Closed != nil {
-		st.Hooks.Closed()
-	}
-	if st.file != nil {
-		if err := st.file.close(); err != nil {
-			return err
-		}
-	}
-	st.closeQueued()
-	if st.fd >= 0 {
-		if err := st.fdio.Close(st.fd); err != nil {
-			return err
-		}
-		st.fd = -1
+	if err := st.release(0); err != nil {
+		return err
 	}
 	// Writes still queued are cancelled (uv__stream_destroy reports UV_ECANCELED).
 	pending := st.writes
@@ -970,6 +953,39 @@ func (st *Stream) Close(cb js.Value) error {
 	st.Loop.Closing(func() error { return st.R.HandleScope(func() error { return st.closed(pending, shutdown) }) })
 	st.syncRef()
 	return nil
+}
+
+// release is Close's descriptor half; a descriptor below lowest is left open.
+func (st *Stream) release(lowest int) error {
+	st.closing = true
+	st.reading = false
+	if st.watcher != nil {
+		st.watcher.Stop()
+	}
+	if st.Hooks.Closed != nil {
+		st.Hooks.Closed()
+	}
+	if st.file != nil {
+		if err := st.file.close(); err != nil {
+			return err
+		}
+	}
+	st.closeQueued()
+	if st.fd >= lowest {
+		if err := st.fdio.Close(st.fd); err != nil {
+			return err
+		}
+	}
+	st.fd = -1
+	return nil
+}
+
+// Release closes a handle still open when its environment is freed, running no JS: what is queued
+// on it is dropped. The standard streams' descriptors stay open, as uv_close leaves them.
+func (st *Stream) Release() {
+	if !st.closing {
+		st.release(3) // the environment is gone: nothing to report a failure to
+	}
 }
 
 // oncloseKey is the handle_onclose symbol, the key Close keeps the close callback under.
