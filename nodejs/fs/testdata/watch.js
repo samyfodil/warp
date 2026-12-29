@@ -31,18 +31,20 @@ const quiet = 300;
 const darwin = process.platform === 'darwin';
 const armed = (w) => sleep(100).then(() => w);
 
-// collect runs action and gathers w's change events until none came for quiet ms.
-async function collect(w, action) {
+// collect runs action and gathers w's change events until none came for quiet ms; given only, it
+// keeps just the events of that type.
+async function collect(w, action, only) {
   const seen = new Set();
   let last = Date.now();
   const on = (type, name) => {
+    last = Date.now();
+    if (only && type !== only) return;
     const n = Buffer.isBuffer(name) ? `<buffer ${name.toString()}>` : name;
     if (!darwin) {
       seen.add(`${type}:${n}`);
     } else if (n !== path.basename(dir)) {
       seen.add(n);
     }
-    last = Date.now();
   };
   w.on('change', on);
   action();
@@ -94,7 +96,8 @@ async function collect(w, action) {
   await armed(w);
   print('create', await collect(w, () => fs.writeFileSync(f, 'abc')));
   print('append', await collect(w, () => fs.appendFileSync(f, 'def')));
-  print('rename', await collect(w, () => fs.renameSync(f, path.join(dir, 'b.txt'))));
+  // NTFS at times also reports the renamed entry as changed.
+  print('rename', await collect(w, () => fs.renameSync(f, path.join(dir, 'b.txt')), process.platform === 'win32' && 'rename'));
   print('unlink', await collect(w, () => fs.unlinkSync(path.join(dir, 'b.txt'))));
   print('mkdir', await collect(w, () => fs.mkdirSync(path.join(dir, 'sub'))));
   print('nested', await collect(w, () => fs.writeFileSync(path.join(dir, 'sub', 'x'), 'x')));

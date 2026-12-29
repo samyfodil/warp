@@ -141,7 +141,11 @@ fromWorker().then(() => {
     a.generateKeys();
     return a.computeSecret(a.getPublicKey()).length;
   });
-  show('getDiffieHellman', () => crypto.getDiffieHellman('modp1').generateKeys().length);
+  show('getDiffieHellman', () => {
+    const dh = crypto.getDiffieHellman('modp1');
+    const key = dh.generateKeys(); // unpadded: now and then shorter than the prime
+    return [dh.getPrime().length, key.length <= 96, key.equals(dh.getPublicKey())];
+  });
   show('randomBytes', () => crypto.randomBytes(4).length);
   show('randomUUID', () => crypto.randomUUID().length);
   show('randomInt', () => typeof crypto.randomInt(10));

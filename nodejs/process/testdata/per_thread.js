@@ -32,7 +32,7 @@ const t = (label, f, n) => {
   try {
     print(label, '->', show(f()));
   } catch (e) {
-    print(label, 'threw', e?.name, e?.code, e?.message);
+    print(label, 'threw', e?.name, e?.code, typeof e?.message === 'string' ? e.message.replace(/[A-Z]:\\/g, '<drive>\\') : e?.message);
     print('  ', frames(e?.stack, n));
   }
 };
