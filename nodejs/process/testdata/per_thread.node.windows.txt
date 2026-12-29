@@ -317,7 +317,7 @@ process.kill signal threw TypeError ERR_UNKNOWN_SIGNAL Unknown signal: SIGNOPE
    process.kill (node:internal/process/per_thread:272:15) | <file>:341:40
 process.execve threw TypeError ERR_FEATURE_UNAVAILABLE_ON_PLATFORM The feature process.execve is unavailable on the current platform, which is being used to run Node.js
    process.execve (node:internal/process/per_thread:290:13) | <file>:342:35
-process.loadEnvFile threw Error ENOENT ENOENT: no such file or directory, open 'D:\nonexistent\.env'
+process.loadEnvFile threw Error ENOENT ENOENT: no such file or directory, open '<drive>\nonexistent\.env'
    process.loadEnvFile (node:internal/process/per_thread:362:7) | <file>:343:40
 process.hrtime threw RangeError ERR_OUT_OF_RANGE The value of "time" is out of range. It must be 2. Received 1
    process.hrtime (node:internal/process/per_thread:84:13) | <file>:344:35
