@@ -96,7 +96,7 @@ func (b *TemplateBuf) PyYieldTemplate(a, v, c uint16, pc uint32, numRegs uint16,
 	t.a.emit32(0x35000000 | 9) // cbnz w9: a frame machine code pushed
 	t.returned()
 	t.a.patchCbz(nested, len(t.a.buf))
-	if park && c == 0 {
+	if park && c&bytecode.PyYieldWrapped == 0 {
 		t.pyPark(a, v, pc, numRegs)
 	}
 	t.handoff()

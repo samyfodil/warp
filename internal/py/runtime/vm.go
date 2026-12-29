@@ -610,7 +610,10 @@ type activeFrame struct {
 	lastLine     int
 	runPC        int
 	jumping      bool
-	jumpPC       int
+	// handlerFrom is the instruction that entered the last handler this activation ran, which a
+	// cleanup handler's re-raise leaves the frame at (CPython's lasti, RERAISE's oparg).
+	handlerFrom int32
+	jumpPC      int
 	// lazyTB counts the lazy tracebacks (lazytb.go) waiting on this activation.
 	lazyTB int
 }
@@ -1955,6 +1958,7 @@ func (r *Runtime) resumeMarked(fi int, frame mem.Ref, pc int, handlers *[]handle
 		}
 		h := hs[len(hs)-1]
 		hs = hs[:len(hs)-1]
+		r.frames[top].handlerFrom = int32(r.frames[top].pc)
 		r.set(frame, int(h.reg), exc)
 		// The handler's register now holds the exception and its traceback; what the instruction that
 		// raised held, and what unwinding and building them held, is garbage once it is there, as
@@ -2613,7 +2617,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				}
 			}
 			if b != 0 {
-				r.leaveAtRaise(top, v)
+				r.frames[top].pc = int(r.frames[top].handlerFrom)
 			}
 			return Value{}, r.reraise(v)
 		case bytecode.OpPyAssertFail:
@@ -2792,7 +2796,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 			r.set(frame, int(a), v)
 		case bytecode.OpPyYield:
-			y := yieldSignal{v: r.get(frame, int(b)), pc: pc, wrapped: c == 1}
+			y := yieldSignal{v: r.get(frame, int(b)), pc: pc, wrapped: c&bytecode.PyYieldWrapped != 0}
 			if nat != nil && nat.native[at] && len(*hs) == 0 && r.tracers == 0 && pf.Generator && !pf.Coroutine {
 				// Its template parks the frame so too: machine code can resume it there.
 				y.native, y.dst = uint32(nat.offs[pc]), a
@@ -2911,6 +2915,9 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				return Value{}, err
 			}
 			r.set(frame, int(a), v)
+			// The await may suspend, so OpPyReraise finds the handler's entry in the register
+			// after the exception's.
+			r.set(frame, int(c)+1, Int(int64(r.frames[top].handlerFrom)))
 		case bytecode.OpPyIntrinsic:
 			in := bytecode.PyIntrinsics[c]
 			args := make([]Value, in.Argc)
@@ -2946,7 +2953,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				return Value{}, err
 			}
 			if !suppress {
-				r.leaveAtRaise(top, r.get(frame, int(b)))
+				r.frames[top].pc = int(int64(r.get(frame, int(b)+1).Payload))
 				return Value{}, r.reraise(r.get(frame, int(b)))
 			}
 		case bytecode.OpPyImport:
@@ -3060,7 +3067,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 				return Value{}, err
 			}
 			if !suppress {
-				r.leaveAtRaise(top, exc)
+				r.frames[top].pc = int(r.frames[top].handlerFrom)
 				return Value{}, r.reraise(exc)
 			}
 		case bytecode.OpPyDictMerge:

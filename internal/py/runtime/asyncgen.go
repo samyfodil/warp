@@ -9,7 +9,7 @@ import (
 // Async generators are docs/56 §7.47, after CPython's genobject.c. An async generator is the
 // generator layout under kind KAsyncGen, its flags (running_async, closed, hooks_inited) and the
 // finalizer the asyncgen hooks gave it in a RecAGen record under a private entry. Its yields are
-// wrapped (OpPyYield C=1), so the awaitables its methods return can tell a yield, which completes
+// wrapped (PyYieldWrapped), so the awaitables its methods return can tell a yield, which completes
 // the step with StopIteration(value), from the suspension of an await, which they hand out to
 // whatever drives them. __anext__ and asend() return an async_generator_asend, athrow() and
 // aclose() an async_generator_athrow, both KAGenAwait records.
@@ -744,6 +744,12 @@ func (r *Runtime) runAgFinalizers() {
 	}
 }
 
+// agHasFinalizer is whether async generator g took a finalizer hook at its first iteration.
+func (r *Runtime) agHasFinalizer(g Value) bool {
+	fin := r.field(r.agState(g), agFinalizer)
+	return fin.Kind != model.KNone && fin.Kind != model.KUnbound
+}
+
 // genFinalize is a generator's finalizer (_PyGen_Finalize): a coroutine that never started warns
 // it was never awaited, an async generator goes to its finalizer hook, and the rest are closed,
 // what close raises reported as unraisable.
@@ -756,13 +762,12 @@ func (r *Runtime) genFinalize(g Value) {
 			r.warnUnawaited(g)
 		}
 	}
-	if g.Kind == model.KAsyncGen {
-		if fin := r.field(r.agState(g), agFinalizer); fin.Kind != model.KNone && fin.Kind != model.KUnbound {
-			if _, err := r.call(fin, []Value{g}); err != nil {
-				r.unraisable(fin, err)
-			}
-			return
+	if g.Kind == model.KAsyncGen && r.agHasFinalizer(g) {
+		fin := r.field(r.agState(g), agFinalizer)
+		if _, err := r.call(fin, []Value{g}); err != nil {
+			r.unraisable(fin, err)
 		}
+		return
 	}
 	if err := r.genClose(g); err != nil {
 		r.unraisable(g, err)

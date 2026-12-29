@@ -304,22 +304,6 @@ func (r *Runtime) emptyCodeLine(c Value) (int, bool) {
 
 // reraise is the error that raises exc again as it was (a bare raise, an exception __exit__ did
 // not suppress): the frame doing it is not recorded a second time.
-// leaveAtRaise is RERAISE's oparg: a with statement's exit re-raising exc leaves frame top at the
-// instruction that raised it, where exc's traceback has the frame, so its f_lineno is that line, as a
-// finally's re-raise leaves it where it re-raises.
-func (r *Runtime) leaveAtRaise(top int, exc Value) {
-	tb := r.excField(mem.Ref(exc.Payload), excTracebackF)
-	if !isInstance(tb) {
-		return
-	}
-	if f, err := r.getAttr(tb, "tb_frame"); err != nil || f != r.frames[top].fobj {
-		return
-	}
-	if l, err := r.getAttr(tb, "tb_lasti"); err == nil && l.Kind == model.KInt && int64(l.Payload) >= 0 {
-		r.frames[top].pc = int(l.Payload) / 2
-	}
-}
-
 func (r *Runtime) reraise(exc Value) error {
 	e := r.excError(exc)
 	// A re-raise leaves the exception's context as it is.

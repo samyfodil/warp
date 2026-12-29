@@ -1,0 +1,159 @@
+traced True
+t_named
+    call 0
+    exception 2
+    return 5
+  left t_named tb 2 frame 5
+t_bare
+    call 0
+    exception 2
+    return 5
+  left t_bare tb 2 frame 5
+t_nested
+    call 0
+    exception 2
+    exception 5
+    return 8
+  left t_nested tb 5 frame 8
+t_nested_outer
+    call 0
+    exception 2
+    exception 5
+    return 8
+  left t_nested_outer tb 2 frame 8
+t_nomatch
+    call 0
+    exception 2
+    return 5
+  left t_nomatch tb 2 frame 5
+t_nomatch_in_named
+    call 0
+    exception 2
+    return 6
+  left t_nomatch_in_named tb 2 frame 6
+t_call
+    call 0
+    exception 2
+    exception 5
+    return 5
+  left t_call tb 5 frame 5
+t_finally
+    call 0
+    exception 2
+    return 7
+  left t_finally tb 2 frame 7
+t_with_bare
+    call 0
+    exception 2
+    return 6
+  left t_with_bare tb 2 frame 6
+t_with_named
+    call 0
+    exception 2
+    return 6
+  left t_with_named tb 2 frame 6
+t_with_old
+    call 0
+    exception 2
+    exception 7
+    return 7
+  left t_with_old tb 7 frame 7
+  left t_with_old tb 2 frame 7
+t_two_with
+    call 0
+    exception 2
+    return 5
+  left t_two_with tb 2 frame 5
+t_except_star_nomatch
+    call 0
+    exception 2
+    return None
+  left t_except_star_nomatch tb 2 frame None
+t_gen
+    call 0
+    exception 2
+    return 4
+    call 4
+    return 5
+  left t_gen tb 2 frame 5
+t_caught_outer
+    call 0
+    exception 3
+    return 8
+t_awith
+    call 0
+    exception 2
+    return 4
+    call 4
+    exception 4
+    return 4
+    call 4
+    exception 4
+    return 6
+  left t_awith tb 2 frame 6
+t_awith_named
+    call 0
+    exception 2
+    return 4
+    call 4
+    exception 4
+    return 5
+    call 5
+    exception 5
+    return 4
+    call 4
+    exception 4
+    return 6
+  left t_awith_named tb 2 frame 6
+t_awith_nested
+    call 0
+    exception 2
+    return 4
+    call 4
+    exception 4
+    return 4
+    call 4
+    exception 4
+    return 4
+    call 4
+    exception 4
+    return 4
+    call 4
+    exception 4
+    return 5
+  left t_awith_nested tb 2 frame 5
+traced False
+t_named
+  left t_named tb 2 frame 5
+t_bare
+  left t_bare tb 2 frame 5
+t_nested
+  left t_nested tb 5 frame 8
+t_nested_outer
+  left t_nested_outer tb 2 frame 8
+t_nomatch
+  left t_nomatch tb 2 frame 5
+t_nomatch_in_named
+  left t_nomatch_in_named tb 2 frame 6
+t_call
+  left t_call tb 5 frame 5
+t_finally
+  left t_finally tb 2 frame 7
+t_with_bare
+  left t_with_bare tb 2 frame 6
+t_with_named
+  left t_with_named tb 2 frame 6
+t_with_old
+  left t_with_old tb 7 frame 7
+  left t_with_old tb 2 frame 7
+t_two_with
+  left t_two_with tb 2 frame 5
+t_gen
+  left t_gen tb 2 frame 5
+t_caught_outer
+t_awith
+  left t_awith tb 2 frame 6
+t_awith_named
+  left t_awith_named tb 2 frame 6
+t_awith_nested
+  left t_awith_nested tb 2 frame 5

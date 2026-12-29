@@ -1,0 +1,348 @@
+close
+t_plain
+     call t_plain 0
+     return t_plain 1
+t_after_try
+     call t_after_try 0
+     return t_after_try 5
+t_else
+     call t_else 0
+     return t_else 6
+t_finally_normal
+     call t_finally_normal 0
+     return t_finally_normal 4
+t_after_with
+     call t_after_with 0
+    exit None
+     return t_after_with 3
+t_loop
+     call t_loop 0
+     return t_loop 3
+t_return_finally
+     call t_return_finally 0
+     return t_return_finally 4
+t_return_except_finally
+     call t_return_except_finally 0
+     exception t_return_except_finally 3
+     return t_return_except_finally 7
+t_return_named_finally
+     call t_return_named_finally 0
+     exception t_return_named_finally 3
+     return t_return_named_finally 7
+t_break_except_finally
+     call t_break_except_finally 0
+     exception t_break_except_finally 3
+     return t_break_except_finally 9
+t_return_inner_finally
+     call t_return_inner_finally 0
+     exception t_return_inner_finally 2
+     return t_return_inner_finally 7
+     call t_return_inner_finally 7
+     exception t_return_inner_finally 7
+     return t_return_inner_finally 7
+t_return_with_finally
+     call t_return_with_finally 0
+    exit None
+     return t_return_with_finally 5
+t_try
+     call t_try 0
+     return t_try 2
+     call t_try 2
+     exception t_try 2
+    finally ran
+     return t_try 4
+t_try_except
+     call t_try_except 0
+     return t_try_except 2
+     call t_try_except 2
+     exception t_try_except 2
+     return t_try_except 3
+t_except
+     call t_except 0
+     exception t_except 2
+     return t_except 4
+     call t_except 4
+     exception t_except 4
+     return t_except 4
+t_except_named
+     call t_except_named 0
+     exception t_except_named 2
+     return t_except_named 4
+     call t_except_named 4
+     exception t_except_named 4
+     return t_except_named 4
+t_except_star
+     call t_except_star 0
+     exception t_except_star 2
+     return t_except_star 4
+     call t_except_star 4
+     exception t_except_star 4
+     return t_except_star None
+t_finally_exc
+     call t_finally_exc 0
+     exception t_finally_exc 2
+     return t_finally_exc 4
+     call t_finally_exc 4
+     exception t_finally_exc 4
+     return t_finally_exc 4
+t_else_finally
+     call t_else_finally 0
+     return t_else_finally 6
+     call t_else_finally 6
+     exception t_else_finally 6
+    finally ran
+     return t_else_finally 8
+t_with
+     call t_with 0
+     return t_with 2
+     call t_with 2
+     exception t_with 2
+    exit GeneratorExit
+     return t_with 2
+t_with_after_suppressed
+     call t_with_after_suppressed 0
+     exception t_with_after_suppressed 6
+     return t_with_after_suppressed 8
+     call t_with_after_suppressed 8
+     exception t_with_after_suppressed 8
+    exit GeneratorExit
+     return t_with_after_suppressed 8
+t_genexit
+     call t_genexit 0
+     return t_genexit 2
+     call t_genexit 2
+     exception t_genexit 2
+    got GeneratorExit
+     return t_genexit 4
+t_ignore
+     call t_ignore 0
+     return t_ignore 2
+     call t_ignore 2
+     exception t_ignore 2
+     return t_ignore 4
+    RuntimeError generator ignored GeneratorExit
+     call t_ignore 4
+     exception t_ignore 4
+     return t_ignore 4
+t_yf_iter
+     call t_yf_iter 0
+     return t_yf_iter 1
+     call t_yf_iter 1
+     exception t_yf_iter 1
+     return t_yf_iter 1
+t_yf_plain
+     call t_yf_plain 0
+     call sub_plain 0
+     return sub_plain 1
+     return t_yf_plain 1
+     call t_yf_plain 1
+     exception t_yf_plain 1
+     return t_yf_plain 1
+t_yf_try
+     call t_yf_try 0
+     call sub_try 0
+     return sub_try 2
+     return t_yf_try 1
+     call sub_try 2
+     exception sub_try 2
+    sub finally
+     return sub_try 4
+     call t_yf_try 1
+     exception t_yf_try 1
+     return t_yf_try 1
+t_lambda
+     call t_lambda 0
+     call <lambda> 0
+     return <lambda> 0
+     call <lambda> 0
+     exception <lambda> 0
+     return <lambda> 0
+     return t_lambda 4
+drop
+t_plain
+     call t_plain 0
+     return t_plain 1
+t_after_try
+     call t_after_try 0
+     return t_after_try 5
+t_else
+     call t_else 0
+     return t_else 6
+t_finally_normal
+     call t_finally_normal 0
+     return t_finally_normal 4
+t_after_with
+     call t_after_with 0
+    exit None
+     return t_after_with 3
+t_loop
+     call t_loop 0
+     return t_loop 3
+t_return_finally
+     call t_return_finally 0
+     return t_return_finally 4
+t_return_except_finally
+     call t_return_except_finally 0
+     exception t_return_except_finally 3
+     return t_return_except_finally 7
+t_return_named_finally
+     call t_return_named_finally 0
+     exception t_return_named_finally 3
+     return t_return_named_finally 7
+t_break_except_finally
+     call t_break_except_finally 0
+     exception t_break_except_finally 3
+     return t_break_except_finally 9
+t_return_inner_finally
+     call t_return_inner_finally 0
+     exception t_return_inner_finally 2
+     return t_return_inner_finally 7
+     call t_return_inner_finally 7
+     exception t_return_inner_finally 7
+     return t_return_inner_finally 7
+t_return_with_finally
+     call t_return_with_finally 0
+    exit None
+     return t_return_with_finally 5
+t_try
+     call t_try 0
+     return t_try 2
+     call t_try 2
+     exception t_try 2
+    finally ran
+     return t_try 4
+t_try_except
+     call t_try_except 0
+     return t_try_except 2
+     call t_try_except 2
+     exception t_try_except 2
+     return t_try_except 3
+t_except
+     call t_except 0
+     exception t_except 2
+     return t_except 4
+     call t_except 4
+     exception t_except 4
+     return t_except 4
+t_except_named
+     call t_except_named 0
+     exception t_except_named 2
+     return t_except_named 4
+     call t_except_named 4
+     exception t_except_named 4
+     return t_except_named 4
+t_except_star
+     call t_except_star 0
+     exception t_except_star 2
+     return t_except_star 4
+     call t_except_star 4
+     exception t_except_star 4
+     return t_except_star None
+t_finally_exc
+     call t_finally_exc 0
+     exception t_finally_exc 2
+     return t_finally_exc 4
+     call t_finally_exc 4
+     exception t_finally_exc 4
+     return t_finally_exc 4
+t_else_finally
+     call t_else_finally 0
+     return t_else_finally 6
+     call t_else_finally 6
+     exception t_else_finally 6
+    finally ran
+     return t_else_finally 8
+t_with
+     call t_with 0
+     return t_with 2
+     call t_with 2
+     exception t_with 2
+    exit GeneratorExit
+     return t_with 2
+t_with_after_suppressed
+     call t_with_after_suppressed 0
+     exception t_with_after_suppressed 6
+     return t_with_after_suppressed 8
+     call t_with_after_suppressed 8
+     exception t_with_after_suppressed 8
+    exit GeneratorExit
+     return t_with_after_suppressed 8
+t_genexit
+     call t_genexit 0
+     return t_genexit 2
+     call t_genexit 2
+     exception t_genexit 2
+    got GeneratorExit
+     return t_genexit 4
+t_yf_iter
+     call t_yf_iter 0
+     return t_yf_iter 1
+     call t_yf_iter 1
+     exception t_yf_iter 1
+     return t_yf_iter 1
+t_yf_plain
+     call t_yf_plain 0
+     call sub_plain 0
+     return sub_plain 1
+     return t_yf_plain 1
+     call t_yf_plain 1
+     exception t_yf_plain 1
+     return t_yf_plain 1
+t_yf_try
+     call t_yf_try 0
+     call sub_try 0
+     return sub_try 2
+     return t_yf_try 1
+     call sub_try 2
+     exception sub_try 2
+    sub finally
+     return sub_try 4
+     call t_yf_try 1
+     exception t_yf_try 1
+     return t_yf_try 1
+t_lambda
+     call t_lambda 0
+     call <lambda> 0
+     return <lambda> 0
+     call <lambda> 0
+     exception <lambda> 0
+     return <lambda> 0
+     return t_lambda 4
+genexp
+     call <genexpr> 0
+     return <genexpr> 0
+after close
+  state GEN_SUSPENDED 2 True False True
+  close None
+  state GEN_CLOSED None False False True
+  next stop
+  throw ['<module>']
+  close again None
+  in referents True
+    del locals
+  deleted
+frame held
+  generator deleted ['d'] 2 None
+    del locals
+  frame deleted
+cycle
+    del cycle
+  collected
+coroutines
+     call t_co_plain 0
+     return t_co_plain 1
+     call t_co_plain 1
+     exception t_co_plain 1
+     return t_co_plain 1
+    cannot reuse already awaited coroutine
+     call t_co_finally 0
+     return t_co_finally 2
+     call t_co_finally 2
+     exception t_co_finally 2
+    finally ran
+     return t_co_finally 4
+    cannot reuse already awaited coroutine
+profile
+    call
+    return
+    del locals
