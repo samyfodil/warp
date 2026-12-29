@@ -1974,6 +1974,10 @@ func (f *fc) try(s *parser.Try) {
 				f.patch(next)
 			}
 		}
+		// The re-raise when no clause matched is at the last one's line, as CPython's.
+		if last := s.Handlers[len(s.Handlers)-1]; last.Type != nil {
+			f.setLine(last.At)
+		}
 		f.emit(bytecode.OpThrow, exc, 0, 0)
 		pf := &f.u.art.PyFuncs[f.fi]
 		pf.Handlers = append(pf.Handlers, bytecode.HandlerRange{Lo: uint32(handlersAt), Hi: uint32(f.here()), Reg: exc})
@@ -2093,7 +2097,9 @@ func (f *fc) asyncWith(line parser.Pos, items []parser.WithItem, body []parser.S
 		return
 	}
 	pre := f.snapshot()
-	mgr, val, exit, exc, res := f.tmp(), f.tmp(), f.tmp(), f.tmp(), f.tmp()
+	mgr, val, exit, exc := f.tmp(), f.tmp(), f.tmp(), f.tmp()
+	f.tmp() // R[exc+1]: where OpPyAWithExc leaves the handler's entry for OpPyReraise
+	res := f.tmp()
 	f.exprInto(items[0].Context, mgr)
 	f.emit(bytecode.OpPyAWithEnter, val, mgr, exit)
 	f.awaitInto(res, val)

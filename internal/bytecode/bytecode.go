@@ -88,7 +88,7 @@ const (
 	OpJumpIfFalse      Op = 26 // A=target B=cond    if !ToBoolean(R[B]): pc = target
 	OpReturn           Op = 27 // A=src             return R[A]
 	OpJumpIfNotNullish Op = 28 // A=target B=cond    if R[B] not null/undefined: pc = target  (??)
-	OpThrow            Op = 29 // A=src B=rethrow   throw R[A] (unwinds to the runtime as a thrown value); B=1 rethrows, the frame left at the instruction that raised it (V8's ReThrow)
+	OpThrow            Op = 29 // A=src B=rethrow   throw R[A] (unwinds to the runtime as a thrown value); B=1 rethrows, the frame left at the instruction that raised it (V8's ReThrow; Python: at the one that entered the handler, CPython's RERAISE 1)
 	// Comparison (result a boolean).
 	OpEq        Op = 30 // A=dst B=lhs C=rhs  R[A] = R[B] == R[C]
 	OpNeq       Op = 31 // A=dst B=lhs C=rhs  R[A] = R[B] != R[C]
@@ -1203,8 +1203,8 @@ const (
 	OpPyGetANext    Op = 0x158 // A=dst B=aiter         R[A] = the awaitable of R[B].__anext__()
 	OpPyAWithEnter  Op = 0x159 // A=dst B=mgr C=exit    R[C] = bound __aexit__, R[A] = the awaitable of __aenter__()
 	OpPyAWithExit   Op = 0x15A // A=dst B=exit          R[A] = the awaitable of R[B](None, None, None)
-	OpPyAWithExc    Op = 0x15B // A=dst B=exit C=exc    R[A] = the awaitable of R[B](type(R[C]), R[C], None)
-	OpPyReraise     Op = 0x15C // A=result B=exc        raise R[B] unless R[A] is true
+	OpPyAWithExc    Op = 0x15B // A=dst B=exit C=exc    R[A] = the awaitable of R[B](type(R[C]), R[C], None); R[C+1] = the instruction that entered the handler
+	OpPyReraise     Op = 0x15C // A=result B=exc        unless R[A] is true, raise R[B] again, the frame left at instruction R[B+1]
 	OpPyMatMul      Op = 0x15D // A=dst B=lhs C=rhs     R[A] = R[B] @ R[C]
 
 	// The in-place forms of the remaining operators: each tries the left operand's __ixxx__ first.
