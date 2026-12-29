@@ -2564,7 +2564,7 @@ func (p *parser) dictItems(d *Dict) {
 // callArgs parses a call's arguments after its '(' through the ')': positional ones, *iterables,
 // name=value keywords and **mappings, in Python's order rules.
 func (p *parser) callArgs(c *Call) {
-	lparen := int32(p.toks[p.i-1].off)
+	open := p.toks[p.i-1]
 	var gx *GeneratorExp // a bare generator argument, whose span is the call's parentheses
 	kwUnpack := false
 	for !p.isOp(")") {
@@ -2647,7 +2647,8 @@ func (p *parser) callArgs(c *Call) {
 	}
 	p.expectOp(")")
 	if gx != nil {
-		fin(p, gx, lparen)
+		gx.At = open.line
+		fin(p, gx, int32(open.off))
 	}
 }
 

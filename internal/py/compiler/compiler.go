@@ -575,7 +575,9 @@ func (u *unit) compileDef(d *parser.FunctionDef, parent *fc) *fc {
 func (u *unit) compileGenExp(g *parser.GeneratorExp, parent *fc) *fc {
 	f := u.newFunc(parent.nestedName("<genexpr>"), &parser.Arguments{Args: []string{".0"}}, nil, u.scopes[g])
 	f.u.art.Funcs[f.fi].Upvalues = parent.upvalues(f)
+	f.u.art.PyFuncs[f.fi].FirstLine = uint32(g.At)
 	f.prologue()
+	f.setLine(g.At)
 	f.genexp = true
 	f.scopes = append(f.scopes, map[string]uint16{})
 	f.clause(g.Generators, 0, f.locals[".0"], 0, 0, g.Elt, nil)
@@ -3351,6 +3353,8 @@ func (f *fc) clause(gens []*parser.Comprehension, i int, it, dst uint16, build b
 	}
 	bind(g.Target)
 	item := f.tmp()
+	// The loop is at the comprehension's line, as f is on entry; its targets at theirs, and the yield
+	// or append and the jump back at the element's (compiler_sync_comprehension_generator).
 	top := f.here()
 	var exit, push int
 	var exc uint16
@@ -3365,7 +3369,9 @@ func (f *fc) clause(gens []*parser.Comprehension, i int, it, dst uint16, build b
 	} else {
 		exit = f.emitJump(bytecode.OpPyForIter, 0, it, item)
 	}
+	restore := f.where(g.Target)
 	f.store(g.Target, item)
+	restore()
 	// A failed filter jumps forward to the loop's back edge, the one place a loop checks for an
 	// interrupt and a collection.
 	var skips []int
@@ -3373,9 +3379,12 @@ func (f *fc) clause(gens []*parser.Comprehension, i int, it, dst uint16, build b
 		skips = append(skips, f.jumpIf(cond, false)...)
 	}
 	mark := f.next
-	switch {
-	case i+1 < len(gens):
+	if i+1 < len(gens) {
 		f.clause(gens, i+1, it, dst, build, elt, val)
+	}
+	restore = f.where(elt)
+	switch {
+	case i+1 < len(gens): // the inner clause, above
 	case build == 0:
 		f.emit(bytecode.OpPyYield, f.tmp(), f.expr(elt), f.wrapYield())
 	case build == bytecode.OpPyBuildList:
@@ -3391,6 +3400,7 @@ func (f *fc) clause(gens []*parser.Comprehension, i int, it, dst uint16, build b
 		f.patch(at)
 	}
 	f.emitJump(bytecode.OpJump, top, 0, 0)
+	restore()
 	if !g.Async {
 		f.patch(exit)
 		f.dropIter(it)

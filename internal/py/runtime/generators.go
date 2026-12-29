@@ -337,7 +337,11 @@ func (r *Runtime) resumeIn(g, sent Value, thrown error, step *delegateStep, clos
 			pe.Context = h
 		}
 	}
-	v, err := r.runFrom(fi, frame, pc, &hs, thrown)
+	at := pc
+	if state == genSuspended {
+		at--
+	}
+	v, err := r.runFrom(fi, frame, pc, at, &hs, thrown)
 	if y, ok := err.(*yieldSignal); ok {
 		if err := r.suspend(g, ref, frame, y, hs); err != nil {
 			return Value{}, false, false, err
