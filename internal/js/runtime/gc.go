@@ -342,6 +342,14 @@ func (vm *VM) markRootSet() {
 	for _, v := range vm.closeRoots {
 		vm.markReachable(v)
 	}
+	// A kernel's run that machine code made again past a JavaScript call and that leaves the builtin
+	// to Go (mem.HdrCorePending, docs/94) has its continuation frame popped: until Go takes the run
+	// (takeCorePending), the call's answer and the builtin's first operand (Array.from's new array)
+	// are only in the header words, and the host call's entry may collect first.
+	if vm.mem.ReadUint32(mem.HdrCorePending) != 0 {
+		vm.markReachable(value.FromPair(vm.mem.ReadSlot(mem.HdrCoreCallX)))
+		vm.markReachable(value.FromPair(vm.mem.ReadSlot(mem.HdrCoreCallY)))
+	}
 	for _, v := range vm.args.buf[:vm.args.sp] {
 		vm.markReachable(v)
 	}
