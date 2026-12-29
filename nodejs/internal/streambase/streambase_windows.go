@@ -1,10 +1,12 @@
 package streambase
 
 import (
+	"errors"
 	"syscall"
 
 	"github.com/samyfodil/warp/hostos"
 	"github.com/samyfodil/warp/js"
+	"golang.org/x/sys/windows"
 )
 
 // SD_SEND.
@@ -26,4 +28,13 @@ func (st *Stream) writing() (int, error) {
 		return ps.PipeWriting(st.fd)
 	}
 	return 0, nil
+}
+
+// readErr is a read's error as libuv's TCP stream reports it: WSAECONNABORTED, which Windows gives
+// a read once its connection was reset, is ECONNRESET there (src/win/tcp.c), as Unix reports it.
+func readErr(err error) error {
+	if errors.Is(err, windows.WSAECONNABORTED) {
+		return syscall.Errno(windows.WSAECONNRESET)
+	}
+	return err
 }

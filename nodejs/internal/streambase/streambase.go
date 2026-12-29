@@ -543,6 +543,7 @@ func (st *Stream) read() error {
 			n, err = st.file.read(buf)
 		} else {
 			n, err = st.fdio.Read(st.fd, buf)
+			err = readErr(err)
 		}
 		switch {
 		case n > 0:
