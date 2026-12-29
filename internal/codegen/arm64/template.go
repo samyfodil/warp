@@ -700,8 +700,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpGetProp:
 		t.ownEntryProbe(a, b, c, u.NameIC, t.shapes && d&jitcore.KeyExotic == 0)
 		t.icRef(15, u.NameIC, c) // the inline cache entry's base
-		t.callLanding(jitcore.GetPropKernel(d), jitcore.PropOps(a, b, c, d), a)
-		t.fwdTail(a)
+		t.getPropCall(a, b, c, d)
 	case bytecode.OpSetProp:
 		if t.shapes {
 			t.shapeWrite(a, b, c, u.NameIC)
@@ -1649,6 +1648,30 @@ func (t *tmpl) callLanding(k jitcore.HandKernel, ops uint64, dst uint16) {
 	t.handoff()
 	t.outSlotTo(dst)
 	t.a.patchBUncond(ok, len(t.a.buf))
+}
+
+// getPropCall is callLanding and fwdTail for GETPROP, with jitcore.KeyX0: its kernel's data reads
+// return to a store of R14 and R15 that skips the reload.
+func (t *tmpl) getPropCall(a, b, c, d uint16) {
+	t.callLanding(jitcore.GetPropKernel(d), jitcore.PropOps(a, b, c, d|jitcore.KeyX0), a)
+	slow := t.a.bUncond()
+	at := t.slot(a)
+	if at <= 504 {
+		t.a.emit32(0xA9000000 | at/8<<15 | 15<<10 | uint32(regWindow)<<5 | 14) // stp x14, x15, [x0, a]
+	} else {
+		t.a.emit32(0xF9000000 | at/8<<10 | uint32(regWindow)<<5 | 14)              // str x14, [x0, a kind]
+		t.a.emit32(0xF9000000 | (at+payloadOff)/8<<10 | uint32(regWindow)<<5 | 15) // str x15, [x0, a payload]
+	}
+	if !t.ftail {
+		t.a.patchBUncond(slow, len(t.a.buf))
+		return
+	}
+	t.a.emit32(0xAA0003E0 | 14<<16 | regFwdKind)    // mov x5, x14
+	t.a.emit32(0xAA0003E0 | 15<<16 | regFwdPayload) // mov x6, x15
+	done := t.a.bUncond()
+	t.a.patchBUncond(slow, len(t.a.buf))
+	t.fwdTail(a)
+	t.a.patchBUncond(done, len(t.a.buf))
 }
 
 // enter jumps to kernel k with ops, X17 the B it returns to, whose offset enter returns: a B its
