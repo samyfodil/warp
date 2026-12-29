@@ -517,12 +517,23 @@ func (r *Runtime) delegate(sub, sent Value) (Value, bool, error) {
 }
 
 // genClose is close(): GeneratorExit thrown in, which the generator must not answer with a yield.
+// Suspended at a yield that no try or with statement and no except or finally clause surrounds,
+// there is nothing to run: as CPython's gen_close, it finishes without resuming the frame, whose
+// locals live until the generator dies.
 func (r *Runtime) genClose(g Value) error {
 	ref := r.genCell(g)
 	switch r.genState(ref) {
 	case genCreated, genDone:
 		r.setGenState(ref, genDone)
 		return nil
+	case genSuspended:
+		f := r.fn(r.genFunc(ref))
+		code := r.unitOf(r.genFunc(ref)).art.Code[f.Entry:]
+		pc := int(r.m.ReadU32(ref, value.GenPcOff))
+		if _, _, _, c := bytecode.DecodeAt(code, (pc-1)*bytecode.InstrSize); c&bytecode.PyYieldHandled == 0 {
+			r.setGenState(ref, genDone)
+			return nil
+		}
 	}
 	exit, err := r.newExc(typeIDs["GeneratorExit"], nil)
 	if err != nil {

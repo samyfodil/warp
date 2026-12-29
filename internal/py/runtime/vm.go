@@ -2796,7 +2796,7 @@ func (r *Runtime) exec(fi int, frame mem.Ref, pc int, hs *[]handler) (Value, err
 			}
 			r.set(frame, int(a), v)
 		case bytecode.OpPyYield:
-			y := yieldSignal{v: r.get(frame, int(b)), pc: pc, wrapped: c == 1}
+			y := yieldSignal{v: r.get(frame, int(b)), pc: pc, wrapped: c&bytecode.PyYieldWrapped != 0}
 			if nat != nil && nat.native[at] && len(*hs) == 0 && r.tracers == 0 && pf.Generator && !pf.Coroutine {
 				// Its template parks the frame so too: machine code can resume it there.
 				y.native, y.dst = uint32(nat.offs[pc]), a

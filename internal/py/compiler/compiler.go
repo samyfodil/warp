@@ -343,6 +343,7 @@ type fblock struct {
 	with    bool
 	async   bool
 	unbind  string // an except clause's name, unbound however the clause is left
+	handled int    // the except clauses around the region
 }
 
 type fc struct {
@@ -364,6 +365,7 @@ type fc struct {
 	unboundScoped map[uint16]string
 	fblocks       []fblock
 	excRegs       []uint16    // the exception of each enclosing except clause, innermost last
+	excLeft       int         // how many of them a finally body being run inline by unwind is outside
 	line          int         // the source line the instructions being emitted come from
 	span          parser.Span // the source range they come from (setSpan)
 	class         bool        // a class body: unbound names read the global, defs are methods
@@ -371,6 +373,7 @@ type fc struct {
 	// carries as its locals mapping (docs/56 §7.57); its cells stay registers.
 	ns     bool
 	genexp bool   // a generator expression's function: its targets are its locals
+	lambda bool   // a lambda's function
 	method bool   // a def in a class body: super() names its class
 	qual   string // a class body's qualified name, the prefix of its methods' names
 
@@ -592,6 +595,7 @@ func (u *unit) compileLambda(l *parser.Lambda, parent *fc) *fc {
 	f := u.newFunc(parent.nestedName("<lambda>"), l.Args, nil, u.scopes[l])
 	f.u.art.Funcs[f.fi].Upvalues = parent.upvalues(f)
 	f.u.art.PyFuncs[f.fi].FirstLine = uint32(l.At)
+	f.lambda = true
 	f.prologue()
 	f.ret(l.Body)
 	f.finish()
@@ -1385,7 +1389,7 @@ func (f *fc) ret(e parser.Expr) {
 // unwind leaves the try regions above depth, innermost first: it pops each handler and runs each
 // finally body inline, compiled as code outside its own region.
 func (f *fc) unwind(depth int) {
-	saved := f.fblocks
+	saved, left := f.fblocks, f.excLeft
 	for i := len(saved) - 1; i >= depth; i-- {
 		if saved[i].with {
 			f.setLine(saved[i].line)
@@ -1400,11 +1404,17 @@ func (f *fc) unwind(depth int) {
 			f.unbind(saved[i].unbind, saved[i].line)
 		}
 		if saved[i].finally != nil {
-			f.fblocks = saved[:i]
+			f.fblocks, f.excLeft = saved[:i], len(f.excRegs)-saved[i].handled
 			f.block(saved[i].finally)
 		}
 	}
-	f.fblocks = saved
+	f.fblocks, f.excLeft = saved, left
+}
+
+// push enters a try region.
+func (f *fc) push(b fblock) {
+	b.handled = len(f.excRegs) - f.excLeft
+	f.fblocks = append(f.fblocks, b)
 }
 
 // local is the register of a function-local name, after an unbound check when the walk cannot prove
@@ -1924,14 +1934,14 @@ func (f *fc) try(s *parser.Try) {
 	if s.Finally != nil {
 		finReg = f.tmp()
 		pushFin = f.emit(bytecode.OpPushHandler, 0, finReg, 0)
-		f.fblocks = append(f.fblocks, fblock{finally: s.Finally})
+		f.push(fblock{finally: s.Finally})
 	}
 	if len(s.Handlers) == 0 {
 		f.block(s.Body)
 	} else {
 		exc := f.tmp()
 		push := f.emit(bytecode.OpPushHandler, 0, exc, 0)
-		f.fblocks = append(f.fblocks, fblock{})
+		f.push(fblock{})
 		f.block(s.Body)
 		f.fblocks = f.fblocks[:len(f.fblocks)-1]
 		f.noLine()
@@ -2017,7 +2027,7 @@ func (f *fc) try(s *parser.Try) {
 func (f *fc) namedHandler(h *parser.ExceptHandler) {
 	clean := f.tmp()
 	push := f.emit(bytecode.OpPushHandler, 0, clean, 0)
-	f.fblocks = append(f.fblocks, fblock{unbind: h.Name, line: h.At})
+	f.push(fblock{unbind: h.Name, line: h.At})
 	f.block(h.Body)
 	f.fblocks = f.fblocks[:len(f.fblocks)-1]
 	f.noLine()
@@ -2047,7 +2057,7 @@ func (f *fc) with(line parser.Pos, items []parser.WithItem, body []parser.Stmt) 
 	f.exprInto(items[0].Context, mgr)
 	f.emit(bytecode.OpPyWithEnter, val, mgr, exit)
 	push := f.emit(bytecode.OpPushHandler, 0, exc, 0)
-	f.fblocks = append(f.fblocks, fblock{with: true, exit: exit, line: line})
+	f.push(fblock{with: true, exit: exit, line: line})
 	if items[0].Vars != nil {
 		f.setLine(items[0].Vars.Line())
 		f.store(items[0].Vars, val)
@@ -2105,7 +2115,7 @@ func (f *fc) asyncWith(line parser.Pos, items []parser.WithItem, body []parser.S
 	f.emit(bytecode.OpPyAWithEnter, val, mgr, exit)
 	f.awaitInto(res, val)
 	push := f.emit(bytecode.OpPushHandler, 0, exc, 0)
-	f.fblocks = append(f.fblocks, fblock{with: true, async: true, exit: exit, line: line})
+	f.push(fblock{with: true, async: true, exit: exit, line: line})
 	if items[0].Vars != nil {
 		f.setLine(items[0].Vars.Line())
 		f.store(items[0].Vars, res)
@@ -2889,7 +2899,7 @@ func (f *fc) exprInto(e parser.Expr, dst uint16) {
 		} else {
 			f.loadConst(v, value.Value{Kind: model.KNone, Payload: 0})
 		}
-		f.emit(bytecode.OpPyYield, dst, v, f.wrapYield())
+		f.emit(bytecode.OpPyYield, dst, v, f.yieldFlags())
 	case *parser.Await:
 		it := f.tmp()
 		f.exprInto(e.Value, it)
@@ -3304,13 +3314,20 @@ func iterOp(g *parser.Comprehension) bytecode.Op {
 	return bytecode.OpPyGetIter
 }
 
-// wrapYield is OpPyYield's C operand: 1 in an async generator, whose yields its __anext__ awaitables
-// tell apart from the suspensions of an await.
-func (f *fc) wrapYield() uint16 {
+// yieldFlags is OpPyYield's C operand: PyYieldWrapped in an async generator, whose yields its
+// __anext__ awaitables tell apart from the suspensions of an await, and PyYieldHandled inside a try
+// or with statement or an except or finally clause, where close() must run the frame. CPython runs
+// a lambda's too: its code has no StopIteration handler, so its yield's handler depth is 0, not the
+// 1 gen_close looks for.
+func (f *fc) yieldFlags() uint16 {
+	var c uint16
 	if f.asyncGen {
-		return 1
+		c = bytecode.PyYieldWrapped
 	}
-	return 0
+	if f.lambda || len(f.fblocks) > 0 || len(f.excRegs) > f.excLeft {
+		c |= bytecode.PyYieldHandled
+	}
+	return c
 }
 
 func (f *fc) comprehension(gens []*parser.Comprehension, dst uint16, build bytecode.Op, elt, val parser.Expr) {
@@ -3393,7 +3410,7 @@ func (f *fc) clause(gens []*parser.Comprehension, i int, it, dst uint16, build b
 	switch {
 	case i+1 < len(gens): // the inner clause, above
 	case build == 0:
-		f.emit(bytecode.OpPyYield, f.tmp(), f.expr(elt), f.wrapYield())
+		f.emit(bytecode.OpPyYield, f.tmp(), f.expr(elt), f.yieldFlags())
 	case build == bytecode.OpPyBuildList:
 		f.emit(bytecode.OpPyListAppend, dst, f.expr(elt), 0)
 	case build == bytecode.OpPyBuildSet:

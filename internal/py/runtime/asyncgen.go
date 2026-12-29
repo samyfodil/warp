@@ -9,7 +9,7 @@ import (
 // Async generators are docs/56 §7.47, after CPython's genobject.c. An async generator is the
 // generator layout under kind KAsyncGen, its flags (running_async, closed, hooks_inited) and the
 // finalizer the asyncgen hooks gave it in a RecAGen record under a private entry. Its yields are
-// wrapped (OpPyYield C=1), so the awaitables its methods return can tell a yield, which completes
+// wrapped (PyYieldWrapped), so the awaitables its methods return can tell a yield, which completes
 // the step with StopIteration(value), from the suspension of an await, which they hand out to
 // whatever drives them. __anext__ and asend() return an async_generator_asend, athrow() and
 // aclose() an async_generator_athrow, both KAGenAwait records.

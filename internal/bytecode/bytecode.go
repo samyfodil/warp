@@ -1186,7 +1186,7 @@ const (
 	OpPyWithEnter   Op = 0x147 // A=value B=mgr C=exit  R[C] = R[B].__exit__ bound, R[A] = R[B].__enter__()
 	OpPyWithExit    Op = 0x148 // A=exit                R[A](None, None, None)
 	OpPyWithExc     Op = 0x149 // A=exit B=exc          unless R[A](type(R[B]), R[B], None) is true: raise R[B]
-	OpPyYield       Op = 0x14A // A=dst B=value         suspend, handing out R[B]; R[A] = the value sent at resume
+	OpPyYield       Op = 0x14A // A=dst B=value         suspend, handing out R[B]; R[A] = the value sent at resume; C = PyYield flags
 	OpPyYieldFrom   Op = 0x14B // A=dst B=iter          delegate to R[B], sending R[A]; R[A] = its return value
 	OpPyImport      Op = 0x14C // A=dst B=name          R[A] = the module Strings[B]
 	OpPyImportFrom  Op = 0x14D // A=dst B=module C=name R[A] = R[B].Strings[C] (ImportError if absent)
@@ -1272,6 +1272,12 @@ const (
 	PyIntrExceptStarMatch   = 10
 	PyIntrExceptStarEnd     = 11
 	PyIntrBaseException     = 12
+)
+
+// OpPyYield's C operand.
+const (
+	PyYieldWrapped = 1 // an async generator's yield, not an await's suspension
+	PyYieldHandled = 2 // inside a try block: closing the generator here runs its frame
 )
 
 // PyIntrinsics names each OpPyIntrinsic helper and its argument count.

@@ -5,4 +5,4 @@ package compiler
 // source. The runtime folds it into the cache tag and magic number of the .pyc files it writes, so
 // it never loads code an older compiler wrote for a source that has not changed since.
 // TestPyBytecodeGolden fails until it moves.
-const Generation = 11
+const Generation = 12
