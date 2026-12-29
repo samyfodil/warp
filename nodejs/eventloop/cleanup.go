@@ -20,8 +20,8 @@ func (loop *EventLoop) AddCleanupHook(fn func()) (remove func()) {
 }
 
 // Close is node's FreeEnvironment: the cleanup hooks run, newest first and until none is left,
-// the descriptors the program left open are closed, as its process's exit closes them, and the
-// runtime is closed. The loop must not be running; it cannot be used afterwards.
+// the handles and descriptors the program left open are closed, as its process's exit closes
+// them, and the runtime is closed. The loop must not be running; it cannot be used afterwards.
 func (loop *EventLoop) Close() {
 	if loop.freed {
 		return
@@ -35,6 +35,12 @@ func (loop *EventLoop) Close() {
 			}
 		}
 	}
+	loop.handleWraps.each(func(res *resource) error {
+		if h, ok := res.uv.(interface{ Release() }); ok {
+			h.Release()
+		}
+		return nil
+	})
 	nodehost.Of(loop.vm).CloseAll()
 	loop.vm.Close()
 }
