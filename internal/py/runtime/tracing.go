@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/py/model"
 	"github.com/samyfodil/warp/internal/value"
@@ -290,8 +291,8 @@ func (r *Runtime) traceStep(fi, i, pc, prior int) error {
 	}
 	// A jump back within one line is that line again (sys_trace_jump_func), unless the run of it
 	// began past the target: a loop's increment sits at its for line, ahead of the test it jumps
-	// back to, both CPython's FOR_ITER.
-	again := pc <= prevPC && line == prev && r.frames[i].runPC <= pc
+	// back to, both CPython's FOR_ITER. No increment precedes a jump back to a FOR_ITER.
+	again := pc <= prevPC && line == prev && (r.frames[i].runPC <= pc || r.opAt(fi, pc) == bytecode.OpPyForIter)
 	pass := line > 0 && (line != prev || again)
 	if pass {
 		r.frames[i].runPC = pc
@@ -308,6 +309,12 @@ func (r *Runtime) traceStep(fi, i, pc, prior int) error {
 		return r.localTrace(i, evOpcode, None)
 	}
 	return nil
+}
+
+// opAt is the opcode of function fi's instruction pc.
+func (r *Runtime) opAt(fi, pc int) bytecode.Op {
+	op, _, _, _ := bytecode.DecodeAt(r.unitOf(fi).art.Code[r.fn(fi).Entry:], pc*bytecode.InstrSize)
+	return op
 }
 
 // traceException is the "exception" event of an exception raised in the frame at stack entry i or
