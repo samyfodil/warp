@@ -214,9 +214,8 @@ func (r *Runtime) SetModifyCodeGenerationFromStringsCallback(fn func(context, so
 		if err != nil {
 			return jsruntime.CodeGenVerdict{}, err
 		}
-		r.depth++
-		res, err := fn(g, s, codeLike)
-		r.depth--
+		var res ModifyCodeGenerationFromStringsResult
+		r.asHostCode(func() { res, err = fn(g, s, codeLike) })
 		if err != nil {
 			return jsruntime.CodeGenVerdict{}, r.hostErr(r.hostThrow(err))
 		}
@@ -347,10 +346,12 @@ type forwardingAdapter struct{ *interceptorAdapter }
 
 var _ jsruntime.ForwardingInterceptor = forwardingAdapter{}
 
-func (a forwardingAdapter) Forward(global value.Value) value.Value {
-	defer a.end(a.enter())
-	v, err := a.r.raw(a.ic.(ForwardingInterceptor).Forward(a.r.scoped(global)))
-	if err != nil {
+func (a forwardingAdapter) Forward(global value.Value) (v value.Value) {
+	// The engine takes no error from Forward: after a panic, as after a Value of another Runtime's, there
+	// is no forward object.
+	var err error
+	defer a.leave(a.enter(), &v, &err)
+	if v, err = a.r.raw(a.ic.(ForwardingInterceptor).Forward(a.r.scoped(global))); err != nil {
 		return value.Undefined
 	}
 	return v

@@ -1789,9 +1789,7 @@ func (r *Runtime) SetClassCallCallback(fn func(class Value) error) {
 		if err != nil {
 			return err
 		}
-		r.depth++
-		err = fn(c)
-		r.depth--
+		r.asHostCode(func() { err = fn(c) })
 		if err == nil {
 			return nil
 		}
@@ -1834,9 +1832,7 @@ func (r *Runtime) SetPromiseHook(fn func(kind PromiseHookType, promise, parent V
 	}
 	r.vm.SetPromiseHook(func(kind jsruntime.PromiseHookType, promise, parent value.Value) {
 		r.HandleScope(func() error {
-			r.depth++
-			fn(kind, r.value(promise), r.value(parent))
-			r.depth--
+			r.asHostCode(func() { fn(kind, r.value(promise), r.value(parent)) })
 			return nil
 		})
 	})
@@ -2446,6 +2442,17 @@ func (r *Runtime) fromPanic(p any) error {
 		return r.fault(p).Err
 	}
 	return fmt.Errorf("js: host function panicked: %v\n%s", p, debug.Stack())
+}
+
+// asHostCode runs fn, the embedder's Go the VM calls other than as a host function (a hook, a module
+// host, a data property's accessor), counted in the call depth, so what it calls into JS drains no
+// jobs. The depth and the bodies are put back also when fn panics, or recovered a panic out of the JS
+// it called.
+func (r *Runtime) asHostCode(fn func()) {
+	depth, frames := r.depth, len(r.bodies)
+	r.depth++
+	defer func() { r.depth, r.bodies = depth, r.bodies[:frames] }()
+	fn()
 }
 
 // NewFunction makes a callable host function with the given name. It returns ErrOutOfMemory on a full

@@ -1030,9 +1030,9 @@ func (v Value) SetLazyDataProperty(key any, get func() (Value, error), enumerabl
 	}
 	return r.opErr(func() error {
 		return r.vm.SetLazyDataProperty(v.val(), k.val(), func() (value.Value, error) {
-			r.depth++ // the host may call into JS; it runs inside a VM operation, so nothing may drain
-			x, err := get()
-			r.depth--
+			var x Value
+			var err error
+			r.asHostCode(func() { x, err = get() })
 			if err != nil {
 				return value.Undefined, r.toThrow(err)
 			}
@@ -1067,9 +1067,7 @@ func (v Value) SetNativeDataProperty(key any, get func() (Value, error), set fun
 			if err != nil {
 				return err
 			}
-			r.depth++
-			err = set(w)
-			r.depth--
+			r.asHostCode(func() { err = set(w) })
 			if err != nil {
 				return r.toThrow(err)
 			}
@@ -1078,9 +1076,9 @@ func (v Value) SetNativeDataProperty(key any, get func() (Value, error), set fun
 	}
 	return r.opErr(func() error {
 		return r.vm.SetNativeDataProperty(v.val(), k.val(), func() (value.Value, error) {
-			r.depth++
-			x, err := get()
-			r.depth--
+			var x Value
+			var err error
+			r.asHostCode(func() { x, err = get() })
 			if err != nil {
 				return value.Undefined, r.toThrow(err)
 			}
