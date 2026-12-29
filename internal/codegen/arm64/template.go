@@ -1287,7 +1287,7 @@ func (t *tmpl) way0(e, shape, tr byte) int {
 // shapeRead is the read of a plain receiver, X10 its cell's address, W11 its shape: when that is the
 // shape of the inline cache entry's way 0, a field way, the way's displacement in the cell is that of
 // name const c's direct entry's value, a data value (docs/45: the shape proves it), which goes to slot
-// a and the next instruction. Anything else goes on past it.
+// a and the next instruction. Anything else goes to the code after it, the cold part.
 func (t *tmpl) shapeRead(a, c uint16, nameIC uint32) {
 	t.icRef(12, nameIC, c)
 	t.a.addX(12, 12, regArena)
@@ -1296,14 +1296,15 @@ func (t *tmpl) shapeRead(a, c uint16, nameIC uint32) {
 	t.ldpFwd(13, 0)
 	t.stpFwd(t.slot(a))
 	t.edge(EdgeToNext)
-	t.a.patchBCond(miss, len(t.a.buf))
+	t.coldFrom([]int{miss}) // the own probe, for another way or an unshaped receiver
 }
 
 // shapeWrite is SETPROP's write of slot c into the shaped receiver in slot a: when the receiver's
 // shape is that of the inline cache entry's way 0, a field way, the way's displacement in the cell is
 // that of name const b's direct entry's value, a data value (docs/45), which, writable, takes slot
 // c's value in place when it needs no barrier (no reference, or a young or remembered receiver, as
-// mem.Barrier) and goes on to the next instruction. Anything else goes on past it. A shaped object
+// mem.Barrier) and goes on to the next instruction. Anything else goes to the code after it, the cold
+// part. A shaped object
 // carries no flag a write must stop at (value.ShapedObjFlags).
 func (t *tmpl) shapeWrite(a, b, c uint16, nameIC uint32) {
 	var miss, tbz []int
@@ -1325,7 +1326,7 @@ func (t *tmpl) shapeWrite(a, b, c uint16, nameIC uint32) {
 	t.ldrAbs(16, regWindow, t.slot(c)+payloadOff)
 	t.a.emit32(0xA9000000 | 16<<10 | 14<<5 | 9) // stp x9, x16, [x14]
 	t.edge(EdgeToNext)
-	t.patchAll(miss)
+	t.coldFrom(miss) // the kernel's call
 	for _, at := range tbz {
 		t.a.patchTbz(at, len(t.a.buf))
 	}
@@ -1675,7 +1676,8 @@ func (t *tmpl) callFn(dst, base, argc uint16) {
 }
 
 // callVia is callFn by kernel k: HandCall, or HandCallSpread, whose arguments are the elements of the
-// array in slot base+2 and which has no cache.
+// array in slot base+2 and which has no cache. With a cache the callee's return comes back to the code
+// after the jump to it, and the miss path, the kernel's call, is in the cold part.
 func (t *tmpl) callVia(k jitcore.HandKernel, dst, base, argc uint16) {
 	t.t.Edges = append(t.t.Edges, TemplateEdge{Off: len(t.a.buf), Kind: EdgeSite})
 	t.a.movz(14, 0, 0)
@@ -1686,12 +1688,31 @@ func (t *tmpl) callVia(k jitcore.HandKernel, dst, base, argc uint16) {
 		site = 0
 	}
 	t.a.movz(15, uint16(site), 0) // x15: the cache (0: none)
-	if site != 0 {
-		t.a.movk(15, uint16(site>>16), 1)
-		t.siteJump(base)
+	if site == 0 {
+		ok := t.enter(k, jitcore.Ops(dst, base, argc, 0))
+		t.t.Resume = ok // the B the callee's return stub comes back to
+		t.callStep(dst)
+		t.a.patchBUncond(ok, len(t.a.buf))
+		t.callResult(dst)
+		return
 	}
-	ok := t.enter(k, jitcore.Ops(dst, base, argc, 0))
-	t.t.Resume = ok // the B the callee's return stub comes back to
+	t.a.movk(15, uint16(site>>16), 1)
+	miss, adr := t.siteJump(base)
+	// The callee's return comes back here, and so does the miss path's, in the cold part.
+	resume := len(t.a.buf)
+	t.t.Resume = resume
+	t.callResult(dst)
+	t.outOfLine(miss, func() {
+		t.a.patchAdr(adr, len(t.a.buf))
+		ok := t.enter(k, jitcore.Ops(dst, base, argc, 0))
+		t.callStep(dst)
+		t.a.patchBUncond(ok, len(t.a.buf))
+		t.jmpTo(resume)
+	})
+}
+
+// callStep is the handoff of a call.
+func (t *tmpl) callStep(dst uint16) {
 	t.handoff()
 	if t.ftail {
 		// The step of a handoff puts the result in slot dst: it comes back to the result's reload
@@ -1699,8 +1720,11 @@ func (t *tmpl) callVia(k jitcore.HandKernel, dst, base, argc uint16) {
 		t.fwdTail(dst)
 		t.edge(EdgeToNext)
 	}
-	t.a.patchBUncond(ok, len(t.a.buf))
-	// The callee's return comes back here: the out slot to slot dst through the forward registers.
+}
+
+// callResult is where a call's result comes back: the out slot to slot dst through the forward
+// registers.
+func (t *tmpl) callResult(dst uint16) {
 	t.ldrAbs(9, regArena, uint32(mem.HdrStackSP))
 	t.a.addX(9, 9, regArena)
 	t.ldpFwd(9, mem.FrameHeaderSize)
@@ -1710,19 +1734,20 @@ func (t *tmpl) callVia(k jitcore.HandKernel, dst, base, argc uint16) {
 
 // siteJump enters a callee the call's cache (X15) names, a JavaScript function whose object's flags
 // carry its flat id, at its site entry (codegen's SiteEntry), with X3 the this slot, X6 its table
-// entry and X17 what follows, the miss path the call kernel takes.
-func (t *tmpl) siteJump(base uint16) {
+// entry and X17 the miss path the call kernel takes. It returns the branches to that path and the ADR
+// of X17, for the caller to point at it.
+func (t *tmpl) siteJump(base uint16) (miss pySlow, adr int) {
 	fn := t.slot(base + 1)
 	t.ldrAbs(7, regWindow, fn)
 	t.a.cmpXImm(7, value.KindFunction)
-	miss := []int{t.a.bCond(condNE)}
+	miss.conds = []int{t.a.bCond(condNE)}
 	t.ldrAbs(4, regWindow, fn+8)
 	t.a.emit32(0x8B204000 | 4<<16 | regArena<<5 | 4)                      // add x4, x1, w4, uxtw: its object
 	t.a.ldrW(5, 4, mem.CellHeaderSize+value.ObjFlagsOff)                  // ldr w5, [x4, flags]
 	t.a.emit32(0x53000000 | value.ObjFuncIDShift<<16 | 31<<10 | 5<<5 | 5) // lsr w5, w5, the id's shift: the id plus one
 	t.a.ldrRegW(7, regArena, 15)
 	t.a.emit32(0x6B00001F | 7<<16 | 5<<5) // cmp w5, w7
-	miss = append(miss, t.a.bCond(condNE))
+	miss.conds = append(miss.conds, t.a.bCond(condNE))
 	t.a.ldrW(6, regArena, mem.HdrFnTable)
 	t.a.addX(6, regArena, 6)
 	t.a.emit32(0x8B000000 | 5<<16 | mem.FnTabEntryShift<<10 | 6<<5 | 6) // add x6, x6, x5, lsl #FnTabEntryShift
@@ -1733,14 +1758,11 @@ func (t *tmpl) siteJump(base uint16) {
 		t.a.movImm64(3, uint64(s))
 		t.a.addX(3, regWindow, 3)
 	}
-	adr := len(t.a.buf)
+	adr = len(t.a.buf)
 	t.a.emit32(0x10000000 | 17) // adr x17, the miss path
 	t.a.ldrX(16, 6, mem.FnTabSiteOff)
 	t.a.emit32(0xD61F0000 | 16<<5) // br x16
-	for _, at := range miss {
-		t.a.patchBCond(at, len(t.a.buf))
-	}
-	t.a.patchAdr(adr, len(t.a.buf))
+	return miss, adr
 }
 
 // outSlotTo copies the out slot (mem.OutSlot(0)), where a call's result comes back, to slot dst.
