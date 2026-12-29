@@ -216,12 +216,14 @@ func (r *Runtime) runClassBody(body, ns Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	defer r.popFrame(frame)
 	r.setRecordValue(&r.frames[len(r.frames)-1].locals, ns)
 	if pf := r.pyFunc(fi); pf.Frees > 0 {
 		r.set(frame, int(pf.ClosureReg), body)
 	}
-	return r.invoke(fi, frame)
+	v, err := r.invoke(fi, frame)
+	// Not deferred: a panic's unwinding leaves the frames above this one for the host call's end.
+	r.popFrame(frame)
+	return v, err
 }
 
 // mroEntries is PEP 560's resolution of a class statement's bases: a base that is not a class

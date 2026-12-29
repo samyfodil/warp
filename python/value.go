@@ -249,7 +249,8 @@ func (rt *Runtime) own(args []Value) bool {
 // runtime's call of it does around the body (EnterHostCall, EndHostCall), with the body run here and
 // the arguments handed over as they are, not made the runtime's values and Values again.
 func (rt *Runtime) callDirect(body any, args []Value) (Value, error) {
-	mark, err := rt.r.EnterHostCall()
+	var mark pyrt.HostMark
+	err := rt.r.EnterHostCall(&mark)
 	if err != nil {
 		return Value{}, rt.convertErr(err)
 	}
@@ -296,7 +297,7 @@ func (rt *Runtime) callDirect(body any, args []Value) (Value, error) {
 			out = rt.wrap(x.val())
 		}
 	}
-	rt.r.EndHostCall(mark)
+	rt.r.EndHostCall(&mark)
 	return out, err
 }
 

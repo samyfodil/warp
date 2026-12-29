@@ -54,6 +54,8 @@ type pyThread struct {
 	// cDepth is how deep the calls CPython guards with _Py_EnterRecursiveCall nest (calls through
 	// __call__, repr, str, comparisons), against the C recursion limit.
 	cDepth int
+	// hostDepth is how many calls of Go functions are under way (HostMark).
+	hostDepth int
 	// ysig is the yield exec hands its resume (yielded); parked are the generators runParked keeps
 	// on the frame stack, innermost last.
 	ysig   yieldSignal

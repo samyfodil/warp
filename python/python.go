@@ -226,6 +226,11 @@ func (rt *Runtime) leave(outer bool) {
 }
 
 func (rt *Runtime) leaveOuter() {
+	// No Go function runs now, so arguments left here are of calls a panic unwound.
+	if len(rt.args) != 0 && rt.r.Alone() {
+		clear(rt.args)
+		rt.args = rt.args[:0]
+	}
 	rt.r.Leave(rt.mark)
 	rt.mu.Unlock()
 }
@@ -246,12 +251,12 @@ func (rt *Runtime) Close() error {
 		}
 		return err
 	}
+	defer rt.leave(outer)
 	err = rt.r.Close(nil)
 	rt.closed = true
 	if rt.units != nil {
 		rt.units.Flush()
 	}
-	rt.leave(outer)
 	return rt.convertErr(err)
 }
 

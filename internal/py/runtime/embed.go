@@ -59,9 +59,11 @@ func (r *Runtime) callHostFunc(self Value, args []Value, kwn []string, kwv []Val
 	if slot >= len(r.hostFuncs) || r.hostFuncs[slot].fn == nil {
 		return Value{}, raise("SystemError", "hostcall: the host function is gone")
 	}
-	mark := len(r.roots)
+	var m HostMark
+	r.markHost(&m)
 	v, err := r.hostFuncs[slot].fn(args, kwn, kwv)
-	r.dropRoots(mark)
+	r.hostReturned(&m)
+	r.dropRoots(m.roots)
 	if err != nil {
 		return Value{}, err
 	}
@@ -120,21 +122,23 @@ func (r *Runtime) HostBody(callee Value) any {
 }
 
 // EnterHostCall is what a call of a host function does before its body: the interrupt and thread
-// switch checks, and the mark EndHostCall lets go of the body's roots to.
-func (r *Runtime) EnterHostCall() (mark int, err error) {
+// switch checks, and the mark EndHostCall takes.
+func (r *Runtime) EnterHostCall(m *HostMark) error {
 	if r.m.InterruptRequested() {
-		return 0, ErrInterrupted
+		return ErrInterrupted
 	}
 	if err := r.switchPoint(); err != nil {
-		return 0, err
+		return err
 	}
-	return len(r.roots), nil
+	r.markHost(m)
+	return nil
 }
 
-// EndHostCall lets go of what the body of a host call held past mark.
-func (r *Runtime) EndHostCall(mark int) {
-	if len(r.roots) != mark {
-		r.dropRoots(mark)
+// EndHostCall ends the host call m marked, letting go of what its body held.
+func (r *Runtime) EndHostCall(m *HostMark) {
+	r.hostReturned(m)
+	if len(r.roots) != m.roots {
+		r.dropRoots(m.roots)
 	}
 }
 
@@ -211,6 +215,7 @@ func (r *Runtime) Enter(me uintptr) (int, error) {
 	} else if r.cpuClock {
 		r.clockIn()
 	}
+	r.entrySP = mem.Ref(r.m.ReadUint64(mem.HdrStackSP))
 	return len(r.roots), nil
 }
 
@@ -218,6 +223,9 @@ func (r *Runtime) Enter(me uintptr) (int, error) {
 // withdrawn, and the GIL, as releaseGIL lets it go, left the goroutine's but idle, for its next call
 // to take back at once (Enter); with a goroutine waiting for it, it is released.
 func (r *Runtime) Leave(mark int) {
+	if t := r.cur; t == r.mainThread && (len(r.frames) != 0 || t.hostDepth != 0) {
+		r.unwindIdle(t)
+	}
 	if len(r.roots) != mark {
 		r.dropRoots(mark)
 	}

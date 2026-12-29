@@ -623,7 +623,7 @@ func (r *Runtime) caught(err error) (Value, bool) {
 	}
 	// Nothing counts the exception until the handler binds it, and making it and its traceback runs
 	// code (a getter, a collection), where another thread may take the GIL.
-	r.flying = append(r.flying, pe)
+	r.fly(pe)
 	exc := pe.Exc
 	if exc.Kind != model.KExc {
 		v, err := r.excOf(pe)

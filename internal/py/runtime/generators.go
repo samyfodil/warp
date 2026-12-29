@@ -278,7 +278,11 @@ func (r *Runtime) resumeIn(g, sent Value, thrown error, step *delegateStep, clos
 	// A throw runs the delegate before the frame executes: a collection there bounds the frame's live
 	// registers, and its traceback line, at the suspension point.
 	r.frames[len(r.frames)-1].pc = pc
-	r.genLive = append(r.genLive, genLive{ref, frame})
+	live := genLive{cell: ref, frame: frame}
+	if g.Kind == model.KAsyncGen {
+		live.ag = mem.Ref(g.Payload)
+	}
+	r.genLive = append(r.genLive, live)
 	if fo := r.get(regs, n+1); fo.Kind != 0 {
 		// The generator's frame object is this activation's.
 		r.setRecordValue(&r.frames[len(r.frames)-1].fobj, fo)
@@ -442,7 +446,7 @@ func (r *Runtime) parkLevel(t *pyThread, l parkedLevel, n int) error {
 	fn := r.get(l.regs, n)
 	r.frames = append(r.frames, activeFrame{frame: l.regs, fi: l.fi, pc: l.pc, globals: r.fnGlobals(fn), builtins: r.fnBuiltins(fn), inGen: true})
 	r.holdRecord(&r.frames[len(r.frames)-1])
-	r.genLive = append(r.genLive, genLive{l.ref, l.regs})
+	r.genLive = append(r.genLive, genLive{cell: l.ref, frame: l.regs})
 	t.parked = append(t.parked, l)
 	if fo := r.get(l.regs, n+1); fo.Kind != 0 {
 		r.setRecordValue(&r.frames[len(r.frames)-1].fobj, fo)
@@ -704,7 +708,7 @@ func (r *Runtime) genInExit(g Value, stage mem.Ref, exit uint64) (Value, bool, b
 	f := &r.frames[top]
 	*f = activeFrame{frame: frame, fi: fi, globals: r.fnGlobals(fn), builtins: r.fnBuiltins(fn)}
 	r.holdRecord(f)
-	r.genLive = append(r.genLive, genLive{ref, frame})
+	r.genLive = append(r.genLive, genLive{cell: ref, frame: frame})
 	u := r.unitOf(fi)
 	n := u.nats[fi-u.base]
 	roots, pend := len(r.roots), len(r.pend)
