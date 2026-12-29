@@ -144,9 +144,10 @@ type Runtime struct {
 	interrupts     atomic.Uint64 // Interrupt calls; interruptsSeen is their count as of the last outermost call's end
 	interruptsSeen uint64
 
-	faultErr  *EngineError // set once native code faulted: the Runtime refuses all further work
-	faultOn   bool         // panic-on-fault is armed by the outermost call in progress
-	faultPrev bool         // the goroutine's setting before it was armed
+	faultErr  *EngineError      // set once native code faulted: the Runtime refuses all further work
+	faultOn   bool              // panic-on-fault is armed by the outermost call in progress
+	faultPrev bool              // the goroutine's setting before it was armed
+	outer     jsruntime.GoEntry // what the outermost call in progress found (armFault)
 
 	builders []*StringBuilder // BuildString's builders, one per nesting depth
 	building int              // the builders in use
@@ -1461,20 +1462,35 @@ func (r *Runtime) armFault() bool {
 	}
 	r.faultOn = true
 	r.faultPrev = debug.SetPanicOnFault(true)
+	r.outer = r.vm.MarkEntry()
 	return true
+}
+
+// unwindOuter puts back what the outermost call found (MarkEntry): a panic no host function recovered,
+// which leaves the call to the embedder's recover, skipped the ends of every call it unwound. The call
+// ends as it began (faultEnd), so the next one collects, drains its jobs and pins as one does after a
+// return. The facade's own bodies and locals end in deferred calls.
+func (r *Runtime) unwindOuter() {
+	r.vm.UnwindEntry(r.outer)
+	r.depth, r.args, r.rawBuf, r.scripts = 0, r.args[:0], r.rawBuf[:0], r.scripts[:0]
+	r.disarmLimits()
 }
 
 // endFault is armFault's deferred half: it turns a fault panic into ErrFault and restores the
 // goroutine's setting.
 func (r *Runtime) endFault(armed bool, err *error) { r.faultEnd(armed, recover(), err) }
 
-// faultEnd is endFault with p, what recover returned.
+// faultEnd is endFault with p, what recover returned. Any other panic goes on to the embedder, the
+// outermost call it leaves put back as it began (unwindOuter).
 func (r *Runtime) faultEnd(armed bool, p any, err *error) {
 	r.disarmFault(armed)
 	if p == nil {
 		return
 	}
 	if !isFault(p) {
+		if armed {
+			r.unwindOuter()
+		}
 		panic(p)
 	}
 	*err = r.fault(p)
@@ -1986,6 +2002,7 @@ func (r *Runtime) stage(st []value.Value, args []Value) bool {
 // takes.
 func (r *Runtime) callTop(fn value.Value, n int) (_ Value, err error) {
 	r.faultOn, r.faultPrev = true, debug.SetPanicOnFault(true)
+	r.outer = r.vm.MarkEntry()
 	done := false
 	defer func() {
 		if !done {
@@ -2231,11 +2248,11 @@ type Func func(call FunctionCall) (Value, error)
 
 func (r *Runtime) hostFunc(fn Func, withNewTarget bool) jsruntime.HostFunc {
 	return func(_ *jsruntime.VM, this value.Value, args []value.Value) (res value.Value, err error) {
+		depth, frames := r.depth, len(r.bodies)
 		r.depth++
-		frames := len(r.bodies)
 		defer func() {
 			r.bodies = r.bodies[:frames]
-			r.depth--
+			r.depth = depth
 			if p := recover(); p != nil {
 				res, err = value.Undefined, r.fromPanic(p)
 			}
@@ -2289,8 +2306,8 @@ func (r *Runtime) lentHostFunc(fn Func, withNewTarget bool) jsruntime.HostFunc {
 // localHostFunc is a host function whose body is kind, scoped or lent.
 func (r *Runtime) localHostFunc(fn Func, withNewTarget bool, kind body) jsruntime.HostFunc {
 	return func(_ *jsruntime.VM, this value.Value, args []value.Value) (res value.Value, err error) {
+		depth, frames, locals, argTop := r.depth, len(r.bodies), r.vm.HostLocalCount(), len(r.args)
 		r.depth++
-		frames, locals, argTop := len(r.bodies), r.vm.HostLocalCount(), len(r.args)
 		defer func() {
 			if p := recover(); p != nil {
 				res, err = value.Undefined, r.fromPanic(p)
@@ -2298,7 +2315,7 @@ func (r *Runtime) localHostFunc(fn Func, withNewTarget bool, kind body) jsruntim
 			r.args = r.args[:argTop]
 			r.vm.TruncateHostLocals(locals)
 			r.bodies = r.bodies[:frames]
-			r.depth--
+			r.depth = depth
 		}()
 		r.bodies = append(r.bodies, kind)
 		call := FunctionCall{This: r.localOf(kind, this)}
@@ -2498,9 +2515,10 @@ func (r *Runtime) callDirect(d *direct, fn, this Value, args []Value) (Value, er
 		r.args = append(r.args, a)
 	}
 	r.bodies = append(r.bodies, d.kind)
+	depth := r.depth
 	r.depth++
 	out, panicked, ferr := r.runDirect(d, FunctionCall{This: this, Arguments: r.args[argTop:len(r.args):len(r.args)]})
-	r.depth--
+	r.depth = depth
 	var res value.Value
 	if ferr == nil {
 		res, ferr = r.raw(out)

@@ -864,15 +864,15 @@ func argAs[T any](r *Runtime, args []value.Value, i int) (T, error) {
 // (jobs drain only at the outermost level), a collection hold over the raw arguments, and a panic
 // turned into a throw.
 func (r *Runtime) typed(body func() (value.Value, error)) (res value.Value, err error) {
+	depth, frames := r.depth, len(r.bodies)
 	r.depth++
 	r.vm.HoldCollection()
-	frames := len(r.bodies)
 	r.bodies = append(r.bodies, goCode)
 	// A body that does not return, panicking, has the deferred call end it and recover.
 	ended := false
 	defer func() {
 		if !ended {
-			r.endTyped(frames)
+			r.endTyped(depth, frames)
 			if p := recover(); p != nil {
 				res, err = value.Undefined, r.fromPanic(p)
 			}
@@ -880,14 +880,14 @@ func (r *Runtime) typed(body func() (value.Value, error)) (res value.Value, err 
 	}()
 	res, err = body()
 	ended = true
-	r.endTyped(frames)
+	r.endTyped(depth, frames)
 	return res, err
 }
 
-func (r *Runtime) endTyped(frames int) {
+func (r *Runtime) endTyped(depth, frames int) {
 	r.bodies = r.bodies[:frames]
 	r.vm.ReleaseCollection()
-	r.depth--
+	r.depth = depth
 }
 
 func (r *Runtime) result(err error, out value.Value) (value.Value, error) {

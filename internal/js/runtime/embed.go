@@ -616,6 +616,31 @@ func (vm *VM) canCollect() bool {
 	return vm.hostCallDepth == vm.hostLifted && vm.gcHold == 0 && vm.loweredDepth == 0
 }
 
+// A GoEntry is what an outermost call from Go into the VM finds of it that is not its idle state
+// (MarkEntry), for UnwindEntry to put back after a panic the call did not recover left it: the panic
+// skipped every end of the calls it unwound, the hold on collection theirs among them.
+type GoEntry struct {
+	hold          int
+	sp            uint64
+	hstack, grows uint32
+}
+
+func (vm *VM) MarkEntry() GoEntry {
+	return GoEntry{vm.gcHold, vm.mem.ReadUint64(mem.HdrStackSP), vm.handlerStack(), vm.handlerGrows}
+}
+
+// UnwindEntry puts the VM back as MarkEntry found it: idle, the calls, steps, frames and native exits
+// the panic left begun ended.
+func (vm *VM) UnwindEntry(e GoEntry) {
+	vm.unwindHost(&hostEntry{depth: -1, hstack: e.hstack, grows: e.grows})
+	vm.hostCallDepth, vm.gcHold, vm.loweredDepth = 0, e.hold, 0
+	vm.hostSaves, vm.hostCell, vm.hostFrameMark, vm.hostNewTarget = vm.hostSaves[:0], 0, 0, value.Undefined
+	if vm.exitDepth() != 0 {
+		vm.nat.PopExit(0)
+	}
+	vm.mem.WriteUint64(mem.HdrStackSP, e.sp)
+}
+
 // HoldCollection defers every collection until the matching ReleaseCollection, so a host may hold
 // raw, unrooted values across calls that run JS (a getter, a helper function) while it builds or
 // reads a structure. A collection the pressure asks for meanwhile is not lost: the pressure persists
