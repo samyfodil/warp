@@ -20,6 +20,7 @@ const ConstructLanding = GetterLanding
 const (
 	hkGetterLanding    = GetterLanding
 	hkConstructLanding = ConstructLanding
+	hkX0Return         = X0Return
 )
 
 // kernelResumeKernel and kernelHandoffKernel are handKernelResume's and handKernelHandoff's
