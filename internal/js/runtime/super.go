@@ -312,6 +312,8 @@ func (vm *VM) construct(ctor value.Value, args []value.Value, newTarget value.Va
 		if newTarget == ctor && (callee.FieldInit == 0 || callee.FieldInitsInBody) {
 			first = vm.readU32(cell, value.FuncFlagsOff)>>value.FuncFlagCtorCapShift == 0
 			bodySize = value.PlainBodySize(vm.ctorInstanceCap(cell, target))
+		} else if newTarget != ctor {
+			bodySize = value.PlainBodySize(vm.derivedInstanceCap(newTarget))
 		}
 		t, err := vm.ordinaryCreateSized(newTarget, ctor, bodySize)
 		if err != nil {

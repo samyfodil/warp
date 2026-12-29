@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"github.com/samyfodil/warp/internal/liveness"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -175,21 +176,61 @@ func (vm *VM) noteCtorShape(cell, inst uint32) {
 	vm.mem.Barrier(mem.Ref(cell))
 }
 
-// noteDerived records in the cell of newTarget, a derived constructor, its base's construct of inst:
-// the capacity a super call gives instances (value.DirectProps) in the flags' capacity byte, which
-// a derived constructor's own constructs never take, and with shapes the root inst was born with,
-// so the super-call kernel, which hands the first super call to Go, births the next ones shaped.
-func (vm *VM) noteDerived(newTarget value.Value, inst uint32) {
-	cell := vm.objInternal(newTarget.Ref())
+// derivedCtorCell is the function cell of f when it is a JavaScript derived constructor, else 0.
+func (vm *VM) derivedCtorCell(f value.Value) uint32 {
+	cell := vm.objInternal(f.Ref())
 	if cell == 0 || vm.mem.Cell(mem.Ref(cell)).Tag != value.TagFuncCell || vm.readU32(cell, value.FuncKindOff) != value.FuncKindJS ||
 		!vm.protoRef(vm.readU32(cell, value.FuncTargetOff)).DerivedCtor {
+		return 0
+	}
+	return cell
+}
+
+// derivedInstanceCap is the direct capacity a base's construct gives the instance of newTarget, a
+// derived constructor: the properties the bodies of its class chain store into this, at least
+// value.DirectProps and at most value.PlainExactMax, so that a subclass's fields stay in the cell.
+// Taken at the first such construct, it rides the constructor's capacity byte
+// (value.FuncFlagCtorCapShift), which a derived constructor's own constructs never take and the
+// super-call kernel reads. Any other newTarget's is value.DirectProps.
+func (vm *VM) derivedInstanceCap(newTarget value.Value) int {
+	cell := vm.derivedCtorCell(newTarget)
+	if cell == 0 {
+		return value.DirectProps
+	}
+	flags := vm.readU32(cell, value.FuncFlagsOff)
+	if c := flags >> value.FuncFlagCtorCapShift; c != 0 {
+		return int(c)
+	}
+	total := 0
+	for f, depth := newTarget.Ref(), 0; f != 0 && depth < 8 && total < value.PlainExactMax; depth++ {
+		fc := vm.objInternal(f)
+		if fc == 0 || vm.mem.Cell(mem.Ref(fc)).Tag != value.TagFuncCell || vm.readU32(fc, value.FuncKindOff) != value.FuncKindJS {
+			break
+		}
+		target := vm.readU32(fc, value.FuncTargetOff)
+		m := vm.modules[vm.fnRefMid(target)]
+		total += liveness.ThisStores(m.art, int(target-m.fnBase))
+		if !vm.protoRef(target).DerivedCtor {
+			break
+		}
+		f = vm.readU32(f, value.ObjProtoOff)
+	}
+	c := max(value.DirectProps, min(total, value.PlainExactMax))
+	vm.writeU32(cell, value.FuncFlagsOff, flags|uint32(c)<<value.FuncFlagCtorCapShift)
+	return c
+}
+
+// noteDerived records in the cell of newTarget, a derived constructor, the root its base's construct
+// of inst gave it, so the super-call kernel, which hands the first super call to Go, births the next
+// ones shaped. A root of another capacity than derivedInstanceCap's is not kept.
+func (vm *VM) noteDerived(newTarget value.Value, inst uint32) {
+	cell := vm.derivedCtorCell(newTarget)
+	if cell == 0 {
 		return
 	}
-	if flags := vm.readU32(cell, value.FuncFlagsOff); flags>>value.FuncFlagCtorCapShift == 0 {
-		vm.writeU32(cell, value.FuncFlagsOff, flags|value.DirectProps<<value.FuncFlagCtorCapShift)
-	}
 	s := vm.readU32(inst, value.ObjShapeOff)
-	if !vm.shapes || s == 0 || vm.directCap(inst) != value.DirectProps || vm.readU32(cell, value.FuncCtorShapeOff) == s {
+	if !vm.shapes || s == 0 || uint32(vm.directCap(inst)) != vm.readU32(cell, value.FuncFlagsOff)>>value.FuncFlagCtorCapShift ||
+		vm.readU32(cell, value.FuncCtorShapeOff) == s {
 		return
 	}
 	vm.writeU32(cell, value.FuncCtorShapeOff, s)

@@ -13455,35 +13455,43 @@ protofound:
 	BEQ  handoff
 	// R13: the instance, as handNewObject births one.
 	// A derived new.target's first super call is Go's (hand_amd64.s's).
+	// R11: the instance's direct capacity, new.target's (derivedInstanceCap).
 	ADD  R6, R1, R7
 	MOVWU const_hkObjInt(R7), R7
-	CBZ  R7, rebump
+	CBZ  R7, plain
 	ADD  R7, R1, R7
 	MOVBU (R7), R10
 	CMP  $const_hkTagFuncCell, R10
-	BNE  rebump
+	BNE  plain
 	MOVWU const_hkFuncKind(R7), R10
 	CMP  $const_hkFuncKindJS, R10
-	BNE  rebump
+	BNE  plain
 	MOVWU const_hkFuncFlags(R7), R10
 	TST  $const_hkDerivedChecked, R10
-	BEQ  rebump
-	LSR  $const_hkCtorCapShift, R10, R10
-	CBZ  R10, handoff
+	BEQ  plain
+	LSR  $const_hkCtorCapShift, R10, R11
+	CBZ  R11, handoff
+	B    rebump
+plain:
+	MOVD $const_hkSuperCap, R11
 rebump:
+	MOVD $const_hkPropEntry, R12
+	MUL  R12, R11, R12
+	ADD  $const_hkEntriesStart, R12, R12
 	MOVD const_hkHeapNext(R1), R13
-	ADD  $const_hkSuperTotal, R13, R14
+	ADD  R12, R13, R14
 	MOVD const_hkHeapLimit(R1), R15
 	CMP  R15, R14
 	BHI  refill
 	MOVD R14, const_hkHeapNext(R1)
 	ADD  R13, R1, R14
-	MOVD $const_hkSuperHeader, R15
+	LSL  $32, R12, R15
+	ORR  $const_hkTagObject, R15, R15
 	MOVD R15, (R14)
 	STP  (ZR, ZR), 8(R14)
 	MOVD ZR, 24(R14)
 	ADD  $const_hkEntriesStart, R14, R10
-	MOVD $const_hkSuperCap, R12
+	MOVD R11, R12
 izero:
 	MOVD ZR, (R10)
 	ADD  $const_hkPropEntry, R10, R10
@@ -13505,7 +13513,8 @@ izero:
 	CMP  R8, R12
 	BNE  sshaped
 	MOVWU const_hkShapeLayout(R10), R12
-	CMP  $const_hkSuperLayout, R12
+	ADD  $(const_hkSuperLayout-const_hkSuperCap), R11, R15
+	CMP  R15, R12
 	BNE  sshaped
 	MOVW R7, const_hkObjShape(R14)
 sshaped:

@@ -11,13 +11,28 @@ import (
 // escapes the body (a method called on it, an argument, a value stored), since what it reaches may
 // give the instance properties the count misses. One pass over the body.
 func ThisProps(art *bytecode.Artifact, fi int) int {
+	n, complete := thisStores(art, fi)
+	if !complete {
+		return 0
+	}
+	return n
+}
+
+// ThisStores is ThisProps' count of the stores alone, `this` escaping or not: a floor of the
+// properties an instance gains.
+func ThisStores(art *bytecode.Artifact, fi int) int {
+	n, _ := thisStores(art, fi)
+	return n
+}
+
+func thisStores(art *bytecode.Artifact, fi int) (int, bool) {
 	fn := art.Funcs[fi]
 	body := art.Code[fn.Entry : fn.Entry+fn.Length]
 	var this, names []uint16
-	escaped := false
+	complete := true
 	read := func(r uint16) {
 		if hasReg(this, r) {
-			escaped = true
+			complete = false
 		}
 	}
 	write := func(r uint16) {
@@ -28,7 +43,7 @@ func ThisProps(art *bytecode.Artifact, fi int) int {
 			}
 		}
 	}
-	for pc := 0; pc < len(body) && !escaped; pc += bytecode.InstrSize {
+	for pc := 0; pc < len(body); pc += bytecode.InstrSize {
 		op, a, b, c := bytecode.DecodeAt(body, pc)
 		switch {
 		case op == bytecode.OpLoadThis:
@@ -39,7 +54,7 @@ func ThisProps(art *bytecode.Artifact, fi int) int {
 			read(c)
 			if !hasReg(names, b) {
 				if names = append(names, b); len(names) > value.PlainExactMax {
-					return len(names)
+					return len(names), complete
 				}
 			}
 		case op == bytecode.OpGetProp && hasReg(this, b):
@@ -47,14 +62,11 @@ func ThisProps(art *bytecode.Artifact, fi int) int {
 		case op == bytecode.OpReturn:
 		default:
 			if !fnInstrEffects(art, fn, pc/bytecode.InstrSize, op, a, b, c, read, write) {
-				return 0
+				return len(names), false
 			}
 		}
 	}
-	if escaped {
-		return 0
-	}
-	return len(names)
+	return len(names), complete
 }
 
 func hasReg(set []uint16, r uint16) bool {

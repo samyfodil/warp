@@ -13532,36 +13532,43 @@ protofound:
 	JEQ  handoff
 	// AX: the instance, as handNewObject births one.
 	// A derived new.target's first super call is Go's, which notes its root (noteDerived).
+	// R13: the instance's direct capacity, new.target's (derivedInstanceCap).
 	MOVL 40(DI)(R10*1), R9
 	MOVL const_hkObjInt(SI)(R9*1), R9
 	TESTL R9, R9
-	JEQ  rebump
+	JEQ  plain
 	CMPB (SI)(R9*1), $const_hkTagFuncCell
-	JNE  rebump
+	JNE  plain
 	CMPL const_hkFuncKind(SI)(R9*1), $const_hkFuncKindJS
-	JNE  rebump
+	JNE  plain
 	MOVL const_hkFuncFlags(SI)(R9*1), R13
 	TESTL $const_hkDerivedChecked, R13
-	JEQ  rebump
+	JEQ  plain
 	SHRL $const_hkCtorCapShift, R13
 	JEQ  handoff
+	JMP  rebump
+plain:
+	MOVL $const_hkSuperCap, R13
 rebump:
+	IMUL3Q $const_hkPropEntry, R13, R9
+	ADDQ $const_hkEntriesStart, R9
 	MOVQ const_hkHeapNext(SI), AX
-	LEAQ const_hkSuperTotal(AX), R9
-	CMPQ R9, const_hkHeapLimit(SI)
+	LEAQ (AX)(R9*1), R8
+	CMPQ R8, const_hkHeapLimit(SI)
 	JHI  refill
-	MOVQ R9, const_hkHeapNext(SI)
-	MOVQ $const_hkSuperHeader, R9
+	MOVQ R8, const_hkHeapNext(SI)
+	SHLQ $32, R9
+	ORQ  $const_hkTagObject, R9
 	MOVQ R9, (SI)(AX*1)
 	MOVQ $0, 8(SI)(AX*1)
 	MOVQ $0, 16(SI)(AX*1)
 	MOVQ $0, 24(SI)(AX*1)
 	LEAQ const_hkEntriesStart(AX), R9
-	MOVL $const_hkSuperCap, R13
+	MOVQ R13, R8
 izero:
 	MOVQ $0, (SI)(R9*1)
 	ADDQ $const_hkPropEntry, R9
-	DECQ R13
+	DECQ R8
 	JNE  izero
 	MOVL BX, const_hkObjProto(SI)(AX*1)
 	// new.target's root (value.FuncCtorShapeOff, noteDerived) of this capacity, while it is its
@@ -13577,7 +13584,8 @@ izero:
 	JEQ  sshaped
 	CMPL const_hkShapeProto(SI)(R9*1), BX
 	JNE  sshaped
-	CMPL const_hkShapeLayout(SI)(R9*1), $const_hkSuperLayout
+	LEAQ (const_hkSuperLayout-const_hkSuperCap)(R13), R8
+	CMPL const_hkShapeLayout(SI)(R9*1), R8
 	JNE  sshaped
 	MOVL R9, const_hkObjShape(SI)(AX*1)
 sshaped:
