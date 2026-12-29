@@ -103,6 +103,10 @@ keeps a runtime on the interpreter; tests run a whole package that way with ZZ_P
 coverage. It turned on once the Python Go tests and the Lib/test gate matched the interpreter on
 both architectures.
 
+A function of more than maxNativeInstrs (65,536) instructions is never linked, eagerly or hot: at
+about 1.2 KiB of code an instruction, the 400,000-instruction function test_sys_settrace generates
+mapped 480 MB of code and buffered as much again.
+
 ## Calls in machine code
 
 A call of a linked Python function from Python code stays in machine code. The

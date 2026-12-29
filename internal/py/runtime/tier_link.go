@@ -21,6 +21,8 @@ func (l *nativeLinker) link(art *bytecode.Artifact, fi int, deaths [][]uint16, s
 		l.ready = true
 		l.k.SetIndirect(!baseline.KernelsNear())
 	}
+	// PyCode holds nothing of the linker's buffers, which a large function grows to many megabytes.
+	defer l.k.Trim()
 	c, err := l.k.LinkPy(art, fi, deaths, sites, names, baseline.PyGlobals{Dict: glob.dict, Builtins: glob.builtins, Epoch: glob.epoch, Program: glob.program}, defs)
 	if err != nil {
 		return nil, err
