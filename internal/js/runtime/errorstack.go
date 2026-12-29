@@ -194,7 +194,7 @@ func (vm *VM) makeHost() {
 		// The call's return ends what this makes (fastRestore).
 		l := &vm.fast
 		frame, idx, ip, parked = mem.Ref(uint32(l.cur)), int(uint32(l.cur>>32)), load.HandoffPC(l.code), false
-		l.flushed, l.saves, l.lifted = true, len(vm.hostSaves), vm.hostLifted
+		l.flushed, l.saves = true, len(vm.hostSaves)
 	}
 	s := hostSave{activeFrame: vm.activeFrame, callIPFrame: vm.callIPFrame, dispFrame: vm.dispFrame, activeFunc: vm.activeFunc,
 		callIP: vm.callIP, dispPC: vm.dispPC, segs: len(vm.stackSegs), deopts: len(vm.deoptFrames),

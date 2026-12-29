@@ -528,6 +528,7 @@ func (vm *VM) endFast(l *fastLive) {
 	vm.hostCallDepth = l.depth
 }
 
+//go:noinline
 func (vm *VM) unwindFast(l *fastLive) {
 	vm.unwindHost(&hostEntry{l.depth, l.lifted, vm.foundSince(l.saves)})
 }
@@ -620,7 +621,9 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 		// entry's to read; under any other, the call catches its own (fastGuarded).
 		l, armed := &vm.fast, vm.fastCatchAt == vm.loweredDepth+1
 		l.live, l.flushed, l.cur, l.code, l.depth = true, false, cur, code, vm.hostCallDepth
+		l.lifted = vm.hostLifted
 		l.sp, l.realmMark, l.mid = *(*uint64)(unsafe.Add(base, mem.HdrStackSP)), len(vm.realmSaves), vm.curMid
+		outer := len(vm.fastOuter)
 		vm.hostCallDepth++
 		var res value.Value
 		var ok bool
@@ -629,6 +632,11 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 			res, ok = f(this, args)
 		} else {
 			res, ok, panicked = vm.fastGuarded(f, this, args)
+		}
+		if len(vm.fastOuter) > outer {
+			// A panic the variant recovered skipped the fastUnnest of an entry it made, whose stash is
+			// this call's record.
+			vm.fast, vm.fastOuter = vm.fastOuter[outer], vm.fastOuter[:outer]
 		}
 		vm.endFast(l)
 		p.set, l.live = false, false
@@ -771,6 +779,8 @@ func (vm *VM) goHost(base unsafe.Pointer, code, ops, cur uint64, censusKey strin
 
 // unwindGoHost is unwindHost for goHost's call at depth, which found the hold lifted and saves host
 // saves.
+//
+//go:noinline
 func (vm *VM) unwindGoHost(depth, lifted, saves int) {
 	vm.unwindHost(&hostEntry{depth, lifted, vm.foundSince(saves)})
 }
