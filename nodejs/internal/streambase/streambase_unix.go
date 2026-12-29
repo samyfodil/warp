@@ -34,3 +34,6 @@ func setBlocking(r *js.Runtime, fd int, blocking bool) error {
 // writing is the bytes of the stream's last write that the descriptor still writes: none, as a
 // write it took here is written.
 func (st *Stream) writing() (int, error) { return 0, nil }
+
+// readErr is a read's error as libuv reports it, the system's own on Unix.
+func readErr(err error) error { return err }
