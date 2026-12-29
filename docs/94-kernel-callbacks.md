@@ -108,7 +108,10 @@ aux, first and the answer to the header words a resumed run reads (HdrCoreResume
 HdrCoreResumeAux, HdrCoreCallY, HdrCoreCallX), writes `coreout.InResume` to HdrCoreOut, pops the
 frame, puts back the caller's window, constant pool, HdrCurrent and the scratch words handCall's host
 arm left (the function cell, the operands, the site's resume), and runs the kernel again, returning
-to handKernelLand with HdrCorePending set to the builtin's native field.
+to handKernelLand with HdrCorePending set to the builtin's native field. With the frame popped, the
+answer and first are only in the header words, so while HdrCorePending is set the collector marks
+them (markRootSet): a run that declines reaches Go through a host call, whose entry may collect
+before Go takes the run.
 
 A run made again that declines must not start the builtin again in Go: its callbacks already ran.
 handKernelLand's answer clears HdrCorePending and HdrCoreOut; its decline (handKernelDecline) sends a
