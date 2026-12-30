@@ -615,6 +615,11 @@ func (e *emitter) claimSlots(forced []map[int]*tier2.Value, out [][]*tier2.Value
 					slot = at
 				}
 			}
+			if everywhere && slot < 0 {
+				// Its slots are all taken (a phi's, say) where it is another register's value too, a MOV's
+				// copy the code never made: it lives in that one.
+				slot = e.copySlot(v, func(r int) bool { return e.memIn[i][r] == nil && forced[i][r] == nil })
+			}
 			if !everywhere || slot < 0 || slot >= e.nregs {
 				continue
 			}
@@ -627,6 +632,23 @@ func (e *emitter) claimSlots(forced []map[int]*tier2.Value, out [][]*tier2.Value
 		}
 	}
 	return claimed
+}
+
+// copySlot is a register whose slot free takes that some frame state says holds v, -1 for none.
+func (e *emitter) copySlot(v *tier2.Value, free func(int) bool) int {
+	for _, b := range e.f.Blocks {
+		for _, x := range b.Values {
+			if x.State == nil {
+				continue
+			}
+			for r, s := range x.State.Regs {
+				if s != nil && content(s) == v && r < e.nregs && free(r) {
+					return r
+				}
+			}
+		}
+	}
+	return -1
 }
 
 // memFixpoint is memFlow's fixpoint with the claimed slots: each block's memIn, and what each block
