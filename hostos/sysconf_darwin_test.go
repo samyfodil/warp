@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -15,7 +16,14 @@ func TestSysconfMatchesLibc(t *testing.T) {
 	if err != nil {
 		t.Skip("no python3")
 	}
-	out, err := exec.Command(py, "-I", "-c", `import ctypes, json
+	args := []string{py}
+	// Under Rosetta the C library answers for the translated process's architecture (4 KiB pages
+	// on amd64), so the python3 it is compared with runs translated too: the system's, which is
+	// universal.
+	if s, err := syscall.Sysctl("sysctl.proc_translated"); err == nil && len(s) > 0 && s[0] == 1 {
+		args = []string{"/usr/bin/arch", "-x86_64", "/usr/bin/python3"}
+	}
+	out, err := exec.Command(args[0], append(args[1:], "-I", "-c", `import ctypes, json
 libc = ctypes.CDLL(None, use_errno=True)
 libc.sysconf.restype = ctypes.c_long
 libc.pathconf.restype = ctypes.c_long
@@ -33,7 +41,7 @@ for p in ["/", "/dev", "/tmp"]:
     for i in range(32):
         ctypes.set_errno(0)
         r["pathconf"][p + ":" + str(i)] = [libc.pathconf(p.encode(), i), ctypes.get_errno()]
-print(json.dumps(r))`).Output()
+print(json.dumps(r))`)...).Output()
 	if err != nil {
 		t.Skip("python3 ctypes:", err)
 	}
