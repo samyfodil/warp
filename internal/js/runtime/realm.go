@@ -962,7 +962,9 @@ func (vm *VM) validateDynamicSource(src value.Value, codeLike bool) (string, boo
 		return vm.strContentBE(src.Ref()), true, nil
 	}
 	if vm.modifyCodeGen != nil {
+		e := vm.enterGoCallback()
 		v, err := vm.modifyCodeGen(src, codeLike)
+		vm.leaveGoCallback(&e)
 		if err != nil {
 			return "", false, err
 		}

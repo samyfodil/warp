@@ -87,7 +87,10 @@ func (vm *VM) loadImport(referrer, specifier string, attrs bytecode.ImportAttrs)
 	if vm.importResolver == nil {
 		return nil, "", errNoResolver
 	}
-	return vm.importResolver(referrer, specifier, attrs)
+	e := vm.enterGoCallback()
+	art, path, err := vm.importResolver(referrer, specifier, attrs)
+	vm.leaveGoCallback(&e)
+	return art, path, err
 }
 
 var errNoResolver = errors.New("no import resolver")
@@ -308,7 +311,9 @@ func (vm *VM) SetDynamicImportHook(fn func(mid int, specifier string, attrs byte
 
 // hostDynamicImport is the import() of the hook: its promise, or prom settled by what it returned.
 func (vm *VM) hostDynamicImport(prom value.Value, promCell uint32, specifier string, attrs bytecode.ImportAttrs) (value.Value, error) {
+	e := vm.enterGoCallback()
 	res, err := vm.dynamicImportHook(vm.referrerUnit(vm.curMid), specifier, attrs)
+	vm.leaveGoCallback(&e)
 	if err != nil {
 		var te *ThrownError
 		if errors.As(err, &te) {

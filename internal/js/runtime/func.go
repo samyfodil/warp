@@ -2121,12 +2121,15 @@ func (vm *VM) callHost(frame mem.Ref, dst, base, argc uint16, cell uint32) error
 	if ferr != nil {
 		return ferr
 	}
-	depth := vm.hostCallDepth
-	vm.hostCallDepth = depth + 1 // suppress GC while this host builtin runs (its Go locals aren't roots)
+	e := vm.hostEntry()
+	vm.hostCallDepth = e.depth + 1 // suppress GC while this host builtin runs (its Go locals aren't roots)
 	var savedRealm *realmFields
 	var swapped bool
 	if vm.realmsByGlobal != nil && !vm.sameRealmHostCell(cell) {
 		savedRealm, swapped = vm.calleeRealmSwitch(vm.getReg(frame, base+1))
+		if swapped {
+			e.global, e.held = vm.globalObj, int32(len(vm.heldRealms))
+		}
 	}
 	savedNT := vm.takeNewTarget()
 	// The arguments are the caller's operand region itself (regWindow), which the caller's frame
@@ -2145,10 +2148,13 @@ func (vm *VM) callHost(frame mem.Ref, dst, base, argc uint16, cell uint32) error
 	}
 	vm.hostCell, vm.hostActs = savedCell, vm.hostActs[:acts]
 	vm.hostNewTarget = savedNT
+	if vm.hostCallDepth != e.depth+1 {
+		vm.unwindHost(&e)
+	}
+	vm.hostCallDepth = e.depth
 	if swapped {
 		vm.restoreCallerRealm(savedRealm)
 	}
-	vm.hostCallDepth = depth
 	vm.leaveHostActivation(ha)
 	if vm.mem.ReadUint64(mem.HdrStackSP) > sp {
 		// A panic the builtin recovered left the activation a call under it charged.
@@ -2266,7 +2272,7 @@ type HostCall struct {
 	nt      value.Value
 	realm   *realmFields
 	ha      hostActivation
-	depth   int
+	e       hostEntry
 	acts    int
 	cell    uint32
 	swapped bool
@@ -2281,9 +2287,12 @@ func (vm *VM) enterHost(hc *HostCall, fn value.Value, cell uint32, this value.Va
 	if err != nil {
 		return err
 	}
-	hc.ha, hc.depth, hc.cell = ha, vm.hostCallDepth, vm.hostCell
+	hc.ha, hc.e, hc.cell = ha, vm.hostEntry(), vm.hostCell
 	vm.hostCallDepth++ // suppress GC while this host builtin runs (its Go locals aren't roots)
 	hc.realm, hc.swapped = vm.calleeRealmSwitch(fn)
+	if hc.swapped {
+		hc.e.global, hc.e.held = vm.globalObj, int32(len(vm.heldRealms))
+	}
 	hc.nt = vm.takeNewTarget()
 	hc.acts = vm.pushHostAct(cell, this, vm.hostNewTarget.IsObjectLike())
 	vm.hostCell = cell
@@ -2294,11 +2303,100 @@ func (vm *VM) enterHost(hc *HostCall, fn value.Value, cell uint32, this value.Va
 func (vm *VM) leaveHost(hc *HostCall) {
 	vm.hostCell, vm.hostActs = hc.cell, vm.hostActs[:hc.acts]
 	vm.hostNewTarget = hc.nt
+	if vm.hostCallDepth != hc.e.depth+1 {
+		vm.unwindHost(&hc.e)
+	}
+	vm.hostCallDepth = hc.e.depth
 	if hc.swapped {
 		vm.restoreCallerRealm(hc.realm)
 	}
-	vm.hostCallDepth = hc.depth
 	vm.leaveHostActivation(hc.ha)
+}
+
+// A hostEntry is what a host call finds that a panic its function recovers may leave changed: the
+// panic skipped the ends of the calls, steps and JS entries it unwound. The call's end compares only
+// the depth (hostCallDepth unlike depth+1 is such a panic: every panic comes out of a deeper host
+// call) and puts the rest back then (unwindHost).
+type hostEntry struct {
+	depth, lifted int
+	hostFound
+}
+
+// A hostFound is a hostEntry past the hold: what only JS changes, so a call that runs no JS before it
+// takes it (makeHost) finds it as it began.
+type hostFound struct {
+	jsEntry     uint64
+	hsp, hstack uint32  // the handler stack's depth and cell
+	grows       uint32  // handlerGrows
+	global      uint32  // the running realm's
+	term        mem.Ref // run.term
+	realmSaves  int32   // realms the calls made in the loop saved
+	held        int32   // realms set aside (heldRealms)
+	lowered     int32   // loweredDepth
+	entryArgs   int32
+}
+
+func (vm *VM) hostEntry() hostEntry {
+	return hostEntry{vm.hostCallDepth, vm.hostLifted, vm.hostFound()}
+}
+
+func (vm *VM) hostFound() hostFound {
+	base := unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
+	return hostFound{vm.jsEntry, *(*uint32)(unsafe.Add(base, mem.HdrHandlerSP)), *(*uint32)(unsafe.Add(base, mem.HdrHandlerStack)),
+		vm.handlerGrows, vm.globalObj, vm.run.term, int32(len(vm.realmSaves)), int32(len(vm.heldRealms)),
+		int32(vm.loweredDepth), int32(len(vm.entryArgs))}
+}
+
+// unwindHost ends what a panic the host call that found e recovered left begun above it: the hold on
+// collection the calls it unwound raised and lifted (a forwarding builtin's lift left raised lets
+// collections run under a builtin further up whose Go locals hold values nothing else does), the
+// generator steps, roots, stringifiers and builtin activations they pushed, each tagged with the depth
+// it was pushed at, the realms they switched to, and the try handlers of the frames it unwound, which a
+// throw would otherwise resume in a frame that is gone.
+func (vm *VM) unwindHost(e *hostEntry) {
+	d := e.depth
+	vm.hostLifted, vm.jsEntry = e.lifted, e.jsEntry
+	// Entries into machine code and calls from Go end these without a defer.
+	vm.loweredDepth, vm.run.term = int(e.lowered), e.term
+	vm.entryArgs = vm.entryArgs[:min(int(e.entryArgs), len(vm.entryArgs))]
+	vm.builtinEntries = vm.builtinEntries[:above(vm.builtinEntries, d, func(b *builtinEntry) int { return b.depth })]
+	vm.hostActs = vm.hostActs[:above(vm.hostActs, d, func(a *hostAct) int { return a.depth })]
+	vm.closeRoots = vm.closeRoots[:above(vm.closeRoots, d, func(r *heldRoot) int { return r.depth })]
+	vm.genSteps = vm.genSteps[:above(vm.genSteps, d, func(s *genStep) int { return s.depth })]
+	vm.jsonActive = vm.jsonActive[:above(vm.jsonActive, d, func(s **jsonStringifier) int { return (*s).at })]
+	vm.unwindDrives(d)
+	vm.unwindRealm(e)
+	// Another stack where one was and none grew since is a body's that machine code swapped in
+	// (handAsyncCall, handGenResume), and the one found is live.
+	if vm.handlerStack() != e.hstack && e.hstack != 0 && vm.handlerGrows == e.grows {
+		vm.setHandlerStack(e.hstack)
+		vm.setHandlerCap(vm.handlerCapOf(e.hstack))
+		vm.setHandlerSP(e.hsp)
+	} else if vm.handlerSP() > e.hsp {
+		vm.setHandlerSP(e.hsp)
+	}
+}
+
+// unwindRealm makes the realm the call that found e began in the running one again: the saves of the
+// calls a panic unwound are released, and a switch Go made (a host callee's, holdRealm's), whose
+// snapshot went with its Go frame, is made again from the realm's record.
+func (vm *VM) unwindRealm(e *hostEntry) {
+	vm.realmSaveRelease(int(e.realmSaves))
+	if vm.globalObj != e.global {
+		if r := vm.realmsByGlobal[e.global]; r != nil {
+			vm.loadRealm(r)
+		}
+	}
+	vm.heldRealms = vm.heldRealms[:min(int(e.held), len(vm.heldRealms))]
+}
+
+// above is the length of s past its records pushed deeper than depth d.
+func above[T any](s []T, d int, depth func(*T) int) int {
+	n := len(s)
+	for n > 0 && depth(&s[n-1]) > d {
+		n--
+	}
+	return n
 }
 
 // hostID is the host-table entry of the host function fn, ok false for any other value. A
@@ -2373,7 +2471,10 @@ func classCtorCallMsg(name string) string {
 func (vm *VM) classCtorCallError(fn value.Value, name string) error {
 	saved, swapped := vm.calleeRealmSwitch(fn)
 	if vm.classCallHook != nil {
-		if err := vm.classCallHook(fn); err != nil {
+		e := vm.enterGoCallback()
+		err := vm.classCallHook(fn)
+		vm.leaveGoCallback(&e)
+		if err != nil {
 			if swapped {
 				vm.restoreCallerRealm(saved)
 			}

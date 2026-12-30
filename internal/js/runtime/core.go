@@ -25,8 +25,7 @@ func (vm *VM) collectForRoom(operands []value.Value) bool {
 	if vm.hostCallDepth != vm.hostLifted+1 || vm.gcHold != 0 {
 		return false
 	}
-	held := len(vm.closeRoots)
-	vm.closeRoots = append(vm.closeRoots, operands...)
+	held := vm.holdRoots(operands...)
 	full := vm.gcFull
 	vm.gcFull = true
 	vm.collect()
@@ -72,7 +71,7 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 		if held < 0 {
 			held = len(vm.closeRoots)
 		}
-		vm.closeRoots = append(vm.closeRoots, v)
+		vm.holdRoot(v)
 	}
 	// The latest answer and the latest first operand of an Array callback are roots, each replacing
 	// the one before it: a builtin over a long array makes a callback for each index.
@@ -83,7 +82,7 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 			last = len(vm.closeRoots) - 1
 			return
 		}
-		vm.closeRoots[last] = v
+		vm.closeRoots[last].v = v
 	}
 	holdFirst := func(v value.Value) {
 		if firstRoot < 0 {
@@ -91,7 +90,7 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 			firstRoot = len(vm.closeRoots) - 1
 			return
 		}
-		vm.closeRoots[firstRoot] = v
+		vm.closeRoots[firstRoot].v = v
 	}
 	var state, aux uint64
 	var answer, first value.Value
@@ -528,18 +527,14 @@ func (vm *VM) coreArrayOf(x, y value.Value) (value.Value, error) {
 		vals[i] = value.NewString(uint32(at))
 		at += mem.Ref(vm.mem.ReadUint64(at) >> 32)
 	}
-	n := len(vm.closeRoots)
-	vm.closeRoots = append(vm.closeRoots, vals...)
-	defer func() { vm.closeRoots = vm.closeRoots[:n] }()
+	defer vm.releaseRoots(vm.holdRoots(vals...))
 	return vm.reArrayOf(vals)
 }
 
 // collectString appends string r to the chunked array *collect (made when it is not yet), a chunk
 // holding collectChunk strings, and answers the array.
 func (vm *VM) collectString(collect *value.Value, r value.Value) (value.Value, error) {
-	n := len(vm.closeRoots)
-	vm.closeRoots = append(vm.closeRoots, r)
-	defer func() { vm.closeRoots = vm.closeRoots[:n] }()
+	defer vm.releaseRoots(vm.holdRoots(r))
 	var err error
 	if *collect == value.Undefined {
 		if *collect, err = vm.newArrayLen(0); err != nil {

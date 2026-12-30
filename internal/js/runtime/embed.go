@@ -11,6 +11,7 @@ import (
 	"github.com/samyfodil/warp/internal/jitcore"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
+	shared "github.com/samyfodil/warp/internal/vm"
 )
 
 // RunJobs drains the job queue the way Run does after a program's <main> returns (drainAfterMain):
@@ -614,6 +615,44 @@ func (vm *VM) MemoryReducer() (time.Duration, bool) {
 // point's own condition, as CollectIfPressured's, no HoldCollection, and no lowered activation.
 func (vm *VM) canCollect() bool {
 	return vm.hostCallDepth == vm.hostLifted && vm.gcHold == 0 && vm.loweredDepth == 0
+}
+
+// A GoEntry is what an outermost call from Go into the VM finds of it that is not its idle state
+// (MarkEntry), for UnwindEntry to put back after a panic the call did not recover left it: the panic
+// skipped every end of the calls it unwound, the hold on collection theirs among them.
+type GoEntry struct {
+	// Four fields in four words, which the compiler keeps in registers on the call from Go.
+	hold     int
+	sp       uint64
+	handlers struct{ stack, grows uint32 }
+	running  struct{ global, mid uint32 } // the running realm's global and module
+}
+
+func (vm *VM) MarkEntry() (e GoEntry) {
+	e.hold, e.sp = vm.gcHold, vm.mem.ReadUint64(mem.HdrStackSP)
+	e.handlers.stack, e.handlers.grows = vm.handlerStack(), vm.handlerGrows
+	e.running.global, e.running.mid = vm.globalObj, uint32(vm.curMid)
+	return e
+}
+
+// UnwindEntry puts the VM back as MarkEntry found it: idle, the calls, steps, frames and native exits
+// the panic left begun ended.
+func (vm *VM) UnwindEntry(e GoEntry) {
+	vm.unwindHost(&hostEntry{depth: -1, hostFound: hostFound{hstack: e.handlers.stack, grows: e.handlers.grows, global: e.running.global}})
+	vm.hostCallDepth, vm.gcHold = 0, e.hold
+	// A pending host call left unmade would have the next call into JS make the bookkeeping of a frame
+	// that is gone, and root it by its exit.
+	vm.pendHost.set, vm.fast.live, vm.fastOuter, vm.fastCatchAt = false, false, vm.fastOuter[:0], 0
+	vm.hostSaves, vm.hostCell, vm.hostFrameMark, vm.hostNewTarget = vm.hostSaves[:0], 0, 0, value.Undefined
+	vm.stackSegs, vm.deoptFrames = vm.stackSegs[:0], vm.deoptFrames[:0]
+	vm.goArgs = vm.goArgs[:0]
+	if vm.nat.ExitStack != 0 {
+		vm.nat.PopExit(shared.ExitHdrSize)
+	}
+	vm.mem.WriteUint64(mem.HdrStackSP, e.sp)
+	if mid := int(e.running.mid); vm.curMid != mid {
+		vm.useModule(mid)
+	}
 }
 
 // HoldCollection defers every collection until the matching ReleaseCollection, so a host may hold

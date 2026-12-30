@@ -43,5 +43,8 @@ func (vm *VM) jobError(err error) error {
 	if !ok || vm.jobErrorHandler == nil {
 		return err
 	}
-	return vm.jobErrorHandler(te.Value)
+	e := vm.enterGoCallback()
+	err = vm.jobErrorHandler(te.Value)
+	vm.leaveGoCallback(&e)
+	return err
 }

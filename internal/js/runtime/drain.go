@@ -236,14 +236,10 @@ func (vm *VM) finishDrainedAwait(react uint32, st *jitcore.DrainState, exited bo
 	saved := handlerState{stack: uint32(st.HStack), sp: uint32(st.HSP), cap: uint32(st.HSP >> 32)}
 	saved.held = vm.holdStack(saved.stack)
 	vm.mem.Pin(mem.Ref(vm.handlerStack()))
-	savedGen, savedKind := vm.curGen, vm.suspendKind
-	vm.curGen, vm.suspendKind = gen, suspendNone
-	vm.genRoots = append(vm.genRoots, gen)
+	vm.driveGen(gen, saved, 0)
 	v, err := vm.driveNativeResume(frame, target, 0, st.Code)
 	kind := vm.suspendKind
-	vm.popGenRoot(gen)
-	vm.curGen, vm.suspendKind = savedGen, savedKind
-	vm.leaveGenHandlers(gen, saved)
+	vm.endDrive()
 	vm.mem.PopFrame(mem.Ref(st.Acct))
 	if vm.curMid != savedMid {
 		vm.useModule(savedMid)

@@ -38,6 +38,8 @@ func TestBaselineForwardsResults(t *testing.T) {
 		{"call_throws", `function t(v) { if (v) throw new Error('e' + v); return v } function f(v) { try { var r = t(v); return r } catch (e) { return e.message } } var g = [f][0]; [g(0), g(1), g(0), g(2)].join()`, "0,e1,0,e2"},
 		{"call_return", `function id(x) { return x } function f(o) { return id(o).k } function k(o) { return id(id(o)) } var g = [f][0], h = [k][0]; g({k: 4}) + h(5)`, "9"},
 		{"chain", `function f(o) { var p = o; return p.a.b.c } var g = [f][0], s = 0; for (var i = 0; i < 30; i++) s += g({a: {b: {c: i}}}); s`, "435"},
+		{"proto", `class A { constructor(n) { this.n = n } m() { return this.n } } A.prototype.o = {k: 3}; function f(c) { var p = c.o; var q = p; return q.k + c.m() } function h(c) { return c.o } var g = [f][0], r = [h][0], c = new A(4), s = 0; for (var i = 0; i < 30; i++) s += g(c) + r(c).k; s`, "300"},
+		{"farproto", "class A {} A.prototype.o = {k: 3}; function far(c) { var " + farLocals + "; a39 = c.o; a38 = a39; return a38.k + a0.v } var f = [far][0], c = new A(), s = 0; for (var i = 0; i < 30; i++) s += f(c); s", "90"},
 		{"getter", `var o = {get a() { return {b: 7} }}; function f(o) { var p = o; return p.a.b } var g = [f][0], s = 0; for (var i = 0; i < 10; i++) s += g(o); s`, "70"},
 		{"handoffs", `function f(x) { var p = x; var n = p.length; var q = p; return n + ':' + q.toString() } var g = [f][0]; [g('abc'), g([1, 2]), g(12.5)].join()`, "3:abc,2:1,2,undefined:12.5"},
 		{"throws", `function f(x) { var p = x; try { return p.a.b } catch (e) { return e instanceof TypeError } } var g = [f][0]; [g(null), g({}), g({a: {b: 3}}), g(undefined)].join()`, "true,true,3,true"},

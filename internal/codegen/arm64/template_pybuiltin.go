@@ -20,8 +20,8 @@ import (
 // calls one more. Any other callee goes on to fn, the jump it returns with that, the jump to the
 // rest of the call (pyBuiltinTail), and typed, where a class's call whose plan has no __init__ comes
 // in with X16 the table's word and X11 object's type id: object's entry, whose kernel makes its
-// instance.
-func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, s *pySlow) (fn, tail, typed, entry int) {
+// instance. A bound method of the host functions' builtin (mem.PyBKHost) goes to hostAt.
+func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, hostAt int, s *pySlow) (fn, tail, typed, entry int) {
 	if !method {
 		t.a.movImm64(3, 0) // not bound
 	}
@@ -47,6 +47,11 @@ func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, s *pySlow) (fn, tail, typ
 	t.a.addX(16, regArena, 16)                          // add x16, x1, x16
 	t.a.emit32(0x8B000000 | 11<<16 | 3<<10 | 16<<5 | 4) // add x4, x16, x11, lsl #3: the entry
 	t.ldrWAt(12, 4, 0)
+	if hostAt >= 0 {
+		at := len(t.a.buf)
+		t.a.emit32(0x37000000 | 25<<19 | 12) // tbnz w12, #25: mem.PyBKHost
+		t.a.patchTbz(at, hostAt)
+	}
 	t.a.emit32(0x12003C00 | 12<<5 | 13) // and w13, w12, #0xffff: the kernel
 	s.cbs = append(s.cbs, len(t.a.buf))
 	t.a.emit32(0x34000000 | 13) // cbz w13

@@ -767,8 +767,7 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 	case bytecode.OpGetProp:
 		t.ownEntryProbe(a, b, c, u.NameIC, t.shapes && d&jitcore.KeyExotic == 0)
 		t.icRefR8(u.NameIC, c)
-		t.callLanding(jitcore.GetPropKernel(d), jitcore.PropOps(a, b, c, d), a)
-		t.fwdTail(a)
+		t.getPropCall(a, b, c, d)
 	case bytecode.OpSetProp:
 		if t.shapes {
 			t.shapeWrite(a, b, c, u.NameIC)
@@ -1189,7 +1188,9 @@ func (t *tmpl) storeBoxLive(b uint16, hole bool, slow *[]int) {
 // whose direct entry at the index the site's inline cache entry holds (siteIC, else name const c's in
 // cell nameIC) is name const c with a plain data value, it copies the value to slot a and goes on to
 // the next instruction; anything else falls past it. The index is direct while its entry lies in the
-// cell, whose size tells its capacity. With shaped, a shaped receiver is first read through way 0.
+// cell, whose size tells its capacity. With shaped, a shaped receiver is first read through way 0; what
+// the index does not answer, and a way 0 that is past the receiver, goes to the other ways in the IC
+// kernel (getIC).
 func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32, shaped bool) {
 	const entries = mem.CellHeaderSize + value.ObjEntriesOff
 	t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+b kind], KindObject
@@ -1198,8 +1199,9 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32, shaped bool) {
 	slow := []int{t.a.jLongCond(0x85)}
 	t.a.emit(0x8B, 0x87) // mov eax, [rdi+b payload]: the receiver
 	t.a.disp(slot(b) + payloadOff)
+	var past []int // the jumps the IC kernel is tried from
 	if shaped {
-		t.shapeRead(a, c, nameIC)
+		past = append(past, t.shapeRead(a, c, nameIC))
 	}
 	t.a.emit(0x83, 0xBC, 0x06) // cmp dword [rsi+rax+internal], 0
 	t.a.dispSIB(mem.CellHeaderSize + value.ObjInternalOff)
@@ -1225,17 +1227,17 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32, shaped bool) {
 	t.a.emit(0x8D, 0x0C, 0xCD) // lea ecx, [rcx*8+entries]: the entry's offset in the cell
 	t.a.u32(entries)
 	t.a.emit(0x3B, 0x4C, 0x06, 0x04) // cmp ecx, [rsi+rax+4]: the cell's size
-	slow = append(slow, t.a.jLongCond(0x83))
+	past = append(past, t.a.jLongCond(0x83))
 	t.a.emit(0x48, 0x8D, 0x44, 0x08, byte(256-entries)) // lea rax, [rax+rcx-entries]: the entry, from the arena
 	t.a.emit(0x8B, 0x8A)                                // mov ecx, [rdx+c payload]: the key
 	t.a.disp(uint32(c)*slotSize + payloadOff)
 	t.a.emit(0x39, 0x8C, 0x06) // cmp [rsi+rax+name], ecx
 	t.a.dispSIB(entries + value.PropNameOff)
-	slow = append(slow, t.a.jLongCond(0x85))
+	past = append(past, t.a.jLongCond(0x85))
 	t.a.emit(0xF6, 0x84, 0x06) // test byte [rsi+rax+flags], accessor|private|deleted
 	t.a.dispSIB(entries + value.PropFlagsOff)
 	t.a.emit(byte(value.PropAccessor | value.PropPrivate | value.PropDeleted))
-	slow = append(slow, t.a.jLongCond(0x85))
+	past = append(past, t.a.jLongCond(0x85))
 	// A box or the hole, kinds one bit apart: with the bit set, either is a box.
 	const bit = value.KindBox ^ value.KindMissing
 	if bit&(bit-1) != 0 || value.KindMissing|bit != value.KindBox {
@@ -1245,7 +1247,7 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32, shaped bool) {
 	t.a.dispSIB(entries + value.PropValueOff)
 	t.a.emit(0x48, 0x83, 0xC9, bit)           // or rcx, bit
 	t.a.emit(0x48, 0x83, 0xF9, value.KindBox) // cmp rcx, KindBox
-	slow = append(slow, t.a.jLongCond(0x84))
+	past = append(past, t.a.jLongCond(0x84))
 	t.a.emit(0x0F, 0x10, 0x84, 0x06) // movups xmm0, [rsi+rax+value]
 	t.a.dispSIB(entries + value.PropValueOff)
 	t.a.emit(0x0F, 0x11, 0x87) // movups [rdi+a], xmm0
@@ -1253,7 +1255,13 @@ func (t *tmpl) ownEntryProbe(a, b, c uint16, nameIC uint32, shaped bool) {
 	t.fwdOut = true
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
-	t.coldFrom(slow) // the kernel's call
+	t.coldFrom(nil)
+	if shaped {
+		t.getIC(a, b, c, past)
+	} else {
+		slow = append(slow, past...)
+	}
+	t.patchAll(slow) // the kernel's call
 }
 
 // fpArith is the second opcode byte of ADDSD, SUBSD, MULSD and DIVSD, by the selector of + - * /.
@@ -1765,12 +1773,29 @@ func (t *tmpl) callLanding(k jitcore.HandKernel, ops uint64, dst uint16) {
 	t.a.patchRel32At(ok, len(t.a.buf))
 }
 
+// getPropCall is callLanding and fwdTail for GETPROP, with jitcore.KeyX0: its kernel's data reads
+// return to a store of X0 that skips the reload.
+func (t *tmpl) getPropCall(a, b, c, d uint16) {
+	t.callLanding(jitcore.GetPropKernel(d), jitcore.PropOps(a, b, c, d|jitcore.KeyX0), a)
+	slow := len(t.a.buf)
+	t.a.emit(0xEB, 0)          // jmp past the store
+	t.a.emit(0x0F, 0x11, 0x87) // movups [rdi+a], xmm0
+	t.a.disp(slot(a))
+	if !t.ftail {
+		t.a.buf[slow+1] = byte(len(t.a.buf) - slow - jitcore.X0Return)
+		return
+	}
+	done := len(t.a.buf)
+	t.a.emit(0xEB, 0) // jmp past the reload
+	t.a.buf[slow+1] = byte(len(t.a.buf) - slow - jitcore.X0Return)
+	t.fwdTail(a)
+	t.a.buf[done+1] = byte(len(t.a.buf) - done - 2)
+}
+
 // enter jumps to kernel k with ops, R11 the return the caller patches at the offset enter returns:
 // a jmp rel32 its placement sets, or through the kernel table when t is indirect.
 func (t *tmpl) enter(k jitcore.HandKernel, ops uint64) int {
-	t.a.emit(0x4C, 0x8D, 0x1D) // lea r11, [rip+ok]
-	ok := len(t.a.buf)
-	t.a.u32(0)
+	ok := t.lea11()
 	if ops <= math.MaxUint32 {
 		t.a.emit(0xB9) // mov ecx, ops
 		t.a.u32(uint32(ops))
@@ -1778,17 +1803,35 @@ func (t *tmpl) enter(k jitcore.HandKernel, ops uint64) int {
 		t.a.emit(0x48, 0xB9) // mov rcx, ops
 		t.a.u64(ops)
 	}
+	t.jmpKernel(k)
+	return ok
+}
+
+// jumpKernel is enter with no ops.
+func (t *tmpl) jumpKernel(k jitcore.HandKernel) int {
+	ok := t.lea11()
+	t.jmpKernel(k)
+	return ok
+}
+
+func (t *tmpl) lea11() int {
+	t.a.emit(0x4C, 0x8D, 0x1D) // lea r11, [rip+ok]
+	ok := len(t.a.buf)
+	t.a.u32(0)
+	return ok
+}
+
+func (t *tmpl) jmpKernel(k jitcore.HandKernel) {
 	if !t.indirect {
 		t.a.emit(0xE9) // jmp the kernel
 		t.kernels = append(t.kernels, KernelRef{At: t.kbase + int32(len(t.a.buf)), K: k})
 		t.a.u32(0)
-		return ok
+		return
 	}
 	t.a.emit(0x48, 0x8B, 0x86) // mov rax, [rsi+HdrJitCore]
 	t.a.disp(uint32(mem.HdrJitCore))
 	t.a.emit(0xFF, 0xA0) // jmp [rax+8*index]
 	t.a.disp(uint32(8 * jitcore.HandIndex(k)))
-	return ok
 }
 
 // A Birth is a function birth a template makes: the child function's flat id, whether its

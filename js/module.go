@@ -169,18 +169,17 @@ func syntheticArtifact(name string, exports []string) (*bytecode.Artifact, map[s
 
 func (r *Runtime) evaluateSynthetic(art *bytecode.Artifact, key string, set func(local string, v value.Value) error) error {
 	if m := r.synthRecords[art]; m != nil {
-		r.depth++
-		err := m.evaluate(m)
-		r.depth--
+		var err error
+		r.asHostCode(func() { err = m.evaluate(m) })
 		return r.evalErr(err)
 	}
 	d := r.synth[key]
 	if d == nil || d.art != art {
 		return nil
 	}
-	r.depth++ // host code, which may call into JS: no job drain on its way out
-	vals, err := d.mod.Evaluate()
-	r.depth--
+	var vals map[string]Value
+	var err error
+	r.asHostCode(func() { vals, err = d.mod.Evaluate() })
 	if err != nil {
 		return r.evalErr(err)
 	}
@@ -297,9 +296,9 @@ func (r *Runtime) loadModule(referrer, specifier string, attrs map[string]string
 	key, ok := memo.resolved[rk]
 	if !ok {
 		var err error
-		r.depth++ // the host may call into JS; it runs inside a VM operation, so nothing may drain
-		key, err = h.Resolve(ModuleRequest{Referrer: referrer, Specifier: specifier, Attributes: attrs})
-		r.depth--
+		r.asHostCode(func() {
+			key, err = h.Resolve(ModuleRequest{Referrer: referrer, Specifier: specifier, Attributes: attrs})
+		})
 		if err != nil {
 			return "", nil, err
 		}
@@ -309,9 +308,9 @@ func (r *Runtime) loadModule(referrer, specifier string, attrs map[string]string
 		return key, art, nil
 	}
 	if h.LoadProgram != nil {
-		r.depth++
-		p, err := h.LoadProgram(key)
-		r.depth--
+		var p *Program
+		var err error
+		r.asHostCode(func() { p, err = h.LoadProgram(key) })
 		if err != nil {
 			return "", nil, err
 		}
@@ -323,9 +322,9 @@ func (r *Runtime) loadModule(referrer, specifier string, attrs map[string]string
 			return key, p.art, nil
 		}
 	}
-	r.depth++
-	src, err := h.Load(key)
-	r.depth--
+	var src string
+	var err error
+	r.asHostCode(func() { src, err = h.Load(key) })
 	if err != nil {
 		return "", nil, err
 	}

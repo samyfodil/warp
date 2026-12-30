@@ -327,9 +327,12 @@ func (r *Runtime) block(ch <-chan struct{}, deadline time.Time) (bool, error) {
 		defer tm.Stop()
 		expire = tm.C
 	}
-	fin := r.finalize
+	// Only the main thread reads sigWake: another's wait would take the wakeup from it.
+	fin, wake := r.finalize, r.sigWake
 	if t.ident == 1 {
 		fin = nil
+	} else {
+		wake = nil
 	}
 	tick := time.NewTicker(10 * time.Millisecond)
 	defer tick.Stop()
@@ -344,9 +347,9 @@ wait:
 			break wait
 		case <-fin:
 			break wait
-		case <-r.sigWake:
+		case <-wake:
 			// A signal: the main thread takes the GIL, runs its handler, and waits on (PEP 475).
-			if t.ident != 1 || !r.sigTripped.Load() {
+			if !r.sigTripped.Load() {
 				continue
 			}
 			if err := r.takeGIL(t); err != nil {

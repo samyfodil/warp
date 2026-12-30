@@ -164,16 +164,8 @@ func (vm *VM) asyncEnd(dead, h mem.Ref, hi int, acct mem.Ref, v value.Value, thr
 	vm.mem.PopFrame(acct)
 	vm.retargetThrowingExit(dead, cf, cfi, off)
 	vm.adoptFnRealm(cfi)
-	vm.liveReacts = append(vm.liveReacts, react)
 	prom := vm.readU32(react, value.ReactDerivedOff)
-	var err error
-	if thrown {
-		vm.rejectPromise(prom, v)
-	} else {
-		err = vm.resolvePromise(prom, v)
-	}
-	vm.liveReacts = vm.liveReacts[:len(vm.liveReacts)-1]
-	if err != nil {
+	if err := vm.settleLive(react, prom, v, thrown); err != nil {
 		return cf, cfi, 0, err
 	}
 	vm.mem.WriteSlot(vm.mem.OutSlot(0), vm.promiseObj(prom).Pair())
@@ -228,4 +220,16 @@ func (vm *VM) markAsyncCharge(acct mem.Ref) {
 	if hs := vm.mem.ReadUint64(acct + jitcore.AsyncCallHStack); hs&jitcore.AsyncCallSwapped != 0 {
 		vm.tracer.Mark(mem.Ref(uint32(hs)))
 	}
+}
+
+// settleLive settles prom, the promise of the await react resumed, with react rooted meanwhile. The
+// root is popped deferred: a promise hook that panics may be recovered further up.
+func (vm *VM) settleLive(react, prom uint32, v value.Value, thrown bool) error {
+	vm.liveReacts = append(vm.liveReacts, react)
+	defer func() { vm.liveReacts = vm.liveReacts[:len(vm.liveReacts)-1] }()
+	if thrown {
+		vm.rejectPromise(prom, v)
+		return nil
+	}
+	return vm.resolvePromise(prom, v)
 }

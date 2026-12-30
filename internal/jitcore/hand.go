@@ -492,6 +492,12 @@ const (
 	// HandPyDeathAlive found stays alive: a mortal object counted one fewer, the slot unbound. Entered
 	// as HandPyCountedSwap; uses R11 and R13 (R7, R8, R10 and R12).
 	HandPyDeathRelease
+	// HandGetIC and HandSetIC are a property site's inline cache past the template's way 0 (docs/96),
+	// jumped to with no ops: R12 the shaped receiver's ref, the site's entry's base in R8 (arm64 R15),
+	// and BX (arm64 R13) the key's ref for a read, the value's slot offset for a write. A miss returns
+	// to R11 (arm64 R17), a hit ICReturn bytes past it, a read's value in X0 (arm64 R14 and R15).
+	HandGetIC
+	HandSetIC
 	NumHand
 )
 
@@ -592,6 +598,11 @@ const (
 	keyOut = 1 << 10
 	// KeyMeta is a key a lazy function's meta defers (FuncFlagLazyMeta): "length", "name".
 	KeyMeta = 1 << 11
+	// KeyX0 is a read whose site stores a data property's value itself: the kernel leaves it in
+	// registers (X0; R14 and R15 on arm64) and returns X0Return bytes past its return. A load right
+	// after a store the kernel addressed through a register restarts Zen 4's pipeline (CALL's of the
+	// method a GETPROP just read).
+	KeyX0 = 1 << 12
 )
 
 // IdentityKinds are the kinds whose values are === exactly when their payloads are equal, and
@@ -1021,6 +1032,7 @@ const (
 	hkKeyOwnBit   = 48 + 9
 	hkKeyOut      = keyOut
 	hkKeyOutBit   = 48 + 10
+	hkKeyX0Bit    = 48 + 12
 	// The function-meta cell's interned tail key names (value.FnMeta*).
 	hkFnMetaPrototype = mem.CellHeaderSize + value.FnMetaKeyPrototype
 	hkFnMetaCaller    = mem.CellHeaderSize + value.FnMetaKeyCaller
@@ -1281,11 +1293,9 @@ const (
 	hkDerivedEnter    = value.FuncFlagDerivedEnter
 	hkDerivedChecked  = value.FuncFlagDerivedChecked
 	// The instance super() births for a JavaScript base constructor (handSuperCall): a plain object of
-	// the default direct capacity, as ordinaryCreateFromConstructor makes one for another new.target,
-	// and its root's layout (noteDerived).
+	// new.target's direct capacity when it is a derived constructor (derivedInstanceCap), else the
+	// default one, and its root's layout (noteDerived), the default capacity's plus the difference.
 	hkSuperCap    = value.DirectProps
-	hkSuperTotal  = hkEntriesStart + value.DirectProps*value.PropEntrySize
-	hkSuperHeader = uint64(value.TagObject) | uint64(hkSuperTotal)<<32
 	hkSuperLayout = value.ShapePlainLayout
 
 	// An array iterator's birth (handGetIter): the for-of table's Array.prototype[@@iterator] and

@@ -190,11 +190,11 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 	toBuiltin := []int{t.a.bCond(condEQ)}
 	t.a.cmpXImm(9, uint32(model.KType))
 	toBuiltin = append(toBuiltin, t.a.bCond(condEQ))
-	fnAt, tailAt, ctorAt, typed, entry, boundB := len(t.a.buf), 0, 0, 0, 0, -1
+	fnAt, tailAt, ctorAt, typed, entry, boundB, hostAt := len(t.a.buf), 0, 0, 0, 0, -1, -1
 	t.outOfLine(pySlow{conds: toBuiltin}, func() {
 		var s pySlow
 		var fn, tail int
-		fn, tail, typed, entry = t.pyBuiltinCall(method, b, c, &s)
+		fn, tail, typed, entry = t.pyBuiltinCall(method, b, c, hostAt, &s)
 		t.a.patchBCond(fn, fnAt)
 		t.a.patchBUncond(tail, tailAt)
 		if boundB >= 0 {
@@ -211,7 +211,8 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		// arguments let go of and the result in the out slot, and go on at the continuation.
 		t.a.cmpXImm(9, uint32(model.KMeth))
 		notMeth := t.a.bCond(condNE)
-		// A bound builtin's call runs the builtin's kernel on the method's self (pyBuiltinCall).
+		// A bound builtin's call runs the builtin's kernel on the method's self (pyBuiltinCall),
+		// which sends a host function's back to hostAt.
 		t.ldrWAt(10, regWindow, t.slot(b)+payloadOff)
 		t.a.addX(10, regArena, 10)
 		t.ldrAbs(17, 10, pyMethodField(0))
@@ -229,6 +230,7 @@ func (t *tmpl) pyCall(method bool, a, b, c uint16, pc uint32, nlocals uint16) {
 		t.pyCallWith(a, b, b+1, c, pc, nlocals, &x, false)
 		t.pyBound = false
 		t.a.patchBCond(host, len(t.a.buf))
+		hostAt = len(t.a.buf)
 		t.a.movImm64(17, uint64(b)|uint64(c)<<16)
 		t.a.emit32(0xF9000000 | uint32(mem.HdrScratch0)/8<<10 | regArena<<5 | 17) // str x17, [x1, HdrScratch0]
 		t.a.emit32(0xCB000000 | regArena<<16 | regConsts<<5 | 17)                 // sub x17, x2, x1: the constant pool's offset

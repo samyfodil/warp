@@ -832,13 +832,13 @@ func (vm *VM) closeElidedArrayIterator(src value.Value, next uint32, throwComple
 	if !vm.iterReturnDefined || !src.IsObjectLike() {
 		return nil
 	}
-	vm.closeRoots = append(vm.closeRoots, src)
+	vm.holdRoot(src)
 	defer func() { vm.closeRoots = vm.closeRoots[:len(vm.closeRoots)-1] }()
 	iter, err := vm.newArrayIterator(src, arrayIterValues)
 	if err != nil {
 		return err
 	}
-	vm.closeRoots[len(vm.closeRoots)-1] = iter // the iterator holds src in a private slot, so it roots it
+	vm.closeRoots[len(vm.closeRoots)-1].v = iter // the iterator holds src in a private slot, so it roots it
 	if idxBox, ok := vm.privateEntry(iter.Ref(), vm.mustKey(arrayIterIndexKey)); ok {
 		vm.writeBox(idxBox, value.Number(float64(next)))
 	}

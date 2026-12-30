@@ -107,9 +107,11 @@ func (vm *VM) RunInterrupts() {
 	fns := h.fns
 	h.fns = nil
 	h.mu.Unlock()
+	e := vm.enterGoCallback()
 	for _, fn := range fns {
 		fn()
 	}
+	vm.leaveGoCallback(&e)
 }
 
 // runInterruptsAt is RunInterrupts at a loop's yield exit, where native frame topRef runs in place and
@@ -117,8 +119,8 @@ func (vm *VM) RunInterrupts() {
 func (vm *VM) runInterruptsAt(topRef mem.Ref, top traceFrame) {
 	h := &vm.hostIntr
 	h.topRef, h.top = topRef, &top
+	defer func() { h.top = nil }()
 	vm.RunInterrupts()
-	h.top = nil
 }
 
 // closeInterrupts drops the waiting callbacks and refuses new ones, before Close gives the memory back:

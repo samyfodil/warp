@@ -288,16 +288,20 @@ type Runtime struct {
 	// sig is the program's signal state, made at first use; sigPending its pending signals (bit
 	// sig-1), sigInterrupt those tripped without a system signal (_thread.interrupt_main),
 	// sigTripped set while any unblocked one waits for a safe point, sigWake woken for a waiting
-	// thread, sigArrive closed when any signal becomes pending (sigArrival), sigCalls counting the
-	// times an unblocked one did, sigMu guarding the mask and sigArrive (signalmod.go).
+	// thread, sigArrive closed when any signal becomes pending (sigArrival), sigRan counting the
+	// handlers run, sigAwaited those the main thread's sigwait takes, sigMu guarding the mask and
+	// sigArrive (signalmod.go).
 	sig          *sigState
 	sigPending   atomic.Uint64
 	sigInterrupt atomic.Uint64
 	sigTripped   atomic.Bool
 	sigWake      chan struct{}
 	sigArrive    chan struct{}
-	sigCalls     atomic.Uint64
+	sigRan       uint64
+	sigAwaited   uint64
 	sigMu        sync.Mutex
+	// sigHook, when a test sets it, runs inside pause and Signal, at the point it names.
+	sigHook func(at string)
 	// sigFatal are the signals whose arrival ends the process at once, as the system's default
 	// action would: SIG_DFL with a terminating default, not blocked (SignalFatal).
 	sigFatal atomic.Uint64

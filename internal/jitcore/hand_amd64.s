@@ -333,6 +333,10 @@ TEXT ·handEntries(SB), NOSPLIT, $0-8
 	MOVQ AX, 1280(DI)
 	LEAQ ·handPyDeathRelease(SB), AX
 	MOVQ AX, 1288(DI)
+	LEAQ ·handGetIC(SB), AX
+	MOVQ AX, 1296(DI)
+	LEAQ ·handSetIC(SB), AX
+	MOVQ AX, 1304(DI)
 	RET
 
 // SLOTS leaves slot a's displacement in R10, b's in R8 and c's in R9.
@@ -1831,6 +1835,8 @@ object:
 	ADDQ R12, CX
 	MOVOU (SI)(CX*1), X0
 	MOVQ X1, CX
+	BTQ  $const_hkKeyX0Bit, CX
+	JCS  inx0
 	SLOTA
 	MOVOU X0, (DI)(R10*1)
 	JMP  R11
@@ -1919,8 +1925,13 @@ load:
 	JEQ  handoff
 	MOVOU (SI)(R10*1), X0
 	MOVQ X1, CX
+	BTQ  $const_hkKeyX0Bit, CX
+	JCS  inx0
 	SLOTA
 	MOVOU X0, (DI)(R10*1)
+	JMP  R11
+inx0:
+	ADDQ $const_hkX0Return, R11
 	JMP  R11
 number:
 	CVTSQ2SD AX, X0
@@ -2341,8 +2352,13 @@ load:
 	JEQ  handoff
 	MOVOU (SI)(R10*1), X0
 	MOVQ X1, CX
+	BTQ  $const_hkKeyX0Bit, CX
+	JCS  inx0
 	SLOTA
 	MOVOU X0, (DI)(R10*1)
+	JMP  R11
+inx0:
+	ADDQ $const_hkX0Return, R11
 	JMP  R11
 ownext:
 	// An entry past the direct block takes the index too, counted from the direct block's capacity
@@ -13520,36 +13536,43 @@ protofound:
 	JEQ  handoff
 	// AX: the instance, as handNewObject births one.
 	// A derived new.target's first super call is Go's, which notes its root (noteDerived).
+	// R13: the instance's direct capacity, new.target's (derivedInstanceCap).
 	MOVL 40(DI)(R10*1), R9
 	MOVL const_hkObjInt(SI)(R9*1), R9
 	TESTL R9, R9
-	JEQ  rebump
+	JEQ  plain
 	CMPB (SI)(R9*1), $const_hkTagFuncCell
-	JNE  rebump
+	JNE  plain
 	CMPL const_hkFuncKind(SI)(R9*1), $const_hkFuncKindJS
-	JNE  rebump
+	JNE  plain
 	MOVL const_hkFuncFlags(SI)(R9*1), R13
 	TESTL $const_hkDerivedChecked, R13
-	JEQ  rebump
+	JEQ  plain
 	SHRL $const_hkCtorCapShift, R13
 	JEQ  handoff
+	JMP  rebump
+plain:
+	MOVL $const_hkSuperCap, R13
 rebump:
+	IMUL3Q $const_hkPropEntry, R13, R9
+	ADDQ $const_hkEntriesStart, R9
 	MOVQ const_hkHeapNext(SI), AX
-	LEAQ const_hkSuperTotal(AX), R9
-	CMPQ R9, const_hkHeapLimit(SI)
+	LEAQ (AX)(R9*1), R8
+	CMPQ R8, const_hkHeapLimit(SI)
 	JHI  refill
-	MOVQ R9, const_hkHeapNext(SI)
-	MOVQ $const_hkSuperHeader, R9
+	MOVQ R8, const_hkHeapNext(SI)
+	SHLQ $32, R9
+	ORQ  $const_hkTagObject, R9
 	MOVQ R9, (SI)(AX*1)
 	MOVQ $0, 8(SI)(AX*1)
 	MOVQ $0, 16(SI)(AX*1)
 	MOVQ $0, 24(SI)(AX*1)
 	LEAQ const_hkEntriesStart(AX), R9
-	MOVL $const_hkSuperCap, R13
+	MOVQ R13, R8
 izero:
 	MOVQ $0, (SI)(R9*1)
 	ADDQ $const_hkPropEntry, R9
-	DECQ R13
+	DECQ R8
 	JNE  izero
 	MOVL BX, const_hkObjProto(SI)(AX*1)
 	// new.target's root (value.FuncCtorShapeOff, noteDerived) of this capacity, while it is its
@@ -13565,7 +13588,8 @@ izero:
 	JEQ  sshaped
 	CMPL const_hkShapeProto(SI)(R9*1), BX
 	JNE  sshaped
-	CMPL const_hkShapeLayout(SI)(R9*1), $const_hkSuperLayout
+	LEAQ (const_hkSuperLayout-const_hkSuperCap)(R13), R8
+	CMPL const_hkShapeLayout(SI)(R9*1), R8
 	JNE  sshaped
 	MOVL R9, const_hkObjShape(SI)(AX*1)
 sshaped:
@@ -17699,3 +17723,101 @@ unbind:
 	MOVQ $0, (DI)(R12*1)
 	MOVQ $0, 8(DI)(R12*1)
 	RET
+
+// handGetIC is a property read's inline cache past the template's way 0, for a shaped receiver
+// (docs/96): R12 its ref, BX the key, R8 the site's entry, R11 where a miss returns. A hit leaves the
+// value in X0 and returns ICReturn bytes past R11. A way past the receiver holds as handPropWalk's
+// arms hold it; one whose holder is not a plain object with the entry in its direct block misses.
+// It uses CX, R9, R10 and X0.
+TEXT ·handGetIC(SB), NOSPLIT|NOFRAME, $0-0
+	MOVL const_hkObjShape(SI)(R12*1), CX
+	TESTL CX, CX
+	JEQ  miss
+	ICWAY(R8, CX, R9, R10, miss, gic1, gic2, gic3, gicway)
+	CMPL R9, $const_hkICIndexM
+	JHI  past
+	ADDQ R12, R9
+	MOVOU (SI)(R9*1), X0
+	ADDQ $const_hkICReturn, R11
+	JMP  R11
+past:
+	CMPL const_hkObjInt(SI)(R12*1), $0
+	JNE  miss
+	MOVL R9, CX
+	SHRL $const_hkICKindS, CX
+	ANDL $const_hkICIndexM, R9
+	CMPL CX, $const_hkICProto
+	JEQ  holder
+	// A deep or an absent way holds while the chain epoch is its guard.
+	MOVL const_hkSweepMirror(SI), R12
+	MOVL const_hkChainEpoch(SI)(R12*1), R12
+	CMPL const_hkICGuard(SI)(R8*1), R12
+	JNE  miss
+	CMPL CX, $const_hkICAbsent
+	JEQ  absent
+	CMPL CX, $const_hkICDeep
+	JNE  miss
+	TESTL R10, R10
+	JEQ  miss
+holder:
+	// R10: the holder, R9 the entry's index in it, checked by name and flags.
+	TESTL $const_hkObjNamespace, const_hkObjFlags(SI)(R10*1)
+	JNE  miss
+	CMPL const_hkObjInt(SI)(R10*1), $0
+	JNE  miss
+	IMUL3Q $const_hkPropEntry, R9, R9
+	MOVL const_hkCellSize(SI)(R10*1), CX
+	SUBQ $const_hkEntriesStart, CX
+	CMPQ R9, CX
+	JCC  miss
+	ADDQ R10, R9
+	CMPL const_hkEntName(SI)(R9*1), BX
+	JNE  miss
+	TESTL $(const_hkPropAccessor|const_hkPropHidden), const_hkEntFlags(SI)(R9*1)
+	JNE  miss
+	// A box or the hole is the kernel's.
+	MOVQ const_hkEntValue(SI)(R9*1), CX
+	CMPQ CX, $const_hkKindBox
+	JEQ  miss
+	CMPQ CX, $const_hkKindMissing
+	JEQ  miss
+	MOVOU const_hkEntValue(SI)(R9*1), X0
+	ADDQ $const_hkICReturn, R11
+	JMP  R11
+absent:
+	MOVQ $const_hkKindUndef, CX
+	MOVQ CX, X0
+	ADDQ $const_hkICReturn, R11
+miss:
+	JMP  R11
+
+// handSetIC is a property write's field ways past the template's way 0 (docs/96): R12 the receiver's
+// ref, BX the value's slot offset, R8 the site's entry, R11 where a miss returns. It stores into a
+// writable entry that needs no barrier and returns ICReturn bytes past R11. It uses CX, R9, R10 and
+// X0.
+TEXT ·handSetIC(SB), NOSPLIT|NOFRAME, $0-0
+	MOVL const_hkObjShape(SI)(R12*1), CX
+	TESTL CX, CX
+	JEQ  miss
+	ICWAY(R8, CX, R9, R10, miss, sic1, sic2, sic3, sicway)
+	CMPL R9, $const_hkICIndexM
+	JHI  miss
+	ADDQ R12, R9
+	TESTB $const_hkPropWritable, (const_hkEntFlags-const_hkEntValue)(SI)(R9*1)
+	JEQ  miss
+	MOVQ (DI)(BX*1), CX
+	CMPQ CX, $const_hkKindNull
+	JHI  ref
+	CMPQ CX, $const_hkKindString
+	JNE  store
+ref:
+	TESTB $const_hkOld, const_hkGCFlags(SI)(R12*1)
+	JEQ  store
+	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R12*1)
+	JEQ  miss
+store:
+	MOVOU (DI)(BX*1), X0
+	MOVOU X0, (SI)(R9*1)
+	ADDQ $const_hkICReturn, R11
+miss:
+	JMP  R11

@@ -129,10 +129,7 @@ func (vm *VM) runEntry(genCell uint32) error {
 
 	// The entry segment runs on baseline code when the function has it (docs/68), on the bytecode tier
 	// otherwise, against this same heap frame.
-	savedHandlers := vm.enterGenHandlers(genCell, uint32(target))
-	savedGen, savedKind := vm.curGen, vm.suspendKind
-	vm.curGen, vm.suspendKind = genCell, suspendNone
-	vm.genRoots = append(vm.genRoots, genCell) // roots the WHOLE nest, not just curGen — see vm.go
+	vm.driveGen(genCell, vm.enterGenHandlers(genCell, uint32(target)), 0)
 
 	_, ran, err := vm.genRunBaseline(frame, target, pc)
 	if ran {
@@ -141,9 +138,7 @@ func (vm *VM) runEntry(genCell uint32) error {
 		_, err = vm.dispatch(frame, target, pc, 0)
 	}
 
-	vm.popGenRoot(genCell)
-	vm.curGen, vm.suspendKind = savedGen, savedKind
-	vm.leaveGenHandlers(genCell, savedHandlers)
+	vm.endDrive()
 
 	if err != nil {
 		vm.writeU32(genCell, value.GenStateOff, value.GenCompleted)
@@ -427,15 +422,16 @@ func (vm *VM) stepFrame(genCell uint32, resumeVal value.Value, mode uint8) (valu
 	// async function resumed by a promise job would otherwise run in whatever realm the job queue
 	// drains in. The caller's realm is parked on the callee-realm stack under this frame, where the
 	// collector marks it and where the frame's return or unwind restores it.
-	realmSwitched := vm.pushResumeRealm(frame, uint32(target))
+	var realmFrame mem.Ref
+	if vm.pushResumeRealm(frame, uint32(target)) {
+		realmFrame = frame
+	}
 
 	// Swap in this frame's own handler stack (handlerBase 0 = its bottom); save the VM's shared one.
-	savedHandlers := vm.enterGenHandlers(genCell, uint32(target))
+	saved := vm.enterGenHandlers(genCell, uint32(target))
 	vm.writeU32(genCell, value.GenStateOff, value.GenRunning)
 	vm.writeU32(genCell, value.GenNativeOff, 0)
-	savedGen, savedKind := vm.curGen, vm.suspendKind
-	vm.curGen, vm.suspendKind = genCell, suspendNone
-	vm.genRoots = append(vm.genRoots, genCell) // roots the WHOLE nest, not just curGen — see vm.go
+	vm.driveGen(genCell, saved, realmFrame)
 
 	var v value.Value
 	var err error
@@ -478,13 +474,7 @@ func (vm *VM) stepFrame(genCell uint32, resumeVal value.Value, mode uint8) (valu
 	}
 
 	kind := vm.suspendKind
-	if realmSwitched {
-		vm.popCalleeRealm(frame)
-	}
-	vm.popGenRoot(genCell)
-	vm.curGen, vm.suspendKind = savedGen, savedKind
-	// Save this frame's (possibly grown / advanced) handler stack back, then restore the shared one.
-	vm.leaveGenHandlers(genCell, savedHandlers)
+	vm.endDrive()
 	return vm.genStepped(genCell, v, kind, err, completedNoFinally)
 }
 
@@ -617,7 +607,7 @@ func (vm *VM) resumeGeneratorReturn(gen value.Value, genCell uint32, retVal valu
 func (vm *VM) stepSync(gen value.Value, genCell uint32, val value.Value, mode uint8) (value.Value, bool, error) {
 	mark := vm.holdRoots(gen)
 	vm.hostLifted++
-	vm.genSteps = append(vm.genSteps, genStep{frame: mem.Ref(vm.readU32(genCell, value.GenFrameOff)), gen: gen, mode: mode})
+	vm.genSteps = append(vm.genSteps, genStep{frame: mem.Ref(vm.readU32(genCell, value.GenFrameOff)), gen: gen, mode: mode, depth: vm.hostCallDepth})
 	v, kind, err := vm.stepFrame(genCell, val, mode)
 	vm.genSteps = vm.genSteps[:len(vm.genSteps)-1]
 	vm.hostLifted--
@@ -700,6 +690,53 @@ func hostGeneratorThrow(vm *VM, this value.Value, args []value.Value) (value.Val
 		return value.Undefined, terr
 	}
 	return vm.genResultObject(genCell, v, done)
+}
+
+// A genDrive is a step from Go of a generator or async frame, gen (runEntry, stepFrame, a drain's
+// resume of a native frame), pushed at host call depth depth: what the step swapped in for the frame's
+// run, which its end (endDrive) puts back: the running generator and suspend kind, the frame's root
+// (genRoots), the realm of realm, the frame whose resume switched realms (pushResumeRealm) or 0, and
+// the handler stack, saved.
+type genDrive struct {
+	gen, cur uint32
+	kind     uint8
+	depth    int
+	realm    mem.Ref
+	saved    handlerState
+}
+
+func (vm *VM) driveGen(gen uint32, saved handlerState, realm mem.Ref) {
+	vm.genDrives = append(vm.genDrives, genDrive{gen, vm.curGen, vm.suspendKind, vm.hostCallDepth, realm, saved})
+	vm.curGen, vm.suspendKind = gen, suspendNone
+	vm.genRoots = append(vm.genRoots, gen) // roots the WHOLE nest, not just curGen — see vm.go
+}
+
+func (vm *VM) endDrive() {
+	d := vm.popDrive()
+	vm.popGenRoot(d.gen)
+	vm.leaveGenHandlers(d.gen, d.saved)
+}
+
+// popDrive ends the innermost step's realm and running generator, and returns it.
+func (vm *VM) popDrive() genDrive {
+	n := len(vm.genDrives) - 1
+	d := vm.genDrives[n]
+	vm.genDrives = vm.genDrives[:n]
+	if d.realm != 0 {
+		vm.popCalleeRealm(d.realm)
+	}
+	vm.curGen, vm.suspendKind = d.cur, d.kind
+	return d
+}
+
+// unwindDrives ends the steps pushed deeper than host call depth depth that a panic unwound,
+// innermost first, each as a step whose frame threw ends (the generator completed).
+func (vm *VM) unwindDrives(depth int) {
+	for n := len(vm.genDrives); n > 0 && vm.genDrives[n-1].depth > depth; n-- {
+		gen := vm.genDrives[n-1].gen
+		vm.endDrive()
+		vm.writeU32(gen, value.GenStateOff, value.GenCompleted)
+	}
 }
 
 // popGenRoot ends the driving of genCell's heap frame. The frame took its stores as a stack frame
