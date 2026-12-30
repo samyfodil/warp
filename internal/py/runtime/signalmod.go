@@ -192,6 +192,9 @@ func (r *Runtime) Signal(sig int) {
 		r.sigWakeWrite(sig)
 	}
 	r.sigMu.Unlock()
+	if r.sigHook != nil {
+		r.sigHook("signal")
+	}
 	r.sigAttention()
 }
 
@@ -258,8 +261,9 @@ func (r *Runtime) sigWakeFollow(n int) {
 	r.sigMu.Unlock()
 }
 
-// sigArrival is closed when the next signal becomes pending, blocked or not: what sigwait waits on,
-// since a blocked signal wakes no handler. Taken before the pending signals are read, it misses none.
+// sigArrival is closed when the next signal becomes pending, blocked or not: what sigwait and pause
+// wait on, since a blocked signal wakes no handler. Taken before the pending signals are read, it
+// misses none.
 func (r *Runtime) sigArrival() <-chan struct{} {
 	r.sigMu.Lock()
 	defer r.sigMu.Unlock()
@@ -292,7 +296,6 @@ func (r *Runtime) sigAttention() {
 	if r.sigPending.Load()&^blocked == 0 {
 		return
 	}
-	r.sigCalls.Add(1)
 	r.sigTripped.Store(true)
 	r.setDrop(true)
 	r.m.PreemptRunner()
@@ -313,7 +316,7 @@ func (r *Runtime) sigDispatch() error {
 	for s := 1; s < 65; s++ {
 		bit := uint64(1) << uint(s-1)
 		r.sigMu.Lock()
-		blocked := st.blocked
+		blocked := st.blocked | r.sigAwaited
 		r.sigMu.Unlock()
 		posted := r.sigPending.Load()&bit != 0 && blocked&bit == 0
 		if !posted && r.sigInterrupt.Load()&bit == 0 {
@@ -347,6 +350,7 @@ func (r *Runtime) sigDispatch() error {
 				r.sigTripped.Store(true)
 				r.setDrop(true)
 			}
+			r.sigRan++
 			if _, err := r.call(h, []Value{Int(int64(s)), frame}); err != nil {
 				// The rest wait for the next safe point, as in CPython. The handler's own safe points
 				// may have withdrawn the drop request the next one needs; a false stored here would
@@ -430,6 +434,15 @@ func (r *Runtime) sigWait(mask uint64, timeout time.Duration, timed bool) (int, 
 	deadline := time.Time{}
 	if timed {
 		deadline = time.Now().Add(timeout)
+	}
+	// The signals waited for are the wait's, blocked or not: no handler runs for them meanwhile.
+	if r.cur.ident == 1 {
+		outer := r.sigAwaited
+		r.sigAwaited |= mask
+		defer func() {
+			r.sigAwaited = outer
+			r.sigAttention()
+		}()
 	}
 	for {
 		arrived := r.sigArrival()
@@ -794,20 +807,24 @@ func lazyInit86() {
 			if err := arity("pause", args, 0, 0); err != nil {
 				return Value{}, err
 			}
-			r.sigs()
-			// Until a signal that is not blocked arrives, whose handler the wait itself may run: the
-			// wait would then miss r.sigWake, which it reads too.
-			n := r.sigCalls.Load()
-			for !r.sigTripped.Load() && r.sigCalls.Load() == n {
+			st := r.sigs()
+			if r.sigHook != nil {
+				r.sigHook("pause")
+			}
+			// Until a signal with a handler arrives, as pause(2), ignored ones ending no wait: one
+			// posted and not yet handled, or one whose handler has run since, maybe in the wait itself.
+			for ran := r.sigRan; ; {
+				// Taken before the pending signals are read, so it misses none.
 				arrived := r.sigArrival()
-				if r.sigTripped.Load() || r.sigCalls.Load() != n {
-					break
+				if r.sigRan != ran || r.sigPending.Load()&r.sigCaught.Load()&^st.blocked != 0 {
+					// Signal may not have asked for the dispatch yet.
+					r.sigTripped.Store(true)
+					return None, r.sigDispatch()
 				}
 				if _, err := r.block(arrived, time.Time{}); err != nil {
 					return Value{}, err
 				}
 			}
-			return None, r.sigDispatch()
 		})
 		modFn("_signal", "pthread_sigmask", func(r *Runtime, args []Value) (Value, error) {
 			if err := arity("pthread_sigmask", args, 2, 2); err != nil {
