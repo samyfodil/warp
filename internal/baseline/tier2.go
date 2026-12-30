@@ -47,6 +47,10 @@ type Tier2Request struct {
 	// to compile with no guard (true at an instruction index): ones that deoptimized again and again.
 	Deopts, DeoptFlag uint32
 	Generic           []bool
+	// Stress, for tests, is the arena offset of a uint32 the code takes one off ahead of each guard:
+	// at zero it is set to StressEvery again and the guard's stub runs, the guard's deoptimization
+	// forced. 0: none.
+	Stress, StressEvery uint32
 }
 
 // DeoptLimit is how many times the guards made from one instruction deoptimize before the code asks

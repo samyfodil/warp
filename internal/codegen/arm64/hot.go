@@ -699,14 +699,14 @@ func (h *HotAsm) ShrU(d, x, y int) {
 	h.a.emit32(0x1E630000 | 9<<5 | uint32(d))                 // ucvtf dd, w9
 }
 
-// CountDeopt adds one to the uint32 at arena offset at, a deoptimization counted; once it is limit
-// or more, it sets the uint32 at arena offset flag to 1 and asks for a yield exit at the next back
-// edge (g.stackguard0 set to stackPreempt, as Go's preemption sets it), where the runtime reads flag.
-// past is the branch site taken below limit, for the code that follows to patch.
-func (h *HotAsm) CountDeopt(at, limit, flag uint32) (past int) {
+// CountDeopt adds by (below 128) to the uint32 at arena offset at, deoptimizations counted; once it
+// is limit or more, it sets the uint32 at arena offset flag to 1 and asks for a yield exit at the
+// next back edge (g.stackguard0 set to stackPreempt, as Go's preemption sets it), where the runtime
+// reads flag. past is the branch site taken below limit, for the code that follows to patch.
+func (h *HotAsm) CountDeopt(at, by, limit, flag uint32) (past int) {
 	h.a.movImm64(17, uint64(at))
 	h.a.emit32(0xB8606800 | 17<<16 | regArena<<5 | 16) // ldr w16, [x1, x17]
-	h.a.emit32(0x11000400 | 16<<5 | 16)                // add w16, w16, #1
+	h.a.emit32(0x11000000 | by<<10 | 16<<5 | 16)       // add w16, w16, #by
 	h.a.emit32(0xB8206800 | 17<<16 | regArena<<5 | 16) // str w16, [x1, x17]
 	h.a.movImm64(17, uint64(limit))
 	h.a.emit32(0x6B11001F | 16<<5) // cmp w16, w17
@@ -717,6 +717,21 @@ func (h *HotAsm) CountDeopt(at, limit, flag uint32) (past int) {
 	h.a.emit32(0x92800000 | (-stackPreempt-1)<<5 | 16)       // movn x16, #-stackPreempt-1: x16 = stackPreempt
 	h.a.emit32(0xF9000000 | gStackguard0/8<<10 | 28<<5 | 16) // str x16, [x28, #stackguard0]
 	return past
+}
+
+// Stress takes one off the uint32 at arena offset at; at zero it sets it to every again and takes
+// the branch site returned (baseline.Tier2Request.Stress).
+func (h *HotAsm) Stress(at, every uint32) (site int) {
+	h.a.movImm64(17, uint64(at))
+	h.a.emit32(0xB8606800 | 17<<16 | regArena<<5 | 16) // ldr w16, [x1, x17]
+	h.a.emit32(0x71000400 | 16<<5 | 16)                // subs w16, w16, #1
+	h.a.emit32(0xB8206800 | 17<<16 | regArena<<5 | 16) // str w16, [x1, x17]
+	past := h.bcond(1)                                 // b.ne
+	h.a.movImm64(16, uint64(every))
+	h.a.emit32(0xB8206800 | 17<<16 | regArena<<5 | 16) // str w16, [x1, x17]
+	site = h.Jump()
+	h.Patch(past, len(h.a.buf))
+	return site
 }
 
 // SetCounter sets the function's hotness counter (the u32 at counterDisp in the cell the constant

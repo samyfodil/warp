@@ -399,6 +399,22 @@ func printCensus(census map[string]int) {
 func printTier2(s jsruntime.Tier2Stats) {
 	fmt.Fprintf(os.Stderr, "warp: tier 2: %d warm, %d hot, %d installed, %d declined (%d panics), %d reverted, %d reoptimized; %d entries, %d OSR\n",
 		s.Recording, s.Queued, s.Installed, s.Declined, s.Panics, s.Reverted, s.Reoptimized, s.Entries, s.OSR)
+	printHistogram("declines", s.Declines)
+	printHistogram("reverts", s.Reverts)
+	printHistogram("deopts by origin op", s.Deopts)
+}
+
+// printHistogram prints -jitstats' count by key h on stderr, the commonest first; nothing for none.
+func printHistogram(what string, h map[string]uint64) {
+	if len(h) == 0 {
+		return
+	}
+	keys := slices.Collect(maps.Keys(h))
+	slices.SortFunc(keys, func(a, b string) int { return cmp.Or(cmp.Compare(h[b], h[a]), strings.Compare(a, b)) })
+	fmt.Fprintf(os.Stderr, "warp: tier 2 %s:\n", what)
+	for _, k := range keys {
+		fmt.Fprintf(os.Stderr, "%12d  %s\n", h[k], k)
+	}
 }
 
 // describe renders a thrown value the way a host would report it: "Name: message" for an Error, and
