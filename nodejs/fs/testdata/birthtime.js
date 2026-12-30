@@ -21,7 +21,9 @@ print('fstat', fs.fstatSync(fd).birthtimeMs === b1.birthtimeMs);
 fs.closeSync(fd);
 print('lstat', fs.lstatSync(f).birthtimeMs === b1.birthtimeMs);
 const big = fs.statSync(f, { bigint: true });
-print('bigint', big.birthtimeMs === BigInt(Math.floor(b1.birthtimeMs)), big.birthtimeNs / 1000000n === big.birthtimeMs);
+// birthtimeMs as a number rounds sec*1e3 + nsec/1e6 to a double, which can land on the next
+// millisecond: the bigint one truncates.
+print('bigint', Math.abs(Number(big.birthtimeNs) / 1e6 - b1.birthtimeMs) < 0.001, big.birthtimeNs / 1000000n === big.birthtimeMs);
 fs.stat(f, (err, st) => {
   print('callback', err, st.birthtimeMs === b1.birthtimeMs);
   fs.chmodSync(f, 0o600);
