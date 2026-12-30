@@ -1698,14 +1698,10 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 	if v.State != nil && (v.Op.IsGuard() || v.Op == tier2.OpPoll || v.Op == tier2.OpTruthy || v.Op == tier2.OpStrictEq && !numEq(v) ||
 		v.Op == tier2.OpStoreBox) {
 		st = e.stores(v.State)
-		if e.stressAt != 0 {
-			// Ahead of the guard's code: its stub's write-back, without the guard's undo. A poll's is
-			// the poll's own stub, which counts nothing.
-			s := stub{sites: []int{e.h.Stress(e.stressAt, e.stressEvery)}, stores: st, pc: v.State.PC, origin: v.PC}
-			if v.Op == tier2.OpPoll {
-				s.origin, s.poll = -1, true
-			}
-			e.stubs = append(e.stubs, s)
+		// A poll is no guard: it does not deoptimize, and Go's preemption already makes it fire.
+		if e.stressAt != 0 && v.Op != tier2.OpPoll {
+			// Ahead of the guard's code: its stub's write-back, without the guard's undo.
+			e.stubs = append(e.stubs, stub{sites: []int{e.h.Stress(e.stressAt, e.stressEvery)}, stores: st, pc: v.State.PC, origin: v.PC})
 		}
 	}
 	deoptUndo := func(sites []int, undo func()) {
