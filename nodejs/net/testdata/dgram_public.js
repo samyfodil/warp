@@ -300,7 +300,13 @@ show('without new', () => dgram.Socket('udp4'));
     const c = dgram.createSocket('udp4');
     const d = dgram.createSocket('udp4');
     const seen = [];
-    const h = (e) => seen.push(`${e.message}: ${frames(e)}`);
+    // The sockets close once the four listeners before close have run: a datagram on a slow host
+    // can take longer than any fixed wait.
+    let closing = false;
+    const h = (e) => {
+      seen.push(`${e.message}: ${frames(e)}`);
+      if (seen.length === 4) closeAll();
+    };
     process.on('uncaughtException', h);
     a.on('message', function onMessage() { throw new Error('in message'); });
     a.bind(0, '127.0.0.1', () => {
@@ -309,7 +315,11 @@ show('without new', () => dgram.Socket('udp4'));
     c.on('listening', function onListening() { throw new Error('in listening'); });
     c.bind(0, '127.0.0.1');
     d.bind(0, '127.0.0.1', function bindCb() { throw new Error('in bind callback'); });
-    setTimeout(() => {
+    const fallback = setTimeout(closeAll, 10000);
+    function closeAll() {
+      if (closing) return;
+      closing = true;
+      clearTimeout(fallback);
       a.close(function onClose() { throw new Error('in close'); });
       b.close();
       c.close();
@@ -319,7 +329,7 @@ show('without new', () => dgram.Socket('udp4'));
         print('listener frames', seen.sort().join(' / '));
         resolve();
       }, 30);
-    }, 100);
+    }
   });
 
   // asyncDispose.
