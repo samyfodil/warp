@@ -51,6 +51,9 @@ type Linked struct {
 	// left in the forward registers, ascending: a tier-2 body's deoptimization into it loads them
 	// first (Linker.FwdReload).
 	FwdIns []FwdIn
+	// FwdEntries is, for each of FwdIns, code that loads what it reads and goes on at it, for a
+	// frame tier 2 builds to resume there (an inlined body's deoptimization).
+	FwdEntries []PCRange
 	// Counts is, in a link that counts, each check's count, which SkipCounts skips in a copy of the
 	// code: a function that tier 2 is done with counts no more.
 	Counts []CountCheck
@@ -738,6 +741,16 @@ func (k *Linker) link(art *bytecode.Artifact, fi, self int, prefix *Linked, plai
 	off[n] = int32(len(l.Code))
 	l.Offsets = off
 	l.FwdIns, l.Counts = k.fwdIns, k.counts
+	for _, f := range k.fwdIns {
+		code, ok := k.FwdReload(f)
+		if !ok {
+			continue
+		}
+		l.FwdEntries = append(l.FwdEntries, PCRange{Off: int32(len(l.Code)), PC: f.PC})
+		l.Code = append(l.Code, code...)
+		k.fixes = append(k.fixes, fix{at: int32(len(l.Code) + nextJmpEdge), kind: edgeToNext, pc: f.PC - 1})
+		l.Code = append(l.Code, nextJmp[:]...)
+	}
 	end := jitcore.NumHand
 	switch {
 	case py:

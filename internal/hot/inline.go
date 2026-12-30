@@ -146,7 +146,13 @@ func (e *emitter) exit(s *tier2.FrameState, sts []store) (baseline.Deopt, bool) 
 		caller, resumes = f, c.Resumes
 	}
 	c := e.callees[int(caller.Fn.Ref)] // the innermost function
-	d.Off = c.Offsets[baselineAt(e.art, caller.Fn.Idx, c.Offsets, caller.PC)]
+	at := baselineAt(e.art, caller.Fn.Idx, c.Offsets, caller.PC)
+	d.Off = c.Offsets[at]
+	for _, entry := range c.Entries {
+		if int(entry.PC) == at {
+			d.Off = entry.Off
+		}
+	}
 	return d, true
 }
 

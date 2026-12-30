@@ -329,7 +329,8 @@ type Fn struct {
 	Ref   uint32
 	Proto *bytecode.FuncProto
 	// Forwards is, of an inlined callee, the instructions whose baseline code reads an operand from
-	// registers the instruction before left it in: no guard of an inlined body deoptimizes into one.
+	// registers the instruction before left it in, with no entry that loads it: no guard of an inlined
+	// body deoptimizes into one.
 	// Ref is, for a callee, the flat function id its function objects hold.
 	Forwards []int32
 }

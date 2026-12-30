@@ -13,17 +13,20 @@ import (
 )
 
 // tier2Link is what inlining a function reads of its baseline link besides its installed code: its
-// call resumes and the instructions that read forwarded registers (baseline.Linked).
+// call resumes, the entries to its instructions that read forwarded registers, and those of them
+// with none (baseline.Linked).
 type tier2Link struct {
-	resumes  []baseline.PCRange
-	forwards []int32
+	resumes, entries []baseline.PCRange
+	forwards         []int32
 }
 
 // linked keeps l, flat function idx's baseline link, for compiles that may inline it.
 func (t *tier2State) linked(idx int, l *baseline.Linked) {
-	k := &tier2Link{resumes: slices.Clone(l.CallResumes)}
+	k := &tier2Link{resumes: slices.Clone(l.CallResumes), entries: slices.Clone(l.FwdEntries)}
 	for _, f := range l.FwdIns {
-		k.forwards = append(k.forwards, f.PC)
+		if !slices.ContainsFunc(l.FwdEntries, func(e baseline.PCRange) bool { return e.PC == f.PC }) {
+			k.forwards = append(k.forwards, f.PC)
+		}
 	}
 	t.links[idx] = k
 }
@@ -62,7 +65,8 @@ func (vm *VM) tier2Callees(root int, fb *baseline.Feedback) map[int]*baseline.Ti
 					int(p.Length)/bytecode.InstrSize > opt.MaxInlineInstrs {
 					continue
 				}
-				info := &baseline.Tier2Callee{Offsets: f.Offsets, Resumes: l.resumes, Forwards: l.forwards, Slots: int(f.Code.FrameSlots())}
+				info := &baseline.Tier2Callee{Offsets: f.Offsets, Resumes: l.resumes, Forwards: l.forwards, Entries: l.entries,
+					Slots: int(f.Code.FrameSlots())}
 				if cell, ok := t.cells[c]; ok {
 					info.Feedback = vm.tier2Feedback(p, m, cell)
 					next = append(next, info.Feedback)

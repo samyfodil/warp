@@ -60,12 +60,14 @@ type Tier2Request struct {
 
 // A Tier2Callee is what a compile reads of a function it may inline: what its sites recorded (nil:
 // nothing), its baseline code's instruction offsets and call resumes, the instructions whose code
-// there reads registers the one before left (Linked.FwdIns), and its frame's window slots.
+// there reads registers the one before left and has no entry that loads them (Linked.FwdIns), those
+// entries (Linked.FwdEntries), and its frame's window slots.
 type Tier2Callee struct {
 	Feedback *Feedback
 	Offsets  []int32
 	Resumes  []PCRange
 	Forwards []int32
+	Entries  []PCRange
 	Slots    int
 }
 
