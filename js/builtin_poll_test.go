@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/samyfodil/warp/hostos"
 )
 
 // pollDeadline is the WithTimeout each case runs under. A Go-side builtin that never reads the
@@ -168,8 +170,8 @@ var pollTiers = []struct {
 }{{"bytecode", []Option{WithInterpreterOnly()}}, {"native", nil}}
 
 // pollAttempts is how many times a case calls its function on the same Runtime. A stop reads the
-// interrupt word within a few milliseconds, so the best attempt shows how long the builtin takes to
-// notice it; a timer goroutine starved on a loaded machine can add hundreds of milliseconds to one.
+// interrupt word within a few tens of milliseconds of CPU, so the best attempt shows how long the
+// builtin takes to notice it.
 const pollAttempts = 3
 
 var (
@@ -183,17 +185,29 @@ var (
 // the call returns, after the builtin's last poll.
 const pollTail = 2 * time.Millisecond
 
+// processCPU is the CPU time the process has used, false where the host does not report it.
+func processCPU() (time.Duration, bool) {
+	u, ok := hostos.Real().Proc.(hostos.ResourceUser)
+	if !ok {
+		return 0, false
+	}
+	ru, err := u.Getrusage(0)
+	return ru.Utime + ru.Stime, err == nil
+}
+
 // runPollCase returns the overshoot of each attempt, and the last attempt's error when it was not
 // ErrTimeout. The overshoot is how long the call ran on after it was asked to stop: after the deadline,
 // or after the deadline's timer fired when that was later, as native code reads only the word the
-// timer sets and the timer goroutine of a loaded machine runs late. A call that returns past the
-// deadline is tried again, with half the deadline: a builtin makes its result (the string, the array)
-// after its last poll, so a deadline that falls in that tail says nothing. One that never polls
-// returns every time; a deadline grown from the time it took could let a warm call (its input's
-// memory touched) finish inside it. A call whose deadline's timer fired only as it returned, or not at
-// all, says nothing either: errTimerLate, unless a later attempt shows more. A call that returns inside
-// its deadline, at any attempt, is too short on this machine for a stop to show (the first attempt can
-// be slow, its input's memory not yet touched): errTooFast.
+// timer sets and the timer goroutine of a loaded machine runs late. It is also at most the CPU time
+// the process used during the call: an oversubscribed machine leaves the caller waiting for a CPU
+// between two polls, while a builtin that does not poll spends CPU on the work left. A call that
+// returns past the deadline is tried again, with half the deadline: a builtin makes its result (the
+// string, the array) after its last poll, so a deadline that falls in that tail says nothing. One that
+// never polls returns every time; a deadline grown from the time it took could let a warm call (its
+// input's memory touched) finish inside it. A call whose deadline's timer fired only as it returned, or
+// not at all, says nothing either: errTimerLate, unless a later attempt shows more. A call that returns
+// inside its deadline, at any attempt, is too short on this machine for a stop to show (the first
+// attempt can be slow, its input's memory not yet touched): errTooFast.
 func runPollCase(t *testing.T, r *Runtime, tc pollCase) (overs []time.Duration, err error) {
 	t.Helper()
 	setup := tc.fn + "\nfor (var k = 0; k < 3000; k++) f(" + tc.small + ")\nvar big = " + tc.big
@@ -203,14 +217,19 @@ func runPollCase(t *testing.T, r *Runtime, tc pollCase) (overs []time.Duration, 
 	deadline := pollDeadline
 	for range pollAttempts {
 		r.SetTimeout(deadline)
+		cpu0, hasCPU := processCPU()
 		t0 := time.Now()
 		_, err = r.RunString(`f(big)`)
 		end := time.Now()
+		cpu1, _ := processCPU()
 		elapsed := end.Sub(t0)
 		over := elapsed - deadline
 		fired, ok := r.vm.DeadlineFiredAt()
 		if ok {
 			over = min(over, end.Sub(fired))
+		}
+		if hasCPU {
+			over = min(over, cpu1-cpu0)
 		}
 		r.SetTimeout(0)
 		overs = append(overs, over)
