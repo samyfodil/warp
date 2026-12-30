@@ -654,11 +654,13 @@ type VM struct {
 	// sweep the outer frame while the entry code keeps writing registers into it. Re-rooting a cell that
 	// is otherwise reachable is harmless.
 	genRoots []uint32
+	// genDrives are the steps from Go in flight of the frames genRoots names, one each.
+	genDrives []genDrive
 
 	// closeRoots pins values Go code holds only in locals while the script it calls runs: the
 	// ArrayIterator closeElidedArrayIterator materializes and its source array while return() runs, and
 	// an embedder iteration's iterator (holdRoots). LIFO; marked by markRoots.
-	closeRoots []value.Value
+	closeRoots []heldRoot
 
 	// coreCalls counts the callbacks a core builtin's machine code has asked for (docs/80).
 	coreCalls uint64
@@ -742,10 +744,6 @@ type VM struct {
 	reLitCache  map[[2]uint32]reLitEntry // regexp literals by their pinned const refs (newRegExpConst)
 	reLitTable  uint32                   // reLitCache's machine-readable copy (value.TagReLitTable), 0 until its first entry
 
-	// hostLifted is how many of the host builtins on the stack (hostCallDepth) lifted its GC hold for the
-	// call into JS they are making,
-	// holding nothing unrooted (forwardCall, LeaveHostCall): a collection may run when every one has.
-	hostLifted int
 	// buildingOverflowErr guards throwStackOverflow against re-entering itself: constructing the RangeError
 	// runs a [[Set]], and a user setter on the prototype chain would push a frame into the full stack.
 	buildingOverflowErr bool
@@ -891,6 +889,12 @@ type callCtx struct {
 	// hostCallDepth > 0 means a host (Go) builtin is on the stack. GC is suppressed there: a host function
 	// may hold a freshly allocated cell in a Go local, which is not a markable root.
 	hostCallDepth int
+	// hostLifted is how many of the host builtins on the stack (hostCallDepth) lifted its GC hold for the
+	// call into JS they are making,
+	// holding nothing unrooted (forwardCall, LeaveHostCall): a collection may run when every one has.
+	hostLifted int
+	// handlerGrows counts the handler stacks a push freed for a larger one (ensureHandlerCap).
+	handlerGrows uint32
 	// hostFrameMark is mem.StackUsed() as of the innermost host (Go builtin) activation: the watermark
 	// enterHostActivation uses to tell a pure-Go hop, charged to the call stack, from a lap that already
 	// pushed a JS frame. Only read while hostCallDepth > 0.

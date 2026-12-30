@@ -339,8 +339,8 @@ func (vm *VM) markRootSet() {
 		vm.tracer.Mark(mem.Ref(g))
 		vm.markGeneratorFrame(g)
 	}
-	for _, v := range vm.closeRoots {
-		vm.markReachable(v)
+	for _, r := range vm.closeRoots {
+		vm.markReachable(r.v)
 	}
 	// A kernel's run that machine code made again past a JavaScript call and that leaves the builtin
 	// to Go (mem.HdrCorePending, docs/94) has its continuation frame popped: until Go takes the run

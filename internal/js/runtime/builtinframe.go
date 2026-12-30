@@ -29,6 +29,7 @@ type hostAct struct {
 	entry uint64
 	ctor  bool
 	hf    int
+	depth int // hostCallDepth during the call (unwindHost)
 	// fn is the function the frame shows when it is not the builtin itself: a promise resolving
 	// function bound over it (boundCall).
 	fn value.Value
@@ -49,7 +50,7 @@ type boundCall struct {
 func (vm *VM) pushHostAct(cell uint32, this value.Value, ctor bool) int {
 	n := len(vm.hostActs)
 	if cell != 0 && vm.readU32(cell, value.FuncFlagsOff)&value.FuncFlagBuiltinFrame != 0 {
-		act := hostAct{cell: cell, this: this, entry: vm.jsEntry, ctor: ctor, hf: len(vm.hostFrames)}
+		act := hostAct{cell: cell, this: this, entry: vm.jsEntry, ctor: ctor, hf: len(vm.hostFrames), depth: vm.hostCallDepth}
 		if b := vm.boundResolving; b.cell == cell {
 			act.this, act.fn = b.this, b.fn
 			vm.boundResolving = boundCall{}
@@ -64,6 +65,7 @@ type builtinEntry struct {
 	frame mem.Ref
 	act   hostAct
 	at    int
+	depth int // hostCallDepth at the entry (unwindHost)
 }
 
 // enterJS notes an entry from Go into JS that runs frame, the pending host call flushed: one the
@@ -74,7 +76,7 @@ func (vm *VM) enterJS(frame mem.Ref) (entry uint64, n int) {
 	entry, n = vm.jsEntry, len(vm.builtinEntries)
 	if vm.directBuiltin() {
 		at := len(vm.hostActs) - 1
-		vm.builtinEntries = append(vm.builtinEntries, builtinEntry{frame: frame, act: vm.hostActs[at], at: at})
+		vm.builtinEntries = append(vm.builtinEntries, builtinEntry{frame: frame, act: vm.hostActs[at], at: at, depth: vm.hostCallDepth})
 	}
 	vm.jsEntries++
 	vm.jsEntry = vm.jsEntries
@@ -236,6 +238,7 @@ type genStep struct {
 	frame mem.Ref
 	gen   value.Value
 	mode  uint8
+	depth int // hostCallDepth at the step (unwindHost)
 }
 
 // genStepFrame is the frame of the builtin that runs frame when it is a generator's, stepped: V8

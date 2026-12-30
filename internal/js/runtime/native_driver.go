@@ -379,12 +379,12 @@ const (
 )
 
 // fastLive is a fast variant's call in flight (GoCall), for the machine-code entry a panic out of the
-// variant unwinds to (enterCaught): its activation, its exit's code, the collection hold it took and
-// what its return restores, with the host call bookkeeping past saves once a call back into the VM
-// made it (flushed, makeHost).
+// variant unwinds to (enterCaught): its activation, its exit's code, the collection hold it found
+// (depth, lifted) and what its return restores, with the host call bookkeeping past saves once a call
+// back into the VM made it (flushed, makeHost).
 type fastLive struct {
 	live, flushed    bool
-	depth            int
+	depth, lifted    int
 	cur, code, sp    uint64
 	saves, realmMark int
 	mid              int
@@ -519,11 +519,25 @@ func (vm *VM) fastGuarded(f FastHostFunc, this value.Value, args []value.Value) 
 	return
 }
 
+// endFast ends the hold on collection fast variant call l took, and what a panic the variant
+// recovered left begun past it once it called back into the VM.
+func (vm *VM) endFast(l *fastLive) {
+	if l.flushed && vm.hostCallDepth != l.depth+1 {
+		vm.unwindFast(l)
+	}
+	vm.hostCallDepth = l.depth
+}
+
+//go:noinline
+func (vm *VM) unwindFast(l *fastLive) {
+	vm.unwindHost(&hostEntry{l.depth, l.lifted, vm.foundSince(l.saves)})
+}
+
 // fastPanicked is enterCaught's catch of p: the fast variant's call is left made, throwing.
 func (vm *VM) fastPanicked(p any) uint64 {
 	l := &vm.fast
 	l.live = false
-	vm.hostCallDepth = l.depth
+	vm.endFast(l)
 	vm.pendHost.set = false
 	vm.fastRestore(l)
 	vm.mem.WriteUint8(mem.HdrHostCall, 0)
@@ -607,7 +621,9 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 		// entry's to read; under any other, the call catches its own (fastGuarded).
 		l, armed := &vm.fast, vm.fastCatchAt == vm.loweredDepth+1
 		l.live, l.flushed, l.cur, l.code, l.depth = true, false, cur, code, vm.hostCallDepth
+		l.lifted = vm.hostLifted
 		l.sp, l.realmMark, l.mid = *(*uint64)(unsafe.Add(base, mem.HdrStackSP)), len(vm.realmSaves), vm.curMid
+		outer := len(vm.fastOuter)
 		vm.hostCallDepth++
 		var res value.Value
 		var ok bool
@@ -617,7 +633,12 @@ func (vm *VM) goCall(base unsafe.Pointer, code, ops uint64) (unsafe.Pointer, boo
 		} else {
 			res, ok, panicked = vm.fastGuarded(f, this, args)
 		}
-		vm.hostCallDepth--
+		if len(vm.fastOuter) > outer {
+			// A panic the variant recovered skipped the fastUnnest of an entry it made, whose stash is
+			// this call's record.
+			vm.fast, vm.fastOuter = vm.fastOuter[outer], vm.fastOuter[:outer]
+		}
+		vm.endFast(l)
 		p.set, l.live = false, false
 		did := fastDeclined
 		if ok {
@@ -712,6 +733,7 @@ func (vm *VM) goHost(base unsafe.Pointer, code, ops, cur uint64, censusKey strin
 	if fmid := int(vm.fnRefMid(funcIdx)); fmid != mid {
 		vm.useModule(fmid)
 	}
+	lifted := vm.hostLifted
 	vm.hostCallDepth = depth + 1
 	var res value.Value
 	var err error
@@ -720,6 +742,9 @@ func (vm *VM) goHost(base unsafe.Pointer, code, ops, cur uint64, censusKey strin
 		res, err = vm.goConstruct(fn, ctor, cell, args)
 	} else {
 		res, err = fn(vm, this, args)
+	}
+	if vm.hostCallDepth != depth+1 {
+		vm.unwindGoHost(depth, lifted, saves)
 	}
 	vm.hostCallDepth = depth
 	if len(vm.hostSaves) > saves {
@@ -750,6 +775,24 @@ func (vm *VM) goHost(base unsafe.Pointer, code, ops, cur uint64, censusKey strin
 		*(*value.Value)(unsafe.Add(base, uintptr(uint32(cur))+mem.FrameHeaderSize+uintptr(uint16(ops>>16))*mem.SlotSize)) = res
 	}
 	return base, true
+}
+
+// unwindGoHost is unwindHost for goHost's call at depth, which found the hold lifted and saves host
+// saves.
+//
+//go:noinline
+func (vm *VM) unwindGoHost(depth, lifted, saves int) {
+	vm.unwindHost(&hostEntry{depth, lifted, vm.foundSince(saves)})
+}
+
+// foundSince is what a pending host call that found saves host saves found of what only JS changes:
+// what its bookkeeping, which its first entry into JS makes, found (makeHost); with none made, it ran
+// no JS.
+func (vm *VM) foundSince(saves int) hostFound {
+	if len(vm.hostSaves) > saves {
+		return vm.hostSaves[saves].found
+	}
+	return vm.hostFound()
 }
 
 // goCallAnswer leaves the answer of a call GoCall made where the code reads it: a read's (a getter's,

@@ -214,9 +214,8 @@ func (r *Runtime) SetModifyCodeGenerationFromStringsCallback(fn func(context, so
 		if err != nil {
 			return jsruntime.CodeGenVerdict{}, err
 		}
-		r.depth++
-		res, err := fn(g, s, codeLike)
-		r.depth--
+		var res ModifyCodeGenerationFromStringsResult
+		r.asHostCode(func() { res, err = fn(g, s, codeLike) })
 		if err != nil {
 			return jsruntime.CodeGenVerdict{}, r.hostErr(r.hostThrow(err))
 		}
@@ -311,16 +310,35 @@ var _ jsruntime.Interceptor = (*interceptorAdapter)(nil)
 // enter runs an interceptor call as a scoped host call (V8's PropertyCallbackInfo): the Values the
 // embedder is handed and those it makes are locals that end with the call, and JS it calls drains no
 // jobs on its way out.
-func (a *interceptorAdapter) enter() func() {
+func (a *interceptorAdapter) enter() icScope {
 	r := a.r
+	s := icScope{r.depth, len(r.bodies), r.vm.HostLocalCount()}
 	r.depth++
-	frames, locals := len(r.bodies), r.vm.HostLocalCount()
 	r.bodies = append(r.bodies, scopedBody)
-	return func() {
-		r.vm.TruncateHostLocals(locals)
-		r.bodies = r.bodies[:frames]
-		r.depth--
+	return s
+}
+
+// An icScope is what an interceptor call's end (end, leave) restores.
+type icScope struct{ depth, frames, locals int }
+
+func (a *interceptorAdapter) end(s icScope) {
+	r := a.r
+	r.vm.TruncateHostLocals(s.locals)
+	r.bodies = r.bodies[:s.frames]
+	r.depth = s.depth
+}
+
+// leave is end for a call that returns an error, err, and v when it answers a value. A panic out of
+// the embedder's interceptor ends the call as one out of a host function's body does (localHostFunc):
+// the error is fromPanic's, made while the call's locals, which a thrown Value may be, are live.
+func (a *interceptorAdapter) leave(s icScope, v *value.Value, err *error) {
+	if p := recover(); p != nil {
+		*err = a.r.fromPanic(p)
+		if v != nil {
+			*v = value.Undefined
+		}
 	}
+	a.end(s)
 }
 
 // forwardingAdapter is the adapter of a ForwardingInterceptor.
@@ -328,10 +346,12 @@ type forwardingAdapter struct{ *interceptorAdapter }
 
 var _ jsruntime.ForwardingInterceptor = forwardingAdapter{}
 
-func (a forwardingAdapter) Forward(global value.Value) value.Value {
-	defer a.enter()()
-	v, err := a.r.raw(a.ic.(ForwardingInterceptor).Forward(a.r.scoped(global)))
-	if err != nil {
+func (a forwardingAdapter) Forward(global value.Value) (v value.Value) {
+	// The engine takes no error from Forward: after a panic, as after a Value of another Runtime's, there
+	// is no forward object.
+	var err error
+	defer a.leave(a.enter(), &v, &err)
+	if v, err = a.r.raw(a.ic.(ForwardingInterceptor).Forward(a.r.scoped(global))); err != nil {
 		return value.Undefined
 	}
 	return v
@@ -341,8 +361,8 @@ func (a *interceptorAdapter) two(global, key value.Value) (Value, Value) {
 	return a.r.scoped(global), a.r.scoped(key)
 }
 
-func (a *interceptorAdapter) Get(global, key value.Value) (value.Value, bool, error) {
-	defer a.enter()()
+func (a *interceptorAdapter) Get(global, key value.Value) (res value.Value, hit bool, err error) {
+	defer a.leave(a.enter(), &res, &err)
 	g, k := a.two(global, key)
 	v, hit, err := a.ic.Get(g, k)
 	if err != nil || !hit {
@@ -352,8 +372,8 @@ func (a *interceptorAdapter) Get(global, key value.Value) (value.Value, bool, er
 	return raw, true, err
 }
 
-func (a *interceptorAdapter) Set(global, key, v value.Value, contextual, throwOnError bool) (bool, error) {
-	defer a.enter()()
+func (a *interceptorAdapter) Set(global, key, v value.Value, contextual, throwOnError bool) (_ bool, err error) {
+	defer a.leave(a.enter(), nil, &err)
 	g, k := a.two(global, key)
 	val, err := a.r.wrap(v)
 	if err != nil {
@@ -363,22 +383,22 @@ func (a *interceptorAdapter) Set(global, key, v value.Value, contextual, throwOn
 	return hit, a.failIf(err)
 }
 
-func (a *interceptorAdapter) Query(global, key value.Value) (uint32, bool, error) {
-	defer a.enter()()
+func (a *interceptorAdapter) Query(global, key value.Value) (_ uint32, _ bool, err error) {
+	defer a.leave(a.enter(), nil, &err)
 	g, k := a.two(global, key)
 	f, hit, err := a.ic.Query(g, k)
 	return toPropFlags(f), hit, a.failIf(err)
 }
 
-func (a *interceptorAdapter) Delete(global, key value.Value) (bool, bool, error) {
-	defer a.enter()()
+func (a *interceptorAdapter) Delete(global, key value.Value) (_, _ bool, err error) {
+	defer a.leave(a.enter(), nil, &err)
 	g, k := a.two(global, key)
 	deleted, hit, err := a.ic.Delete(g, k)
 	return deleted, hit, a.failIf(err)
 }
 
-func (a *interceptorAdapter) Define(global, key, desc value.Value) (bool, error) {
-	defer a.enter()()
+func (a *interceptorAdapter) Define(global, key, desc value.Value) (_ bool, err error) {
+	defer a.leave(a.enter(), nil, &err)
 	g, k := a.two(global, key)
 	d, err := a.r.wrap(desc)
 	if err != nil {
@@ -388,8 +408,8 @@ func (a *interceptorAdapter) Define(global, key, desc value.Value) (bool, error)
 	return hit, a.failIf(err)
 }
 
-func (a *interceptorAdapter) Descriptor(global, key value.Value) (value.Value, bool, error) {
-	defer a.enter()()
+func (a *interceptorAdapter) Descriptor(global, key value.Value) (res value.Value, hit bool, err error) {
+	defer a.leave(a.enter(), &res, &err)
 	g, k := a.two(global, key)
 	d, hit, err := a.ic.Descriptor(g, k)
 	if err != nil || !hit {
@@ -399,8 +419,8 @@ func (a *interceptorAdapter) Descriptor(global, key value.Value) (value.Value, b
 	return raw, true, err
 }
 
-func (a *interceptorAdapter) Keys(global value.Value) ([]value.Value, error) {
-	defer a.enter()()
+func (a *interceptorAdapter) Keys(global value.Value) (_ []value.Value, err error) {
+	defer a.leave(a.enter(), nil, &err)
 	keys, err := a.ic.Keys(a.r.scoped(global))
 	if err != nil {
 		return nil, a.failIf(err)

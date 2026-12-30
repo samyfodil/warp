@@ -32,11 +32,11 @@ type consoleAdapter struct {
 
 func (a consoleAdapter) ConsoleCall(method string, args []value.Value, ctx jsruntime.ConsoleContext) (err error) {
 	r := a.r
+	depth, frames := r.depth, len(r.bodies)
 	r.depth++
-	frames := len(r.bodies)
 	defer func() {
 		r.bodies = r.bodies[:frames]
-		r.depth--
+		r.depth = depth
 		if p := recover(); p != nil {
 			err = r.fromPanic(p)
 		}

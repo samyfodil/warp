@@ -89,7 +89,10 @@ func (vm *VM) RunCallbacksObserved(queue value.Value, site func(argc int) uint32
 		}
 		vm.SetContinuationData(vm.elemAt(elems, i+2))
 		if enter != nil {
-			if err := enter(int(i / 3)); err != nil {
+			e := vm.enterGoCallback()
+			err := enter(int(i / 3))
+			vm.leaveGoCallback(&e)
+			if err != nil {
 				vm.SetContinuationData(prior)
 				vm.dropCallbacks(queue, i+3)
 				vm.callbackArgs = argv
@@ -101,7 +104,10 @@ func (vm *VM) RunCallbacksObserved(queue value.Value, site func(argc int) uint32
 		}
 		_, err := vm.Call(fn, value.Undefined, argv)
 		if exit != nil {
-			if xerr := exit(int(i/3), err != nil); err == nil {
+			e := vm.enterGoCallback()
+			xerr := exit(int(i/3), err != nil)
+			vm.leaveGoCallback(&e)
+			if err == nil {
 				err = xerr
 			}
 		}

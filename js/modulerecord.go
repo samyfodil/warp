@@ -312,9 +312,8 @@ func (r *Runtime) SetDynamicImport(fn func(ref ImportReferrer, specifier string,
 		if m := r.records[name]; m != nil {
 			name = m.url
 		}
-		r.depth++
-		res, err := fn(ImportReferrer{Name: name, HostDefined: hd}, specifier, attrs)
-		r.depth--
+		var res Value
+		r.asHostCode(func() { res, err = fn(ImportReferrer{Name: name, HostDefined: hd}, specifier, attrs) })
 		if err != nil {
 			return value.Undefined, r.hostErr(r.hostThrow(err))
 		}

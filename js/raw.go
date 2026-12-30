@@ -509,15 +509,15 @@ func (r *Runtime) NewRawConstructor(name string, fn RawFunc) (Value, error) {
 // rawHostFunc is hostFunc for a RawFunc: the receiver and arguments are lent, not wrapped.
 func (r *Runtime) rawHostFunc(fn RawFunc) jsruntime.HostFunc {
 	return func(_ *jsruntime.VM, this value.Value, args []value.Value) (res value.Value, err error) {
+		depth, frames, locals, entered := r.depth, len(r.bodies), r.vm.HostLocalCount(), r.vm.HostFrameCount()
 		r.depth++
-		frames, locals, entered := len(r.bodies), r.vm.HostLocalCount(), r.vm.HostFrameCount()
 		// The body's end lets go of what it lent and leaves the frames it entered; a body that does
 		// not reach it, panicking, has the deferred call do so and recover.
 		ended := false
 		defer func() {
 			if !ended {
 				r.vm.TruncateHostFrames(entered)
-				r.endRawBody(frames, locals)
+				r.endRawBody(depth, frames, locals)
 				if p := recover(); p != nil {
 					res, err = value.Undefined, r.fromPanic(p)
 				}
@@ -538,7 +538,7 @@ func (r *Runtime) rawHostFunc(fn RawFunc) jsruntime.HostFunc {
 		if r.vm.HostFrameCount() != entered {
 			r.vm.TruncateHostFrames(entered)
 		}
-		r.endRawBody(frames, locals)
+		r.endRawBody(depth, frames, locals)
 		return res, err
 	}
 }
@@ -670,13 +670,13 @@ func (r *Runtime) fastPanicked(p any) error {
 }
 
 // endRawBody lets go of what a raw host function's body lent: the host locals past locals and the
-// bodies past frames.
-func (r *Runtime) endRawBody(frames, locals int) {
+// bodies past frames, and puts the call depth back to depth.
+func (r *Runtime) endRawBody(depth, frames, locals int) {
 	if r.vm.HostLocalCount() != locals {
 		r.vm.TruncateHostLocals(locals)
 	}
 	r.bodies = r.bodies[:frames]
-	r.depth--
+	r.depth = depth
 }
 
 // NewContinuationFunction makes a function named name that answers the current continuation-preserved

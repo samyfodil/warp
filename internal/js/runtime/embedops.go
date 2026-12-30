@@ -567,8 +567,20 @@ func (vm *VM) IterableToArray(v value.Value) (value.Value, error) {
 // releaseRoots of the mark it returns.
 func (vm *VM) holdRoots(vals ...value.Value) int {
 	n := len(vm.closeRoots)
-	vm.closeRoots = append(vm.closeRoots, vals...)
+	for _, v := range vals {
+		vm.holdRoot(v)
+	}
 	return n
+}
+
+// A heldRoot is a value of closeRoots and the host call depth it was held at (unwindHost).
+type heldRoot struct {
+	v     value.Value
+	depth int
+}
+
+func (vm *VM) holdRoot(v value.Value) {
+	vm.closeRoots = append(vm.closeRoots, heldRoot{v, vm.hostCallDepth})
 }
 
 // releaseRoots ends the holdRoots that returned mark, and every one made since.
@@ -599,6 +611,7 @@ func (vm *VM) forOf(v value.Value, s errSite, atIter, atNext, atClose uint32, fn
 		return err
 	}
 	defer vm.releaseRoots(vm.holdRoots(iter, next))
+	cb := vm.goCallbackState()
 	for {
 		if err := vm.poll(); err != nil {
 			return err
@@ -608,7 +621,10 @@ func (vm *VM) forOf(v value.Value, s errSite, atIter, atNext, atClose uint32, fn
 		if err != nil || done {
 			return err
 		}
-		if err := fn(x); err != nil {
+		vm.countGoCallback(&cb)
+		err = fn(x)
+		vm.leaveGoCallback(&cb)
+		if err != nil {
 			vm.moveHostFrameTo(atClose)
 			if errors.Is(err, ErrBreak) {
 				return vm.iterClose(iter)
@@ -633,6 +649,7 @@ func (vm *VM) ForIn(v value.Value, fn func(key value.Value) error) error {
 	}
 	defer vm.releaseRoots(vm.holdRoots(keys, v))
 	n, _ := vm.ArrayLength(keys)
+	cb := vm.goCallbackState()
 	for i := uint32(0); i < n; i++ {
 		if err := vm.poll(); err != nil {
 			return err
@@ -645,7 +662,10 @@ func (vm *VM) ForIn(v value.Value, fn func(key value.Value) error) error {
 		if alive != value.True {
 			continue
 		}
-		if err := fn(key); err != nil {
+		vm.countGoCallback(&cb)
+		err = fn(key)
+		vm.leaveGoCallback(&cb)
+		if err != nil {
 			if errors.Is(err, ErrBreak) {
 				return nil
 			}

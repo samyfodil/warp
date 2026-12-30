@@ -610,7 +610,10 @@ func (vm *VM) importMetaObject() (value.Value, error) {
 	vm.writeU32(obj.Ref(), value.ObjProtoOff, 0) // null [[Prototype]]
 	vm.modules[vm.curMid].metaObj = obj.Ref()
 	if vm.importMetaHook != nil { // HostGetImportMetaProperties + HostFinalizeImportMeta
-		if herr := vm.importMetaHook(m.path, obj); herr != nil {
+		e := vm.enterGoCallback()
+		herr := vm.importMetaHook(m.path, obj)
+		vm.leaveGoCallback(&e)
+		if herr != nil {
 			return value.Undefined, herr
 		}
 	}
@@ -794,7 +797,8 @@ func (vm *VM) runModuleMain(mid int) (value.Value, error) {
 // synthetic-module hook.
 func (vm *VM) evaluateSynthetic(mid int) error {
 	m := vm.modules[mid]
-	return vm.syntheticHook(m.art, m.path, func(local string, v value.Value) error {
+	e := vm.enterGoCallback()
+	err := vm.syntheticHook(m.art, m.path, func(local string, v value.Value) error {
 		box := vm.boxForBinding(mid, local)
 		if box == 0 {
 			return errors.New("vm: synthetic module " + m.path + " has no binding " + local)
@@ -802,4 +806,6 @@ func (vm *VM) evaluateSynthetic(mid int) error {
 		vm.writeBox(box, v)
 		return nil
 	})
+	vm.leaveGoCallback(&e)
+	return err
 }

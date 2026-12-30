@@ -44,7 +44,9 @@ func (vm *VM) runPromiseHook(kind int, args ...value.Value) {
 		if len(args) > 1 {
 			parent = args[1]
 		}
+		e := vm.enterGoCallback()
 		vm.promiseHook(promiseHookTypes[kind], args[0], parent)
+		vm.leaveGoCallback(&e)
 	}
 }
 
@@ -52,8 +54,8 @@ func (vm *VM) runPromiseHook(kind int, args ...value.Value) {
 func (vm *VM) contextPromiseHook(kind int, args []value.Value) {
 	if fn := vm.promiseHooks[kind]; fn.IsFunction() && !vm.inPromiseHook {
 		vm.inPromiseHook = true
+		defer func() { vm.inPromiseHook = false }()
 		_, err := vm.Call(fn, value.Undefined, args)
-		vm.inPromiseHook = false
 		if err != nil {
 			vm.promiseHookErr = append(vm.promiseHookErr, err)
 		}
@@ -64,7 +66,9 @@ func (vm *VM) contextPromiseHook(kind int, args []value.Value) {
 // JSPromise::Resolve runs it: with a thenable too, and again when the thenable settles it.
 func (vm *VM) resolvedHook(promCell uint32) {
 	if vm.promiseHook != nil {
+		e := vm.enterGoCallback()
 		vm.promiseHook(PromiseHookResolve, vm.promiseObj(promCell), value.Undefined)
+		vm.leaveGoCallback(&e)
 	}
 }
 
@@ -769,10 +773,12 @@ func (vm *VM) newAsyncPromise(genCell uint32) (value.Value, uint32, error) {
 	}
 	vm.genRoots = append(vm.genRoots, genCell)
 	vm.pushAsyncFrame(genCell)
-	prom, cell, err := vm.newPromise()
-	vm.PopHostFrame()
-	vm.genRoots = vm.genRoots[:len(vm.genRoots)-1]
-	return prom, cell, err
+	// Deferred: a promise hook that panics may be recovered further up.
+	defer func() {
+		vm.PopHostFrame()
+		vm.genRoots = vm.genRoots[:len(vm.genRoots)-1]
+	}()
+	return vm.newPromise()
 }
 
 // advanceAsync resumes the async frame genCell with resumeVal (resumeThrow injects it as a thrown
@@ -819,9 +825,8 @@ func (vm *VM) awaitOperand(genCell, resultProm uint32, v value.Value, react uint
 	// collect, and until the reaction hangs on the awaited promise only this call may hold the frame
 	// (the first await's, makeAsync's) and the promise PromiseResolve made.
 	vm.genRoots = append(vm.genRoots, genCell)
-	err := vm.parkAwait(genCell, resultProm, v, react)
-	vm.genRoots = vm.genRoots[:len(vm.genRoots)-1]
-	return err
+	defer func() { vm.genRoots = vm.genRoots[:len(vm.genRoots)-1] }()
+	return vm.parkAwait(genCell, resultProm, v, react)
 }
 
 // With promise hooks on it is V8's Await as the hooks see it: in the async function's frame, the
