@@ -13,7 +13,8 @@ import (
 // rest after the iterator ran out, a long rest, an iterator stepped by hand before and after, and with
 // GC stress. A hole, a typed array, a generator, a string and an accessor element hand off. The `want`
 // is what node v26.0.0 prints; rests bounds the ITERTOARRAYs a case hands off (a full allocation buffer
-// hands one off; -1: unbounded).
+// hands one off; -1: unbounded) in a run that does not collect. Each collection adds up to six: the one
+// that finds it due, and those that find the swept blocks at hand too small for a rest of 99.
 func TestIterToArrayKernel(t *testing.T) {
 	for _, c := range []struct {
 		name, src, want string
@@ -46,19 +47,12 @@ func TestIterToArrayKernel(t *testing.T) {
 			if got := runToOut(t, c.src, false); got != c.want {
 				t.Fatalf("bytecode %q\nnode %q", got, c.want)
 			}
-			n := 0
-			ZZBaselineStepHook = func(op bytecode.Op) {
-				if op == bytecode.OpIterToArray {
-					n++
-				}
-			}
-			got := runToOut(t, c.src, true)
-			ZZBaselineStepHook = nil
+			got, n, gcs := runCounted(t, c.src, bytecode.OpIterToArray)
 			if got != c.want {
 				t.Fatalf("native %q\nnode %q", got, c.want)
 			}
-			if c.rests >= 0 && n > c.rests && boundsHold() {
-				t.Fatalf("%d ITERTOARRAYs handed off, want at most %d", n, c.rests)
+			if c.rests >= 0 && n > c.rests+6*gcs && boundsHold() {
+				t.Fatalf("%d ITERTOARRAYs handed off in %d collections, want at most %d", n, gcs, c.rests+6*gcs)
 			}
 			if got := runToOutStress(t, c.src); got != c.want {
 				t.Fatalf("native under GC stress %q\nnode %q", got, c.want)

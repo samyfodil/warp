@@ -299,3 +299,26 @@ func TestLABBatchGivesBackYoung(t *testing.T) {
 			c, m.Cell(c).GCFlags&FlagOld != 0)
 	}
 }
+
+// A Room that moves the buffer to another block fills the batch behind it, as a Go allocation does:
+// without one the inline allocators leave for Go at that block's end.
+func TestLABBatchFillsAfterRoom(t *testing.T) {
+	m, _ := holeFixture(t, false)
+	if _, err := m.Alloc(1, 56); err != nil {
+		t.Fatal(err)
+	}
+	end := m.labEnd()
+	if err := m.Room(holeBytes); err != nil {
+		t.Fatal(err)
+	}
+	if m.labEnd() == end || m.labEnd() == 0 {
+		t.Fatalf("the buffer ends at %d as before at %d: want another block", m.labEnd(), end)
+	}
+	if n := len(batchEntries(m)); n != LabBatchMax {
+		t.Fatalf("the batch holds %d blocks, want %d", n, LabBatchMax)
+	}
+	if got, want := uintptr(*m.hdrU64(HdrHeapLimit)), m.labEnd(); got != want {
+		t.Fatalf("ceiling = %d, want the buffer's end %d", got, want)
+	}
+	checkFreeCount(t, m, "after the room")
+}

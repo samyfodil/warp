@@ -80,6 +80,7 @@ func (m *Memory) roomBuffer(need uintptr) error {
 	for chunks := 0; ; chunks++ {
 		if sz, ref, ok := m.takeLABBlock(uint32(need)); ok {
 			m.installLAB(ref, sz)
+			m.fillLABBatch()
 			return nil
 		}
 		switch {
