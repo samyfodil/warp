@@ -356,7 +356,11 @@ func (r *Runtime) importModuleOnce(name string) (Value, error) {
 		return Value{}, err
 	}
 	if sp.embedded != nil {
-		if err := sp.embedded(m); err != nil {
+		// The embedding's Go code, as a host function's body is.
+		h := r.markHost()
+		err := sp.embedded(m)
+		r.hostReturned(h)
+		if err != nil {
 			r.dropModule(name)
 			if r.sysModules != 0 {
 				if k, kerr := r.newStr(name); kerr == nil {

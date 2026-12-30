@@ -199,9 +199,18 @@ func New(opts ...Option) (*Runtime, error) {
 // the program called calling back, goes on as part of the call running; any other locks the runtime,
 // takes the GIL as the main thread, waiting for the call running to end, and releases the values Go
 // dropped. outer is which, for leave.
-func (rt *Runtime) enter() (outer bool, err error) {
+func (rt *Runtime) enter() (bool, error) { return rt.enterAs(true) }
+
+// enterCall is enter for a call that may run Go alone (Value.Call of a Go function): it calls
+// Reentered itself on its ways into Python.
+func (rt *Runtime) enterCall() (bool, error) { return rt.enterAs(false) }
+
+func (rt *Runtime) enterAs(python bool) (outer bool, err error) {
 	me := pyrt.Goroutine()
 	if rt.r.HeldBy(me) {
+		if python {
+			rt.r.Reentered()
+		}
 		return false, nil
 	}
 	rt.mu.Lock()
@@ -226,6 +235,11 @@ func (rt *Runtime) leave(outer bool) {
 }
 
 func (rt *Runtime) leaveOuter() {
+	// No Go function runs now, so arguments left here are of calls a panic unwound.
+	if len(rt.args) != 0 && rt.r.Alone() {
+		clear(rt.args)
+		rt.args = rt.args[:0]
+	}
 	rt.r.Leave(rt.mark)
 	rt.mu.Unlock()
 }
@@ -246,12 +260,12 @@ func (rt *Runtime) Close() error {
 		}
 		return err
 	}
+	defer rt.leave(outer)
 	err = rt.r.Close(nil)
 	rt.closed = true
 	if rt.units != nil {
 		rt.units.Flush()
 	}
-	rt.leave(outer)
 	return rt.convertErr(err)
 }
 

@@ -24,6 +24,8 @@ const (
 // genLive is a running generator's TagGenerator cell and the frame it runs in.
 type genLive struct {
 	cell, frame mem.Ref
+	// ag is the object of an async generator, whose running flag a panic's unwinding clears; else 0.
+	ag mem.Ref
 }
 
 func genPrefix(kind uint64) string {
@@ -173,7 +175,7 @@ func (r *Runtime) setGenAttr(g Value, name string, v Value) (bool, error) {
 // resumes, so it need not be the last.
 func (r *Runtime) genStopped(cell, frame mem.Ref) {
 	for i := len(r.genLive) - 1; i >= 0; i-- {
-		if r.genLive[i] == (genLive{cell, frame}) {
+		if r.genLive[i].cell == cell && r.genLive[i].frame == frame {
 			r.genLive = append(r.genLive[:i], r.genLive[i+1:]...)
 			return
 		}

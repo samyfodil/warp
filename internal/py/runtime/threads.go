@@ -54,6 +54,10 @@ type pyThread struct {
 	// cDepth is how deep the calls CPython guards with _Py_EnterRecursiveCall nest (calls through
 	// __call__, repr, str, comparisons), against the C recursion limit.
 	cDepth int
+	// hostDepth counts the calls of Go functions under way, and found records what those that entered
+	// Python found (hostunwind.go).
+	hostDepth int
+	found     []hostFound
 	// ysig is the yield exec hands its resume (yielded); parked are the generators runParked keeps
 	// on the frame stack, innermost last.
 	ysig   yieldSignal
@@ -289,6 +293,8 @@ func (r *Runtime) switchPoint() error {
 		return nil
 	}
 	if r.sigTripped.Load() && r.cur.ident == 1 {
+		// A handler is Python, which a Go function calling another enters here (EnterHostCall).
+		r.Reentered()
 		if err := r.sigDispatch(); err != nil {
 			return err
 		}

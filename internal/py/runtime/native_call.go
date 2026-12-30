@@ -184,7 +184,7 @@ func (r *Runtime) materializeFrames(root, top mem.Ref, fi int) {
 		*f = activeFrame{frame: c.frame, fi: c.fi, globals: g, builtins: b}
 		r.holdRecord(f)
 		if gen := r.recGen(c.frame, c.fi); gen.Kind != 0 {
-			r.genLive = append(r.genLive, genLive{r.genCell(gen), c.frame})
+			r.genLive = append(r.genLive, genLive{cell: r.genCell(gen), frame: c.frame})
 		}
 	}
 	r.Stats.Materialized += len(chain)

@@ -36,13 +36,17 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 		region = append(region, a)
 	}
 	var state, aux uint64
-	// A callback's answer and first operand, counted while the run after it may read them.
+	// A callback's answer and first operand, counted while the run after it may read them, and the
+	// operands of the callback running, which a panic out of it leaves counted.
 	var answer, first Value
+	var running [2]Value
 	var run coreRun
 	var room uintptr
 	defer func() {
 		r.decRef(answer)
 		r.decRef(first)
+		r.decRef(running[0])
+		r.decRef(running[1])
 		run.abort(r, err)
 	}()
 	for {
@@ -129,7 +133,9 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 			answer, first = Value{}, Value{}
 			n := len(r.cells)
 			r.keepStorage(args)
+			running = [2]Value{x, y}
 			v, err := r.coreCall(coreout.Call(w>>32), x, y, region, words[1], args, &run)
+			running = [2]Value{}
 			r.cells = r.cells[:n]
 			r.decRef(y)
 			if err != nil {

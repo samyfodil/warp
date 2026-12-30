@@ -299,8 +299,8 @@ func (r *Runtime) deaths() {
 func (r *Runtime) runFinalizer(v Value, n int) {
 	th, floor, kept, roots := r.finThread, r.zeroFloor, r.zeroKept, r.zeroRoots
 	r.finThread, r.zeroFloor, r.zeroKept, r.zeroRoots = r.cur, n, n, len(r.roots)
+	defer func() { r.finThread, r.zeroFloor, r.zeroKept, r.zeroRoots = th, floor, kept, roots }()
 	r.callDel(v)
-	r.finThread, r.zeroFloor, r.zeroKept, r.zeroRoots = th, floor, kept, roots
 }
 
 // releaseChild is decRef of v, a reference the dying object at c held.
@@ -387,12 +387,19 @@ func (r *Runtime) deathPointWith(err error) {
 	r.landed(pe)
 }
 
+// flight is an exception Go code holds on thread t, whose hostDepth was depth.
+type flight struct {
+	pe    *PyError
+	t     *pyThread
+	depth int
+}
+
 // fly keeps err's exception, which nothing counts until a handler binds it, alive while the Go code
 // holding it runs code, until landed: a death point or another thread's collection may run there.
 func (r *Runtime) fly(err error) *PyError {
 	pe, ok := err.(*PyError)
 	if ok {
-		r.flying = append(r.flying, pe)
+		r.flying = append(r.flying, flight{pe, r.cur, r.cur.hostDepth})
 	}
 	return pe
 }
@@ -401,7 +408,7 @@ func (r *Runtime) fly(err error) *PyError {
 // last one.
 func (r *Runtime) landed(pe *PyError) {
 	for i := len(r.flying) - 1; i >= 0; i-- {
-		if r.flying[i] == pe {
+		if r.flying[i].pe == pe {
 			r.flying = slices.Delete(r.flying, i, i+1)
 			return
 		}
@@ -455,8 +462,8 @@ func (r *Runtime) eachUncountedRoot(f func(Value)) {
 	if pe := r.runErr; pe != nil {
 		pe.eachValue(f)
 	}
-	for _, pe := range r.flying {
-		pe.eachValue(f)
+	for _, fl := range r.flying {
+		fl.pe.eachValue(f)
 	}
 }
 

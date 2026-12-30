@@ -626,14 +626,16 @@ func (r *Runtime) runCode(fi int, g mem.Ref, globals, locals, closure Value) (Va
 	if err != nil {
 		return Value{}, err
 	}
-	defer r.popFrame(frame)
 	if locals != globals {
 		r.setRecordValue(&r.frames[len(r.frames)-1].locals, locals)
 	}
 	if pf := r.pyFunc(fi); pf.Frees > 0 {
 		r.set(frame, int(pf.ClosureReg), fnv)
 	}
-	return r.invoke(fi, frame)
+	v, err := r.invoke(fi, frame)
+	// Not deferred: a panic's unwinding leaves the frames above this one for the host call's end.
+	r.popFrame(frame)
+	return v, err
 }
 
 // nameGet reads name from a locals mapping: ok false when it is not there (a KeyError from a

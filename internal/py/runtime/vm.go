@@ -471,7 +471,7 @@ type Runtime struct {
 	runErr *PyError
 	// flying are the exceptions Go code holds, uncounted, while code runs: across a death point
 	// (deathPointWith) and while caught makes one. Every thread's: they interleave.
-	flying []*PyError
+	flying []flight
 	// tracers counts the threads with a trace or profile function: while it is not zero the
 	// interpreter sends events (tracing.go).
 	tracers int
@@ -517,6 +517,8 @@ type Runtime struct {
 	pinFree      []int
 	hostFuncs    []hostFunc
 	hostFuncFree []int
+	// entrySP is the main thread's stack top with no call under way, where unwindIdle puts it back.
+	entrySP mem.Ref
 	// xmlParsers are the Go side of pyexpat's parsers, by the id their records hold
 	// (pyexpatmod.go); xmlParserID numbers them.
 	xmlParsers  map[int]*xmlParser
@@ -1433,8 +1435,8 @@ func (r *Runtime) markRoots(unitPass bool) {
 	if pe := r.runErr; pe != nil {
 		pe.eachValue(mark)
 	}
-	for _, pe := range r.flying {
-		pe.eachValue(mark)
+	for _, fl := range r.flying {
+		fl.pe.eachValue(mark)
 	}
 	for _, t := range r.strTexts {
 		if t.cps != 0 {

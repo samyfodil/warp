@@ -59,9 +59,11 @@ func (r *Runtime) callHostFunc(self Value, args []Value, kwn []string, kwv []Val
 	if slot >= len(r.hostFuncs) || r.hostFuncs[slot].fn == nil {
 		return Value{}, raise("SystemError", "hostcall: the host function is gone")
 	}
-	mark := len(r.roots)
+	m := r.markHost()
 	v, err := r.hostFuncs[slot].fn(args, kwn, kwv)
-	r.dropRoots(mark)
+	if !r.EndedClean(m) {
+		r.EndHostCall(m)
+	}
 	if err != nil {
 		return Value{}, err
 	}
@@ -120,21 +122,40 @@ func (r *Runtime) HostBody(callee Value) any {
 }
 
 // EnterHostCall is what a call of a host function does before its body: the interrupt and thread
-// switch checks, and the mark EndHostCall lets go of the body's roots to.
-func (r *Runtime) EnterHostCall() (mark int, err error) {
+// switch checks, and the mark EndHostCall takes.
+func (r *Runtime) EnterHostCall() (HostMark, error) {
 	if r.m.InterruptRequested() {
-		return 0, ErrInterrupted
+		return HostMark{}, ErrInterrupted
 	}
 	if err := r.switchPoint(); err != nil {
-		return 0, err
+		return HostMark{}, err
 	}
-	return len(r.roots), nil
+	return r.markHost(), nil
 }
 
-// EndHostCall lets go of what the body of a host call held past mark.
-func (r *Runtime) EndHostCall(mark int) {
-	if len(r.roots) != mark {
-		r.dropRoots(mark)
+// EndedClean ends the host call m marked when it left nothing to put back or let go of; false, with
+// nothing done, is EndHostCall's to end. Apart from it so that every call's end inlines.
+func (r *Runtime) EndedClean(m HostMark) bool {
+	t := r.cur
+	if t.hostDepth != deeper(m.depth) || len(r.roots) != m.roots {
+		return false
+	}
+	t.hostDepth = m.depth
+	return true
+}
+
+// EndHostCall ends the host call m marked, letting go of what its body held.
+func (r *Runtime) EndHostCall(m HostMark) {
+	t := r.cur
+	// Most calls that are not clean entered Python and saw it all return: their record only goes,
+	// here rather than a call further on.
+	if n := len(t.found) - 1; n >= 0 && t.hostDepth == deeper(m.depth)+1 && len(r.frames) <= t.found[n].frames {
+		t.found, t.hostDepth = t.found[:n], m.depth
+	} else {
+		r.hostReturned(m)
+	}
+	if len(r.roots) != m.roots {
+		r.dropRoots(m.roots)
 	}
 }
 
@@ -193,6 +214,8 @@ func (r *Runtime) StartEmbedded() error {
 		return err
 	}
 	_, err = r.call(main, nil)
+	// No frame runs between facade calls: the stack's top is here at each one's start.
+	r.entrySP = mem.Ref(r.m.ReadUint64(mem.HdrStackSP))
 	return err
 }
 
@@ -218,6 +241,11 @@ func (r *Runtime) Enter(me uintptr) (int, error) {
 // withdrawn, and the GIL, as releaseGIL lets it go, left the goroutine's but idle, for its next call
 // to take back at once (Enter); with a goroutine waiting for it, it is released.
 func (r *Runtime) Leave(mark int) {
+	// A panic left the call when the thread is not idle. Arguments alone are left by a Go function
+	// that recovered the panic of a direct call that entered no Python.
+	if t := r.cur; len(r.frames)|t.hostDepth|len(t.args) != 0 && t == r.mainThread {
+		r.unwindIdle(t)
+	}
 	if len(r.roots) != mark {
 		r.dropRoots(mark)
 	}
