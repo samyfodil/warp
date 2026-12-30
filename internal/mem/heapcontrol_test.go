@@ -43,6 +43,24 @@ func TestHeapControllerFactor(t *testing.T) {
 	}
 }
 
+// A full collection leaves room for the young budget minor collections grew (adaptYoung) and for the
+// old cells' allowance past it, so minor collections follow it, whose survivors use the allowance.
+//
+// Ablate: have nextLimit add youngBudget alone, and the next collection is full again; leave out
+// oldAllowance, and the one after the first minor collection is.
+func TestFullTriggerHoldsGrownYoungBudget(t *testing.T) {
+	defer SetGrowingFactorForTest(2)()
+	m := New(256<<20, 1<<16)
+	m.SetGenerational(true)
+	m.youngGrown = 4 * youngBudget
+	m.BeginCollection()
+	m.Sweep()
+	live := m.liveHeap()
+	if want := live + m.oldAllowance(live) + m.youngGrown; m.FullDue() || m.gcNextAt != live+m.youngGrown || m.fullAt != want {
+		t.Fatalf("after a full collection: full due %v, trigger %d, full at %d; live %d, young budget %d", m.FullDue(), m.gcNextAt, m.fullAt, live, m.youngGrown)
+	}
+}
+
 // A collection's speeds come from its own timing: the mutator's from the bytes allocated since the
 // last one ended, the collector's from the heap it started with.
 func TestHeapControllerMeasures(t *testing.T) {

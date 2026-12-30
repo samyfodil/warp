@@ -2648,8 +2648,12 @@ func (vm *VM) referenceError(name string) (value.Value, error) {
 // inline bump allocator overflowing into SvcAlloc, which is a service exit. collect() self-defers when
 // anything parked is unmapped.
 func (vm *VM) collectAtExit() {
-	if vm.hostCallDepth == vm.hostLifted && vm.mem.HeapPressure() {
+	switch {
+	case !vm.mem.HeapPressure():
+	case vm.hostCallDepth == vm.hostLifted:
 		vm.collect()
+	default:
+		vm.mem.DeferPacing()
 	}
 }
 

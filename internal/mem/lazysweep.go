@@ -89,7 +89,7 @@ func (m *Memory) beginLazySweep(liveBefore uintptr) {
 	if m.gcBegan != 0 {
 		m.sw.pauseNs = gcClock() - m.gcBegan
 	}
-	m.gcNextAt = m.sweepStepAt()
+	m.gcNextAt, m.unpaced = m.sweepStepAt(), false
 	m.fillLABBatch()
 	m.publishLimit(m.bufferEnd())
 	m.syncGCAttention()
@@ -294,7 +294,7 @@ func (m *Memory) SweepStep() bool {
 		m.endLazySweep()
 		return true
 	}
-	m.gcNextAt = m.sweepStepAt()
+	m.gcNextAt, m.unpaced = m.sweepStepAt(), false
 	m.publishLimit(m.bufferEnd())
 	m.syncGCAttention()
 	return false

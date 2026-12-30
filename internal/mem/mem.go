@@ -239,6 +239,7 @@ type Memory struct {
 	sweepBegan        int64
 	gcStress          bool
 	collectRequested  bool    // RequestCollection: HeapPressure reports true until a collection begins
+	unpaced           bool    // no collection is coming at the next miss: the inline ceiling is the buffer's end (DeferPacing)
 	sweepPoison       bool    // test knob: a sweep fills what it frees with a pattern (SetSweepPoison)
 	reduceMemory      bool    // a sweep gives back the whole pages of every free run (SetReduceMemory)
 	reducer           reducer // the memory reducer's state (reducer.go)
@@ -258,8 +259,10 @@ type Memory struct {
 	// roomBlack is a Room opened while allocation is black (CloseRoom): the inline allocators bump
 	// from roomStart, the free lists' heads kept in roomHeads.
 	roomBlack bool
-	roomStart uintptr
-	roomHeads [FreeArenaMax - FreeArenaMin + 1]uint32
+	// roomLifted is a Room whose ceiling CloseRoom paces again.
+	roomLifted bool
+	roomStart  uintptr
+	roomHeads  [FreeArenaMax - FreeArenaMin + 1]uint32
 
 	// TENURED prefix [heapBase, tenureBase): cells sealed as immortal by Tenure — never swept (Sweep's
 	// walk starts at tenureBase) and never traced (the runtime's marker skips them; see IsTenured).
@@ -626,14 +629,15 @@ func (m *Memory) allocCell(tag uint8, bodyBytes uint32, zero bool) (Ref, error) 
 	total := align8(uintptr(cellHeaderSize)+uintptr(bodyBytes)) + m.prefix
 	m.allocsSinceSweep++ // counted even on the OOM path below — harmless (it only un-skips a collect)
 
-	// A paced inline ceiling this allocation does not fit under, with the trigger already reached,
-	// means the collection the inline allocators' miss was meant to cause has not run (deferred under an
-	// unmapped lowered activation, or inside a host call). Lift the pacing so it does not turn every
-	// later inline allocation into an exit; the collection, when it runs, paces the buffer again. Below
-	// the trigger the ceiling stays: the miss lands up to one cell short of it, and lifting there let a
-	// native loop run to the buffer's end with no collection due at the service's exit.
-	if lim := m.inlineLimit(); lim < m.heapNext()+total && lim < m.bufferEnd() && m.HeapPressure() {
-		m.setHeapLimit(m.bufferEnd())
+	// With cell prefixes the safe points see a collection is due by AttnGC, so a paced ceiling this
+	// allocation does not fit under, the trigger reached, is lifted: it would only turn every later
+	// inline allocation into an exit. Without them the miss is what collects, and the ceiling stays
+	// until a safe point cannot (DeferPacing): an instruction of two cells crossed the trigger with
+	// its first and lifted the ceiling with its second, and the native code ran on to the buffer's end.
+	if m.prefix != 0 {
+		if lim := m.inlineLimit(); lim < m.heapNext()+total && lim < m.bufferEnd() && m.HeapPressure() {
+			m.setHeapLimit(m.bufferEnd())
+		}
 	}
 	// With cell prefixes a cell of exactly this size, the one Free gave back last, comes first, before
 	// the allocation buffer: it is warm in the cache. The inline allocators take the same order.
