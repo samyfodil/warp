@@ -182,7 +182,8 @@ func TestGCCallbacks(t *testing.T) {
 	if _, err := r.RunString(`globalThis.kept = []; for (let i = 0; i < 600000; i++) { const o = { i, s: "x" + i }; if (i % 7 == 0) kept.push(o) }`); err != nil {
 		t.Fatal(err)
 	}
-	if types[GCMinorMarkSweep] == 0 || types[GCMarkSweepCompact] == 0 {
+	// One generation (ZZ_GC=eager) has no young collection to hear of.
+	if (types[GCMinorMarkSweep] == 0) != ZZEagerCollection || types[GCMarkSweepCompact] == 0 {
 		t.Errorf("collections by type: %v", types)
 	}
 	all := 0
