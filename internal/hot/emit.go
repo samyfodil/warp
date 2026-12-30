@@ -110,6 +110,9 @@ type stub struct {
 	origin int32
 	// undo, when set, emits first what gives the write-back an operand its guard overwrote back.
 	undo func()
+	// poll is a back edge's poll that fired: after giving Go the goroutine, the loop goes on in the
+	// body, at pc's OSR entry.
+	poll bool
 }
 
 // emitter emits a tier2.Func's body.
@@ -152,7 +155,11 @@ type emitter struct {
 	// its slots (-1: nowhere); polls is the back edges that can be such places.
 	osr   []int32
 	polls []osrAt
-	err   error
+	// yields is the resume offsets of the body's yield exits, whose indexes follow the
+	// baseYields of the baseline code.
+	yields     []int
+	baseYields int
+	err        error
 }
 
 func (e *emitter) fail(why string) {
@@ -771,6 +778,12 @@ func (e *emitter) run() error {
 			e.writeBack(s.stores)
 			if s.park {
 				e.h.SetCounter(counter, counterAt, math.MaxInt32)
+			}
+			if s.poll && e.osr != nil && e.osr[s.pc] >= 0 {
+				// An interrupt goes on to the baseline code, whose check takes it.
+				intr := e.h.Yield(e.baseYields + len(e.yields))
+				e.yields = append(e.yields, int(e.osr[s.pc]))
+				e.h.Patch(intr, e.h.Len())
 			}
 			if !e.toBaseline(s.pc) {
 				return ErrDeclined
@@ -1993,7 +2006,9 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 	case tier2.OpGeneric, tier2.OpGenericTest:
 		e.generic(b, v, next)
 	case tier2.OpPoll:
-		deopt([]int{e.h.BackEdge()})
+		// No guard failed: a poll that fires (Go preempting) is no deopt to count, or a long loop's
+		// preemptions would compile it again and again.
+		e.stubs = append(e.stubs, stub{sites: []int{e.h.BackEdge()}, stores: st, pc: v.State.PC, origin: -1, poll: true})
 		if b.Kind == tier2.BlockPlain && e.pos[b.Succs[0].ID] <= i {
 			e.polls = append(e.polls, osrAt{pc: int(v.State.PC), header: b.Succs[0], state: v.State})
 		}
@@ -2172,6 +2187,7 @@ func (e *emitter) osrEntries() {
 			}
 		}
 		bc.sites = append(bc.sites, e.h.Jump())
+		e.pcs = append(e.pcs, uint64(e.base+start)<<32|uint64(uint32(p.pc)))
 		e.stubs = append(e.stubs, stub{sites: fails, pc: p.pc, park: true, origin: -1})
 		if e.osr == nil {
 			e.osr = make([]int32, len(e.offsets)-1)

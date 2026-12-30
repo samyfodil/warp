@@ -189,14 +189,21 @@ func (h *HotAsm) Entry() int {
 	h.a.emit(0x49, 0x81, 0x7E, gStackguard0) // cmp qword [r14+disp8], imm32
 	h.a.u32(1<<32 + stackPreempt)
 	running := h.a.jLongCond(0x85)
+	at := h.Yield(0)
+	h.a.patchRel32At(running, len(h.a.buf))
+	return at
+}
+
+// Yield is the exit that gives Go the goroutine, yield exit k, unless an interrupt is set, which
+// takes the returned branch site.
+func (h *HotAsm) Yield(k int) int {
 	h.a.emit(0x83, 0xBE) // cmp dword [rsi+HdrInterrupt], 0
 	h.a.u32(uint32(mem.HdrInterrupt))
 	h.a.emit(0x00)
 	at := h.a.jLongCond(0x85)
-	h.a.emit(0xB8) // mov eax, YieldExitFlag|0
-	h.a.u32(YieldExitFlag)
+	h.a.emit(0xB8) // mov eax, YieldExitFlag|k
+	h.a.u32(YieldExitFlag | uint32(k))
 	h.a.emit(0xC3) // ret
-	h.a.patchRel32At(running, len(h.a.buf))
 	return at
 }
 

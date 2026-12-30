@@ -77,7 +77,7 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 	c.h.Reset()
 	e := &emitter{f: f, h: &c.h, k: &c.k, art: art, fi: fi, self: req.Self, base: len(base.Code), offsets: base.Offsets,
 		covered: c.k.CoveredInstrs(art, fi), retStub: int(base.RetStub), intr: int(base.IntrStub), nregs: int(fn.NumRegs),
-		fwdIns: base.FwdIns, deopts: req.Deopts, deoptFlag: req.DeoptFlag}
+		fwdIns: base.FwdIns, deopts: req.Deopts, deoptFlag: req.DeoptFlag, baseYields: len(base.Yields)}
 	if err := e.run(); err != nil {
 		return nil, err
 	}
@@ -88,7 +88,7 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 		pcs[i] = baseline.PCRange{Off: int32(p >> 32), PC: int32(uint32(p))}
 	}
 	return &baseline.Tier2Code{Code: code, Kernels: append(slices.Clone(req.BaseKernels), c.k.Kernels()...),
-		Yields: slices.Clone(base.Yields), Entry: len(base.Code), OSR: e.osr, PCs: pcs,
+		Yields: append(slices.Clone(base.Yields), e.yields...), Entry: len(base.Code), OSR: e.osr, PCs: pcs,
 		CallResumes: base.CallResumes, RetStub: base.RetStub, IntrStub: base.IntrStub, FwdIns: base.FwdIns,
 		Counts: base.Counts, CallEntry: base.CallEntry, SiteEntry: base.SiteEntry}, nil
 }

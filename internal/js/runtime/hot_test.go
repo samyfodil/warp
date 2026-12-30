@@ -486,14 +486,17 @@ func TestHotTierKeepsSiteTables(t *testing.T) {
 	}
 }
 
-// A long activation that left its tier-2 body at a back edge's check (Go's preemption request, which
-// collections running meanwhile raise) comes back at the loop's OSR entry, which checks again from
-// their arguments' slots the checked values the loop holds in registers (a hoisted check of a
-// parameter, a plain object's).
+// A long activation whose back edge's poll fires (Go preempting it, which collections running
+// meanwhile make it do) gives Go the goroutine and goes on in the body, at the loop's OSR entry, which
+// checks again from their arguments' slots the checked values the loop holds in registers (a hoisted
+// check of a parameter, a plain object's). It is no deoptimization, which would compile the function
+// again, and no exit to the baseline code, which an OSR would have to bring it back from.
 //
-// Ablate: have osrEntries' at give -1 for a value the jump's state does not hold; no OSR entry.
+// Ablate: have osrEntries' at give -1 for a value the jump's state does not hold; no OSR entry. Give
+// the poll's stub its instruction as its origin; the function is reoptimized. Drop the stub's Yield;
+// the activation is moved onto the body again after polls.
 func TestHotTierOSRReentry(t *testing.T) {
-	const n = 3000000
+	const n = 30000000
 	src := fmt.Sprintf(`(function(){ function f(o, n){ let s = 0; for (let i = 0; i < n; i++) { s = (s + o.x + i) & 0xffffff; } return s; } return f({ x: 3 }, %d); })()`, n)
 	s := 0
 	for i := range n {
@@ -517,9 +520,8 @@ func TestHotTierOSRReentry(t *testing.T) {
 	if got != want {
 		t.Fatalf("tier 2 = %q, want %q (%+v)", got, want, st)
 	}
-	t.Logf("%+v", st)
-	if st.OSR < 2 {
-		t.Fatalf("%+v: want the loop entered again", st)
+	if st.OSR < 1 || st.OSR > 2 || st.Reoptimized != 0 {
+		t.Fatalf("%+v: want one compile, its loop entered by OSR and polls that stay on it", st)
 	}
 }
 

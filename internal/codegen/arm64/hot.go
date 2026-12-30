@@ -133,12 +133,19 @@ func (h *HotAsm) Entry() int {
 	h.a.emit32(0x91000000 | -stackPreempt<<10 | 9<<5 | 9) // add x9, x9, #-stackPreempt
 	running := len(h.a.buf)
 	h.a.emit32(0xB5000000 | 9) // cbnz x9, past the check
+	at := h.Yield(0)
+	binary.LittleEndian.PutUint32(h.a.buf[running:], 0xB5000000|uint32((len(h.a.buf)-running)/4)<<5|9)
+	return at
+}
+
+// Yield is the exit that gives Go the goroutine, yield exit k, unless an interrupt is set, which
+// takes the returned branch site.
+func (h *HotAsm) Yield(k int) int {
 	h.a.ldrW(9, regArena, mem.HdrInterrupt)
 	at := len(h.a.buf)
 	h.a.emit32(0x35000000 | 9) // cbnz w9
-	h.a.movImm64Full(0, YieldExitFlag)
+	h.a.movImm64Full(0, YieldExitFlag|uint64(k))
 	h.a.ret()
-	binary.LittleEndian.PutUint32(h.a.buf[running:], 0xB5000000|uint32((len(h.a.buf)-running)/4)<<5|9)
 	return at
 }
 
