@@ -16,14 +16,13 @@ import (
 // (Reentered). pyThread.hostDepth is even while the innermost such call has not, odd once it has, and
 // 0 with none under way.
 
-// HostMark is what a call of a Go function takes at its start: the depth it found, and the lengths a
-// Go function it calls directly can leave long with no Python entered.
-type HostMark struct{ depth, roots, args int }
+// HostMark is what a call of a Go function takes at its start: the depth it found, and the roots.
+type HostMark struct{ depth, roots int }
 
 // hostFound is what a call of a Go function at depth found, recorded by its first entry into Python.
 type hostFound struct {
-	depth, frames, kwn, cells, cDepth, tracing, imports, pend int
-	sp                                                        mem.Ref
+	depth, frames, args, kwn, cells, cDepth, tracing, imports, pend int
+	sp                                                              mem.Ref
 }
 
 // deeper is the depth of a call of a Go function made at depth d.
@@ -32,7 +31,7 @@ func deeper(d int) int { return (d | 1) + 1 }
 // markHost is the start of a call of a Go function.
 func (r *Runtime) markHost() HostMark {
 	t := r.cur
-	m := HostMark{t.hostDepth, len(r.roots), len(t.args)}
+	m := HostMark{t.hostDepth, len(r.roots)}
 	t.hostDepth = deeper(m.depth)
 	return m
 }
@@ -61,7 +60,7 @@ func (r *Runtime) recordFound(t *pyThread) {
 	t.found = t.found[:n+1]
 	// Field by field: an appended literal is built aside and copied, on every callback.
 	f := &t.found[n]
-	f.depth, f.frames, f.kwn, f.cells = t.hostDepth, len(r.frames), len(t.kwn), len(r.cells)
+	f.depth, f.frames, f.args, f.kwn, f.cells = t.hostDepth, len(r.frames), len(t.args), len(t.kwn), len(r.cells)
 	f.cDepth, f.tracing, f.imports, f.pend = t.cDepth, t.tracing, len(t.imports), len(r.pend)
 	f.sp = mem.Ref(r.m.ReadUint64(mem.HdrStackSP))
 	t.hostDepth++
@@ -83,20 +82,9 @@ func (r *Runtime) hostEnded(t *pyThread, m HostMark) {
 		f := t.found[n]
 		t.found = t.found[:n]
 		// A panic no deeper call's end tells of, as one out of a writer, leaves only frames.
-		if returned && len(r.frames) <= f.frames {
-			return
+		if !returned || len(r.frames) > f.frames {
+			r.unwindHost(t, f, d)
 		}
-		r.cutArgs(t, m.args)
-		r.unwindHost(t, f, d)
-	} else {
-		r.cutArgs(t, m.args)
-	}
-}
-
-func (r *Runtime) cutArgs(t *pyThread, n int) {
-	if len(t.args) > n {
-		clear(t.args[n:])
-		t.args = t.args[:n]
 	}
 }
 
@@ -105,6 +93,10 @@ func (r *Runtime) cutArgs(t *pyThread, n int) {
 func (r *Runtime) unwindHost(t *pyThread, f hostFound, d int) {
 	for len(r.frames) > f.frames {
 		r.unwindFrame(t)
+	}
+	if len(t.args) > f.args {
+		clear(t.args[f.args:])
+		t.args = t.args[:f.args]
 	}
 	// Go's entries into machine code push a frame with no record.
 	if mem.Ref(r.m.ReadUint64(mem.HdrStackSP)) > f.sp {
@@ -162,7 +154,6 @@ func (r *Runtime) endGen(ref, frame mem.Ref) {
 // unwindIdle is unwindHost for a panic that left the facade call: the thread goes back to idle.
 func (r *Runtime) unwindIdle(t *pyThread) {
 	t.hostDepth, t.found = 0, t.found[:0]
-	r.cutArgs(t, 0)
 	r.unwindHost(t, hostFound{sp: r.entrySP}, 0)
 }
 

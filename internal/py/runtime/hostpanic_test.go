@@ -557,12 +557,13 @@ func TestDirectCallPanicRecovered(t *testing.T) {
 				return err
 			}
 			r.EndHostCall(m)
+			return nil
+		})
+		// The staged argument is let go of as the facade call ends.
+		facade(t, r, func() error {
 			if got := bookkeeping(r); got != idle {
 				t.Errorf("staged: %s -> %s", idle, got)
 			}
-			return nil
-		})
-		facade(t, r, func() error {
 			return r.Exec("s.py", `
 import signal
 signal.signal(signal.SIGINT, lambda *a: deep(20))

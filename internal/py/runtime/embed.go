@@ -241,7 +241,9 @@ func (r *Runtime) Enter(me uintptr) (int, error) {
 // withdrawn, and the GIL, as releaseGIL lets it go, left the goroutine's but idle, for its next call
 // to take back at once (Enter); with a goroutine waiting for it, it is released.
 func (r *Runtime) Leave(mark int) {
-	if t := r.cur; t == r.mainThread && (len(r.frames) != 0 || t.hostDepth != 0) {
+	// A panic left the call when the thread is not idle. Arguments alone are left by a Go function
+	// that recovered the panic of a direct call that entered no Python.
+	if t := r.cur; len(r.frames)|t.hostDepth|len(t.args) != 0 && t == r.mainThread {
 		r.unwindIdle(t)
 	}
 	if len(r.roots) != mark {
