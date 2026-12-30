@@ -423,3 +423,35 @@ func TestBuildOSR(t *testing.T) {
 		t.Errorf("want no generic instruction (the call to g is before the loop), slot reads, the int32 and:\n%s", f)
 	}
 }
+
+// TestBuildToPropertyKey checks that a compound element access's key coercion is no generic op for a
+// key that is its own: a number, a constant.
+//
+// Ablate: drop Build's OpToPropertyKey case; the coercions are generic ops.
+func TestBuildToPropertyKey(t *testing.T) {
+	art := compile(t, `function f(a, n){ for (let i = 0; i < n; i++) { a[0] += 1; a["x"] -= 1; a[i] *= 2 } return a }`)
+	fn := fnNamed(t, art, "f")
+	keys := 0
+	for ip := range fn.Len() {
+		if op, _, _, _ := fn.Instr(ip); op == bytecode.OpToPropertyKey {
+			keys++
+		}
+	}
+	if keys != 3 {
+		t.Fatalf("%d key coercions, want 3", keys)
+	}
+	f, err := Build(fn, int32Feedback{}, DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range f.Blocks {
+		for _, v := range b.Values {
+			if v.Op != OpGeneric {
+				continue
+			}
+			if op, _, _, _ := fn.Instr(int(v.Aux)); op == bytecode.OpToPropertyKey {
+				t.Errorf("a generic key coercion:\n%s", f)
+			}
+		}
+	}
+}

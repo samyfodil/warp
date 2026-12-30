@@ -668,7 +668,7 @@ func genericOp(op bytecode.Op) bool {
 		bytecode.OpCall, bytecode.OpAdd, bytecode.OpSub, bytecode.OpMul, bytecode.OpDiv, bytecode.OpMod,
 		bytecode.OpBitAnd, bytecode.OpBitOr, bytecode.OpBitXor, bytecode.OpShl, bytecode.OpShr, bytecode.OpUShr,
 		bytecode.OpEq, bytecode.OpNeq, bytecode.OpStrictEq, bytecode.OpStrictNeq, bytecode.OpLt, bytecode.OpLte,
-		bytecode.OpGt, bytecode.OpGte:
+		bytecode.OpGt, bytecode.OpGte, bytecode.OpToPropertyKey:
 		return true
 	}
 	return false
@@ -806,6 +806,20 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 			break
 		}
 		fr.write(a, fr.val(bcNumOps[op][0], RepInt32, ip, xi, yi))
+	case bytecode.OpToPropertyKey:
+		// Only an object runs code to become a key: a number or a constant is its own.
+		x := fr.use(b, ip)
+		kb, _ := fr.operands(ip)
+		switch {
+		case x.Op == OpConst || x.Op == OpLoadConst:
+			fr.write(a, x)
+		case kindNum(kb, x) == 'i':
+			fr.write(a, fr.i32(x, ip))
+		case kindNum(kb, x) == 'f':
+			fr.write(a, fr.f64(x, ip))
+		default:
+			fr.generic(ip, op, a, b, c)
+		}
 	case bytecode.OpNeg, bytecode.OpBitNot, bytecode.OpToNum, bytecode.OpToNumeric:
 		x := fr.use(b, ip)
 		kb, _ := fr.operands(ip)
