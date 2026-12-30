@@ -43,10 +43,11 @@ func TestHeapControllerFactor(t *testing.T) {
 	}
 }
 
-// A full collection leaves room for the young budget minor collections grew (adaptYoung), so the next
-// collection is a minor one.
+// A full collection leaves room for the young budget minor collections grew (adaptYoung) and for the
+// old cells' allowance past it, so minor collections follow it, whose survivors use the allowance.
 //
-// Ablate: have nextLimit add youngBudget, and the next is full again.
+// Ablate: have nextLimit add youngBudget alone, and the next collection is full again; leave out
+// oldAllowance, and the one after the first minor collection is.
 func TestFullTriggerHoldsGrownYoungBudget(t *testing.T) {
 	defer SetGrowingFactorForTest(2)()
 	m := New(256<<20, 1<<16)
@@ -54,8 +55,9 @@ func TestFullTriggerHoldsGrownYoungBudget(t *testing.T) {
 	m.youngGrown = 4 * youngBudget
 	m.BeginCollection()
 	m.Sweep()
-	if m.FullDue() || m.gcNextAt != m.liveHeap()+m.youngGrown {
-		t.Fatalf("after a full collection: full due %v, trigger %d, live %d, young budget %d", m.FullDue(), m.gcNextAt, m.liveHeap(), m.youngGrown)
+	live := m.liveHeap()
+	if want := live + m.oldAllowance(live) + m.youngGrown; m.FullDue() || m.gcNextAt != live+m.youngGrown || m.fullAt != want {
+		t.Fatalf("after a full collection: full due %v, trigger %d, full at %d; live %d, young budget %d", m.FullDue(), m.gcNextAt, m.fullAt, live, m.youngGrown)
 	}
 }
 

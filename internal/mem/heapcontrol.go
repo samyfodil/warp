@@ -286,11 +286,15 @@ func (m *Memory) growingFactor() float64 {
 }
 
 // nextLimit is the heap use at which the next collection starts: liveAfter grown by the
-// controller's factor, at least a young budget (youngRoom) past it and at most halfway from it to the
-// cap. A full collection that left less room than a grown young budget made every one after it full
-// (pace), so the budget stopped adapting and no minor collection ran again.
+// controller's factor, at least youngBudget past it and at most halfway from it to the cap. A young
+// budget grown past youngBudget (adaptYoung) needs itself and the old cells' allowance past
+// liveAfter: with less, pace finds no room for a minor collection and makes the next one full.
 func (m *Memory) nextLimit(liveAfter uintptr) uintptr {
 	next := uintptr(float64(liveAfter) * m.growingFactor())
-	next = max(next, liveAfter+m.youngRoom())
+	room := m.youngRoom()
+	if room > youngBudget {
+		room += m.oldAllowance(liveAfter)
+	}
+	next = max(next, liveAfter+room)
 	return min(next, liveAfter+(m.cap-min(liveAfter, m.cap))/2)
 }
