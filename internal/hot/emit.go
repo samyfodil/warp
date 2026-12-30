@@ -337,39 +337,59 @@ func eqOperand(v *tier2.Value) bool {
 	return inSlot(v) || inReg(content(v)) || v.Op == tier2.OpLoadConst || v.Op == tier2.OpConst
 }
 
-// numEqs counts the StrictEqs against a Number constant (numConstEq) compiles emitted.
-var numEqs atomic.Uint64
+// numEqs and wordEqs count the StrictEqs against a constant (constEq) compiles emitted: a Number's,
+// and undefined's, null's or a Boolean's.
+var numEqs, wordEqs atomic.Uint64
 
 // NumEqsForTest is how many StrictEqs against a Number constant compiles have emitted so far.
 func NumEqsForTest() uint64 { return numEqs.Load() }
 
-// numEq reports whether v is a StrictEq against a Number constant (numConstEq).
-func numEq(v *tier2.Value) bool {
+// WordEqsForTest is how many StrictEqs against undefined, null or a Boolean compiles have emitted so
+// far.
+func WordEqsForTest() uint64 { return wordEqs.Load() }
+
+func countEq(k value.Value) {
+	if k.Kind == value.KindNumber {
+		numEqs.Add(1)
+	} else {
+		wordEqs.Add(1)
+	}
+}
+
+// isConstEq reports whether v is a StrictEq against a constant (constEq).
+func isConstEq(v *tier2.Value) bool {
 	if v.Op != tier2.OpStrictEq {
 		return false
 	}
-	_, _, ok := numConstEq(v)
+	_, _, ok := constEq(v)
 	return ok
 }
 
-// numConstEq is StrictEq v's operand other than a Number constant that is not a NaN, the operand a
-// value in a slot or an FP register, and the constant's bits; ok is false for any other StrictEq.
-func numConstEq(v *tier2.Value) (x *tier2.Value, bits uint64, ok bool) {
+// constEq is StrictEq v's operand other than a constant that equals only its own words (a Number not
+// a NaN, undefined, null, a Boolean), the operand a value in a slot or an FP register, and the
+// constant; ok is false for any other StrictEq.
+func constEq(v *tier2.Value) (x *tier2.Value, k value.Value, ok bool) {
 	for i, c := range v.Args {
 		c = content(c)
 		if c.Op != tier2.OpConst {
 			continue
 		}
 		k := constTagged(c)
-		if k.Kind != value.KindNumber || math.IsNaN(math.Float64frombits(k.Payload)) {
+		switch k.Kind {
+		case value.KindNumber:
+			if math.IsNaN(math.Float64frombits(k.Payload)) {
+				continue
+			}
+		case value.KindUndefined, value.KindNull, value.KindBool:
+		default:
 			continue
 		}
 		x = content(v.Args[1-i])
 		if inSlot(x) || inVec(x) {
-			return x, k.Payload, true
+			return x, k, true
 		}
 	}
-	return nil, 0, false
+	return nil, value.Value{}, false
 }
 
 // slotted stores v, held in a register (a number, a boolean, a box's value), to a slot frame state s
@@ -1468,14 +1488,14 @@ func cmpSel(op tier2.Op) (int, bool, bool) {
 
 // compare emits compare v and returns the branch sites taken when it fails.
 func (e *emitter) compare(v *tier2.Value) []int {
-	if x, bits, ok := numConstEq(v); ok {
+	if x, k, ok := constEq(v); ok {
 		a, aok := e.operand(x)
 		if !aok {
 			e.fail("a StrictEq of a value no slot holds")
 			return nil
 		}
-		numEqs.Add(1)
-		return e.h.StrictNeNum(a, bits)
+		countEq(k)
+		return e.h.StrictNeConst(a, k.Kind, k.Payload)
 	}
 	sel, fp, _ := cmpSel(v.Op)
 	x := e.use(v.Args[0])
@@ -1491,7 +1511,7 @@ func (e *emitter) compare(v *tier2.Value) []int {
 // the others.
 func (e *emitter) compareHolds(v *tier2.Value) ([]int, bool) {
 	sel, fp, _ := cmpSel(v.Op)
-	if _, _, ok := numConstEq(v); ok || fp {
+	if isConstEq(v) || fp {
 		return nil, false
 	}
 	x := e.use(v.Args[0])
@@ -1529,7 +1549,7 @@ func constI32(v *tier2.Value) (int32, bool) {
 // fused reports whether compare v is only its block's control, directly or through a Not used
 // nowhere else, so the branch tests it and it is never made a boolean.
 func fused(b *tier2.Block, v *tier2.Value) bool {
-	if _, _, ok := cmpSel(v.Op); !ok && !numEq(v) || v.Uses != 1 || v.Block != b || b.Kind != tier2.BlockIf || b.Control == nil {
+	if _, _, ok := cmpSel(v.Op); !ok && !isConstEq(v) || v.Uses != 1 || v.Block != b || b.Kind != tier2.BlockIf || b.Control == nil {
 		return false
 	}
 	c := root(b.Control)
@@ -1660,7 +1680,7 @@ var intOps = map[tier2.Op]int{tier2.OpAddI32: hotAdd, tier2.OpSubI32: hotSub, ti
 // value emits value v, the j-th of block b (the i-th in layout order).
 func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Block) {
 	var st []store // a guard's write-back, from the registers before it
-	if v.State != nil && (v.Op.IsGuard() || v.Op == tier2.OpPoll || v.Op == tier2.OpTruthy || v.Op == tier2.OpStrictEq && !numEq(v) ||
+	if v.State != nil && (v.Op.IsGuard() || v.Op == tier2.OpPoll || v.Op == tier2.OpTruthy || v.Op == tier2.OpStrictEq && !isConstEq(v) ||
 		v.Op == tier2.OpStoreBox) {
 		st = e.stores(v.State)
 		if e.stressAt != 0 {
@@ -1759,15 +1779,15 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		if fused(b, v) {
 			return
 		}
-		if x, bits, ok := numConstEq(v); ok {
+		if x, k, ok := constEq(v); ok {
 			a, aok := e.operand(x)
 			if !aok {
 				e.fail("a StrictEq of a value no slot holds")
 				return
 			}
 			e.release(i, j, v)
-			e.h.StrictEqNum(e.def(v), a, bits)
-			numEqs.Add(1)
+			e.h.StrictEqConst(e.def(v), a, k.Kind, k.Payload)
+			countEq(k)
 			break
 		}
 		for _, x := range v.Args {

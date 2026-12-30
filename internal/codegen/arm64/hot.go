@@ -397,10 +397,14 @@ func (h *HotAsm) StoreBool(r uint16, g int) {
 
 // StoreTagged stores the tagged value kind, payload into window slot r.
 func (h *HotAsm) StoreTagged(r uint16, kind, payload uint64) {
-	h.a.movImm64(9, kind)
-	h.a.strX(9, regWindow, hotSlot(r))
-	h.a.movImm64(9, payload)
-	h.a.strX(9, regWindow, hotSlot(r)+payloadOff)
+	for i, w := range [2]uint64{kind, payload} {
+		x := byte(31) // xzr
+		if w != 0 {
+			h.a.movImm64(9, w)
+			x = 9
+		}
+		h.a.strX(x, regWindow, hotSlot(r)+uint32(8*i))
+	}
 }
 
 // hotIntCond is the condition of < <= > >= == != on signed int32s: LT, LE, GT, GE, EQ, NE.
@@ -849,9 +853,10 @@ func (h *HotAsm) StrictEq(g int, a, b HotOperand, identity, plain uint64) []int 
 	return fails
 }
 
-// StrictEqNum is general register g = a === c for c the Number whose bits are bits, not a NaN.
-func (h *HotAsm) StrictEqNum(g int, a HotOperand, bits uint64) {
-	ne := h.StrictNeNum(a, bits)
+// StrictEqConst is general register g = a === c for the constant c of kind and payload bits, a
+// Number not a NaN, undefined, null or a Boolean.
+func (h *HotAsm) StrictEqConst(g int, a HotOperand, kind, bits uint64) {
+	ne := h.StrictNeConst(a, kind, bits)
 	h.ConstI(g, 1)
 	done := h.Jump()
 	for _, s := range ne {
@@ -861,20 +866,29 @@ func (h *HotAsm) StrictEqNum(g int, a HotOperand, bits uint64) {
 	h.Patch(done, h.Len())
 }
 
-// StrictNeNum is the branch sites taken when a !== c, for c the Number whose bits are bits, not a
-// NaN: a is no Number, or its payload has other bits (either zero for a zero).
-func (h *HotAsm) StrictNeNum(a HotOperand, bits uint64) []int {
+// StrictNeConst is the branch sites taken when a !== c, for c as StrictEqConst takes it: a is of
+// another kind, or its payload has other bits (either zero for a Number zero).
+func (h *HotAsm) StrictNeConst(a HotOperand, kind, bits uint64) []int {
 	h.load(9, a, 0)
-	kind := len(h.a.buf)
-	h.a.emit32(0xB5000000 | 9) // cbnz x9: not a Number
-	h.load(9, a, 1)
-	if bits&^(1<<63) == 0 {
-		h.a.emit32(0xEB0003FF | 9<<16 | 1<<10) // cmp xzr, x9, lsl #1
+	var other int
+	if kind == value.KindNumber {
+		other = len(h.a.buf)
+		h.a.emit32(0xB5000000 | 9) // cbnz x9: not a Number
 	} else {
+		h.a.emit32(0xF100001F | uint32(kind)<<10 | 9<<5) // cmp x9, #kind
+		other = h.bcond(1)
+	}
+	h.load(9, a, 1)
+	switch {
+	case kind == value.KindNumber && bits&^(1<<63) == 0:
+		h.a.emit32(0xEB0003FF | 9<<16 | 1<<10) // cmp xzr, x9, lsl #1
+	case kind == value.KindNumber:
 		h.a.movImm64(17, bits)
 		h.a.emit32(0xEB00001F | 17<<16 | 9<<5) // cmp x9, x17
+	default:
+		h.a.emit32(0xF100001F | uint32(bits)<<10 | 9<<5) // cmp x9, #bits
 	}
-	return []int{kind, h.bcond(1)}
+	return []int{other, h.bcond(1)}
 }
 
 // StoreBoxVec stores Q x, a tagged value, into the box whose ref general register g holds, with the
