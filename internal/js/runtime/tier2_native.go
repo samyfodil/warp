@@ -28,9 +28,11 @@ type tier2State struct {
 	warm, hot uint32
 	state     []uint8
 
-	// cells is each warm function's feedback cell (baseline.Linker.SetRecording); returns counts the
-	// ticks of each function with tier-2 code (tier2MaxReturns).
+	// cells is each warm function's feedback cell (baseline.Linker.SetRecording) and snaps the copies of
+	// it each compile's code checks shapes against (tier2Feedback); returns counts the ticks of each
+	// function with tier-2 code (tier2MaxReturns).
 	cells   map[int]mem.Ref
+	snaps   map[int][]mem.Ref
 	returns map[int]int
 	// deopts is each function's deopt counts (baseline.Tier2Request.Deopts) and deoptFlag the word code
 	// sets past the limit (DeoptFlag), generic the instructions a function's next compile builds with no
@@ -129,7 +131,7 @@ func (vm *VM) initTier2() {
 	if c == nil {
 		return
 	}
-	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, returns: map[int]int{},
+	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, snaps: map[int][]mem.Ref{}, returns: map[int]int{},
 		deopts: map[int]mem.Ref{}, generic: map[int][]bool{}, recompiles: map[int]int{}, waits: map[int]int{}, wentHot: map[int]bool{}}
 	if sync {
 		t.warm, t.hot = calls, max(tier2Forced.hot, calls)
@@ -319,7 +321,7 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 		t.stats.Recording++
 	} else {
 		if cell, ok := t.cells[idx]; ok {
-			j.req.Feedback = vm.tier2Feedback(proto, m, cell)
+			j.req.Feedback = vm.tier2Feedback(idx, proto, m, cell)
 		}
 		if cell, err := vm.tier2DeoptCell(idx, proto); err == nil {
 			j.req.Deopts, j.req.DeoptFlag = uint32(cell), uint32(t.deoptFlag)+mem.CellHeaderSize
@@ -485,7 +487,7 @@ func (vm *VM) tier2FeedbackCell(fn *bytecode.FuncProto, art *bytecode.Artifact) 
 // tier2Feedback copies what the sites of warm function fn recorded in its feedback cell. Its property
 // sites' entries are read from a pinned copy of the cell the code may check shapes against
 // (SiteFeedback.At), whose ways the collector empties as their shapes die.
-func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, m *module, cell mem.Ref) *baseline.Feedback {
+func (vm *VM) tier2Feedback(idx int, fn *bytecode.FuncProto, m *module, cell mem.Ref) *baseline.Feedback {
 	fb := &baseline.Feedback{}
 	body := m.art.Code[fn.Entry : fn.Entry+fn.Length]
 	n := 0
@@ -531,6 +533,7 @@ func (vm *VM) tier2Feedback(fn *bytecode.FuncProto, m *module, cell mem.Ref) *ba
 	snap, err := vm.newICCell(uint32(n)*value.ICEntrySize, uint32(n))
 	if err == nil {
 		vm.mem.Pin(snap)
+		vm.t2.snaps[idx] = append(vm.t2.snaps[idx], snap)
 		b := vm.mem.Bytes()
 		copy(b[snap+mem.CellHeaderSize:], b[cell+mem.CellHeaderSize:cell+mem.CellHeaderSize+mem.Ref(n)*value.ICEntrySize])
 	}
