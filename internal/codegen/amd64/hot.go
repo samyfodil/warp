@@ -468,11 +468,15 @@ func (h *HotAsm) F64CheckI32(g, x int) []int {
 }
 
 // CheckI32 is general register g = window slot r as an int32, and the branch sites taken when the
-// slot holds no Number or one that is not an int32.
+// slot holds no Number or one that is not an int32 (F64CheckI32 on the slot's payload).
 func (h *HotAsm) CheckI32(g int, r uint16) []int {
 	kind := h.GuardNum(r)
-	h.LoadNum(HotScratch, r)
-	return append(h.F64CheckI32(g, HotScratch), kind)
+	h.LoadI32(g, r)
+	h.I32ToF64(HotScratch, g)
+	h.a.emit(0x66, 0x4C, 0x0F, 0x7E, 0xF1) // movq rcx, xmm14
+	h.a.emit(0x48, 0x39, 0x8F)             // cmp [rdi+payload], rcx
+	h.a.u32(slot(r) + payloadOff)
+	return []int{h.a.jLongCond(0x85), kind}
 }
 
 // CheckBool is general register g = window slot r's Boolean, and a branch site taken when the slot

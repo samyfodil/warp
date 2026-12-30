@@ -397,10 +397,14 @@ func (h *HotAsm) StoreBool(r uint16, g int) {
 
 // StoreTagged stores the tagged value kind, payload into window slot r.
 func (h *HotAsm) StoreTagged(r uint16, kind, payload uint64) {
-	h.a.movImm64(9, kind)
-	h.a.strX(9, regWindow, hotSlot(r))
-	h.a.movImm64(9, payload)
-	h.a.strX(9, regWindow, hotSlot(r)+payloadOff)
+	for i, w := range [2]uint64{kind, payload} {
+		x := byte(31) // xzr
+		if w != 0 {
+			h.a.movImm64(9, w)
+			x = 9
+		}
+		h.a.strX(x, regWindow, hotSlot(r)+uint32(8*i))
+	}
 }
 
 // hotIntCond is the condition of < <= > >= == != on signed int32s: LT, LE, GT, GE, EQ, NE.
