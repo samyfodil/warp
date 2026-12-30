@@ -115,6 +115,8 @@ var hotArithCases = []struct{ name, src string }{
 	{"switchNum", `(function(){ function tok(c){ switch (c) { case 34: case 40: case 0: case -1: case 1.5: case 2147483647: case -2147483648: return false; default: return c >= 33 && c <= 126; } } function fld(o){ let s = ""; for (let i = 0; i < 3; i++) { if (o.v === 7) s += "7"; if (o.v === 0) s += "z"; if (o.v !== -2) s += "n"; } return s; } const vals = [34, 40, 41, 0, -0, -1, 1.5, 1.25, NaN, 2147483647, -2147483648, 2147483648, "34", null, undefined, true, {}, 34n, Infinity, -Infinity, 1e300]; const r = []; for (let k = 0; k < 4; k++) for (const v of vals) r.push(tok(v) ? 1 : 0); for (const v of vals) r.push(fld({ v })); return r.join(); })()`},
 	{"strictEqNum", `(function(){ function f(a){ let c = 0; for (let i = 0; i < a.length; i++) { const x = a[i] | 0; if (x === null) c += 1000; if (x === 3) c += 1; if (x !== "3") c += 10; const y = a[i] * 0.5; if (y === 1.5) c += 100; } return c; } return [f([1, 2, 3, "3", null]), f([3, 3])]; })()`},
 	{"nested", `(function(n){ let t = 0; for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) t += i * j - j; return t; })(30)`},
+	{"wideArith", `(function(){ function add(a, b, c){ return a + b + c; } function mul(a, b){ return a * b; } function diff(a, b){ return a - b - 1; } function chain(o, n){ let s = 0; for (let i = 0; i < n; i++) s = s + o.x + o.y; return s; } function masked(a, b, c){ return (a + b + c) & 1023; } function at(a, i, j){ return a[i + j]; } const r = []; for (const [a, b, c] of [[1, 2, 3], [2147483647, 1, 1], [-2147483648, -1, -2], [0, -5, 0], [46341, 46341, 1], [2147483647, 2147483647, 2147483647], [1.5, 2, 3], ["1", 2, 3], [-0, -0, -0], [{ valueOf(){ return 7; } }, 2, 1], [1, 2, 3]]) r.push(add(a, b, c), mul(a, b), 1 / mul(a, b), diff(a, b), masked(a, b, c), at([9, 8, 7, 6, 5], a, b)); return [r, chain({ x: 2147483600, y: 100 }, 5), chain({ x: 1, y: 2 }, 5)].join(); })()`},
+	{"wordEq", `(function(){ function f(a, b = 2, c = true){ return [a === undefined, a === null, null !== a, a === true, a === false, b === undefined, c !== true, a === 0].map(Number).join(""); } function g(o){ let n = 0; for (let i = 0; i < 6; i++) { if (o.v === undefined) n += 1; if (o.v !== null) n += 10; if (false === o.v) n += 100; } return n; } const r = []; for (let k = 0; k < 3; k++) for (const v of [undefined, null, true, false, 0, -0, 1, "", "undefined", {}, NaN]) r.push(f(v), f(v, v, v), g({ v })); return r.join(); })()`},
 }
 
 // Tier-2 code (docs/74 §4) computes what the bytecode tier does: Numbers in registers across loops
@@ -166,7 +168,8 @@ func TestHotTierArithLoopsDeopt(t *testing.T) {
 // case's constant, no tagged StrictEq: the compiles emit those compares, and the results match the
 // bytecode tier's for -0, NaN, doubles, int32 edges and other kinds.
 //
-// Ablate: have numConstEq compare only kinds (return k.Payload as 0 for any constant); results differ.
+// Ablate: have constEq compare only kinds (return k with a zero payload for any constant); results
+// differ.
 func TestHotTierStrictEqNum(t *testing.T) {
 	src := `(function(){ function tok(c){ switch (c) { case 34: case 40: case 0: case 1.5: return false; default: return c >= 33 && c <= 126; } } const vals = [34, 40, 41, 0, -0, 1.5, NaN, "34", null, 2147483648]; let r = ""; for (let k = 0; k < 3; k++) for (const v of vals) r += tok(v) ? 1 : 0; return r; })()`
 	want, _ := runStringTiers(t, src)
@@ -177,6 +180,24 @@ func TestHotTierStrictEqNum(t *testing.T) {
 	}
 	if n == 0 || hot.NumEqsForTest() == before {
 		t.Fatalf("installed %d, Number-constant compares emitted %d", n, hot.NumEqsForTest()-before)
+	}
+}
+
+// A StrictEq with undefined, null or a Boolean compiles to a compare of the other value's kind and
+// payload words, no tagged StrictEq: the compiles emit those compares, and the results match the
+// bytecode tier's for every kind of value.
+//
+// Ablate: drop KindUndefined from constEq; no word compare is emitted for the parameter defaults.
+func TestHotTierStrictEqWord(t *testing.T) {
+	src := `(function(){ function kw(a, b = 2, c = 3){ return [a, b, c].join(); } const r = []; for (let k = 0; k < 4; k++) for (const v of [undefined, null, false, 0, "", "undefined", {}]) r.push(kw(v), kw(1, v), kw(1, 2, v)); return r.join("|"); })()`
+	want, _ := runStringTiers(t, src)
+	before := hot.WordEqsForTest()
+	got, n := runHot(t, src, false, 0)
+	if got != want {
+		t.Fatalf("tier 2 = %q, bytecode = %q", got, want)
+	}
+	if n == 0 || hot.WordEqsForTest() == before {
+		t.Fatalf("installed %d, word compares emitted %d", n, hot.WordEqsForTest()-before)
 	}
 }
 

@@ -22,6 +22,8 @@ func Optimize(f *Func) error {
 	forwardLoads(f)
 	fold(f)
 	cleanup(f)
+	floatArith(f)
+	cleanup(f)
 	floatCompares(f)
 	if err := Check(f); err != nil {
 		return fmt.Errorf("tier2: %s: optimized into an invalid function: %v\n%s", f.Fn.Proto.Name, err, f)
