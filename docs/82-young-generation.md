@@ -232,8 +232,10 @@ generational mode:
 - **Full** when a minor collection leaves more live than the trigger the last full collection set
   (mem.FullDue): the old cells' growth, which only a full collection reclaims, is what fills the
   heap. The full collection's trigger is the controller's limit from its live bytes, with the
-  futility back-off, as without generations. Only full collections feed the collector's measured
-  speed: a minor one marks and sweeps a part of the heap.
+  futility back-off, as without generations; past a grown young budget the limit also leaves room
+  for that budget and the old cells' allowance (nextLimit), or every collection would be full. Only
+  full collections feed the collector's measured speed: a minor one marks and sweeps a part of the
+  heap.
 - **Full** when the memory reducer asks for a collection (JS), and when a test asks for one (gcFull).
 - Not yet: a full collection when a minor one promoted more than half of what it scanned (the young
   generation is not dying young).
