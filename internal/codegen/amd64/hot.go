@@ -890,6 +890,21 @@ func (h *HotAsm) CountDeopt(at, limit, flag uint32) (past int) {
 	return past
 }
 
+// Stress takes one off the uint32 at arena offset at; at zero it sets it to every again and takes
+// the branch site returned (baseline.Tier2Request.Stress).
+func (h *HotAsm) Stress(at, every uint32) (site int) {
+	h.a.emit(0x83, 0xAE) // sub dword [rsi+at], 1
+	h.a.u32(at)
+	h.a.emit(1)
+	past := h.a.jLongCond(0x85) // jne
+	h.a.emit(0xC7, 0x86)        // mov dword [rsi+at], every
+	h.a.u32(at)
+	h.a.u32(every)
+	site = h.Jump()
+	h.a.patchRel32At(past, len(h.a.buf))
+	return site
+}
+
 // SetCounter sets the function's hotness counter (the u32 at counterDisp in the cell the constant
 // pool's word at constDisp names, as the counting checks find it) to v: math.MaxInt32 parks it, as
 // far from running out as it goes; 0 has its next check run out.

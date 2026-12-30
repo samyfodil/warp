@@ -132,6 +132,8 @@ type emitter struct {
 	// deopts is the cell the deopts count in per instruction and deoptFlag the word set past the limit
 	// (baseline.Tier2Request.Deopts), 0 for none.
 	deopts, deoptFlag uint32
+	// stressAt is baseline.Tier2Request.Stress, stressEvery its StressEvery.
+	stressAt, stressEvery uint32
 
 	order   []*tier2.Block
 	pos     []int // by block ID: its place in order, -1 when unreachable
@@ -916,7 +918,7 @@ func (e *emitter) load(v *tier2.Value, r int) {
 			e.remat(v, r, uint16(q))
 			return
 		}
-		e.fail(fmt.Sprintf("v%d %s %s to load, no slot holds it", v.ID, v.Op, v.Rep))
+		e.fail("a value to load that no slot holds: " + v.Op.String() + " " + v.Rep.String())
 		return
 	}
 	e.loadSlot(held(v), r, uint16(q))
@@ -1319,7 +1321,7 @@ func (e *emitter) edge(p, s *tier2.Block) ([]move, []store) {
 					m.remat = q >= 0
 				}
 				if q < 0 {
-					e.fail(fmt.Sprintf("edge b%d->b%d: v%d %s no slot holds", p.ID, s.ID, src.ID, src.Op))
+					e.fail("a value an edge needs that no slot holds: " + src.Op.String())
 					continue
 				}
 				m.slot = uint16(q)
@@ -1642,6 +1644,10 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 	if v.State != nil && (v.Op.IsGuard() || v.Op == tier2.OpPoll || v.Op == tier2.OpTruthy || v.Op == tier2.OpStrictEq && !numEq(v) ||
 		v.Op == tier2.OpStoreBox) {
 		st = e.stores(v.State)
+		if e.stressAt != 0 {
+			// Ahead of the guard's code: its stub's write-back, without the guard's undo.
+			e.stubs = append(e.stubs, stub{sites: []int{e.h.Stress(e.stressAt, e.stressEvery)}, stores: st, pc: v.State.PC, origin: v.PC})
+		}
 	}
 	deoptUndo := func(sites []int, undo func()) {
 		if len(sites) > 0 {
