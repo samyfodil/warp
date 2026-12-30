@@ -20,8 +20,8 @@ import (
 // return address: the call handed off with nothing changed. One that answers leaves its answer in
 // the out slot, which is counted one reference more (a dead object hands off as a decline does) and
 // the entry's count of answered calls one more. It returns the jump to the rest of the call
-// (pyBuiltinTail).
-func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, boundJump int, slow *[]int) int {
+// (pyBuiltinTail). A bound method of the host functions' builtin (mem.PyBKHost) goes to hostAt.
+func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, boundJump, hostAt int, slow *[]int) int {
 	if boundJump >= 0 {
 		t.a.emit(0x45, 0x31, 0xDB) // xor r11d, r11d: not bound
 	}
@@ -57,7 +57,11 @@ func (t *tmpl) pyBuiltinCall(method bool, b, c uint16, boundJump int, slow *[]in
 	t.a.emit(0x45, 0x89, 0xC9)                               // mov r9d, r9d
 	t.a.emit(0x4D, 0x8D, 0x04, 0xC1)                         // lea r8, [r9+rax*8]: the entry
 	t.pyArenaMem(false, []byte{0x8B}, pcRBX, pcRSI, pcR8, 0) // mov ebx, its kernel word
-	t.a.emit(0xF7, 0xC3)                                     // test ebx, the kernel
+	if hostAt >= 0 {
+		t.a.emit(0x0F, 0xBA, 0xE3, 25)                // bt ebx, mem.PyBKHost's bit
+		t.a.patchRel32At(t.a.jLongCond(0x82), hostAt) // jc
+	}
+	t.a.emit(0xF7, 0xC3) // test ebx, the kernel
 	t.a.u32(mem.PyBKKernelMask)
 	*slow = append(*slow, t.a.jLongCond(0x84))
 
