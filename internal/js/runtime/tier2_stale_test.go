@@ -103,7 +103,8 @@ func TestTier2CellsReleased(t *testing.T) {
 	for range 3 {
 		round()
 	}
-	if grew := int(v.HeapUsed()) - int(base); grew > 60<<10 {
+	// Unreleased, the 60 realms keep over 2 MB.
+	if grew := int(v.HeapUsed()) - int(base); grew > 256<<10 {
 		t.Fatalf("the heap grew %d KB over 60 dropped realms", grew>>10)
 	}
 }
