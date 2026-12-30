@@ -38,6 +38,18 @@ func SetTier2HotForTest(hot uint32) (restore func()) {
 	return func() { tier2Forced.hot = old }
 }
 
+// tier2Stress is SetTier2DeoptStressForTest's n.
+var tier2Stress uint32
+
+// SetTier2DeoptStressForTest has the tier-2 code of every VM made from now on force each nth guard it
+// runs to deoptimize (baseline.Tier2Request.Stress); 0 turns it off. It returns the func that
+// restores the previous setting.
+func SetTier2DeoptStressForTest(n uint32) (restore func()) {
+	old := tier2Stress
+	tier2Stress = n
+	return func() { tier2Stress = old }
+}
+
 // WithTier2 runs the second tier (docs/74) with the compiler registered as name: functions that get
 // hot compile again on a background goroutine and their calls and loops move onto the new code. Off
 // by default; a name no compiler is registered as leaves it off.

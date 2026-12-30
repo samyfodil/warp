@@ -404,10 +404,14 @@ func (h *HotAsm) StoreBool(r uint16, g int) {
 
 // StoreTagged stores the tagged value kind, payload into window slot r.
 func (h *HotAsm) StoreTagged(r uint16, kind, payload uint64) {
-	h.a.movImm64(9, kind)
-	h.a.strX(9, regWindow, hotSlot(r))
-	h.a.movImm64(9, payload)
-	h.a.strX(9, regWindow, hotSlot(r)+payloadOff)
+	for i, w := range [2]uint64{kind, payload} {
+		x := byte(31) // xzr
+		if w != 0 {
+			h.a.movImm64(9, w)
+			x = 9
+		}
+		h.a.strX(x, regWindow, hotSlot(r)+uint32(8*i))
+	}
 }
 
 // hotIntCond is the condition of < <= > >= == != on signed int32s: LT, LE, GT, GE, EQ, NE.
@@ -699,14 +703,14 @@ func (h *HotAsm) ShrU(d, x, y int) {
 	h.a.emit32(0x1E630000 | 9<<5 | uint32(d))                 // ucvtf dd, w9
 }
 
-// CountDeopt adds one to the uint32 at arena offset at, a deoptimization counted; once it is limit
-// or more, it sets the uint32 at arena offset flag to 1 and asks for a yield exit at the next back
-// edge (g.stackguard0 set to stackPreempt, as Go's preemption sets it), where the runtime reads flag.
-// past is the branch site taken below limit, for the code that follows to patch.
-func (h *HotAsm) CountDeopt(at, limit, flag uint32) (past int) {
+// CountDeopt adds by (below 128) to the uint32 at arena offset at, deoptimizations counted; once it
+// is limit or more, it sets the uint32 at arena offset flag to 1 and asks for a yield exit at the
+// next back edge (g.stackguard0 set to stackPreempt, as Go's preemption sets it), where the runtime
+// reads flag. past is the branch site taken below limit, for the code that follows to patch.
+func (h *HotAsm) CountDeopt(at, by, limit, flag uint32) (past int) {
 	h.a.movImm64(17, uint64(at))
 	h.a.emit32(0xB8606800 | 17<<16 | regArena<<5 | 16) // ldr w16, [x1, x17]
-	h.a.emit32(0x11000400 | 16<<5 | 16)                // add w16, w16, #1
+	h.a.emit32(0x11000000 | by<<10 | 16<<5 | 16)       // add w16, w16, #by
 	h.a.emit32(0xB8206800 | 17<<16 | regArena<<5 | 16) // str w16, [x1, x17]
 	h.a.movImm64(17, uint64(limit))
 	h.a.emit32(0x6B11001F | 16<<5) // cmp w16, w17
@@ -717,6 +721,21 @@ func (h *HotAsm) CountDeopt(at, limit, flag uint32) (past int) {
 	h.a.emit32(0x92800000 | (-stackPreempt-1)<<5 | 16)       // movn x16, #-stackPreempt-1: x16 = stackPreempt
 	h.a.emit32(0xF9000000 | gStackguard0/8<<10 | 28<<5 | 16) // str x16, [x28, #stackguard0]
 	return past
+}
+
+// Stress takes one off the uint32 at arena offset at; at zero it sets it to every again and takes
+// the branch site returned (baseline.Tier2Request.Stress).
+func (h *HotAsm) Stress(at, every uint32) (site int) {
+	h.a.movImm64(17, uint64(at))
+	h.a.emit32(0xB8606800 | 17<<16 | regArena<<5 | 16) // ldr w16, [x1, x17]
+	h.a.emit32(0x71000400 | 16<<5 | 16)                // subs w16, w16, #1
+	h.a.emit32(0xB8206800 | 17<<16 | regArena<<5 | 16) // str w16, [x1, x17]
+	past := h.bcond(1)                                 // b.ne
+	h.a.movImm64(16, uint64(every))
+	h.a.emit32(0xB8206800 | 17<<16 | regArena<<5 | 16) // str w16, [x1, x17]
+	site = h.Jump()
+	h.Patch(past, len(h.a.buf))
+	return site
 }
 
 // SetCounter sets the function's hotness counter (the u32 at counterDisp in the cell the constant
@@ -841,9 +860,10 @@ func (h *HotAsm) StrictEq(g int, a, b HotOperand, identity, plain uint64) []int 
 	return fails
 }
 
-// StrictEqNum is general register g = a === c for c the Number whose bits are bits, not a NaN.
-func (h *HotAsm) StrictEqNum(g int, a HotOperand, bits uint64) {
-	ne := h.StrictNeNum(a, bits)
+// StrictEqConst is general register g = a === c for the constant c of kind and payload bits, a
+// Number not a NaN, undefined, null or a Boolean.
+func (h *HotAsm) StrictEqConst(g int, a HotOperand, kind, bits uint64) {
+	ne := h.StrictNeConst(a, kind, bits)
 	h.ConstI(g, 1)
 	done := h.Jump()
 	for _, s := range ne {
@@ -853,20 +873,29 @@ func (h *HotAsm) StrictEqNum(g int, a HotOperand, bits uint64) {
 	h.Patch(done, h.Len())
 }
 
-// StrictNeNum is the branch sites taken when a !== c, for c the Number whose bits are bits, not a
-// NaN: a is no Number, or its payload has other bits (either zero for a zero).
-func (h *HotAsm) StrictNeNum(a HotOperand, bits uint64) []int {
+// StrictNeConst is the branch sites taken when a !== c, for c as StrictEqConst takes it: a is of
+// another kind, or its payload has other bits (either zero for a Number zero).
+func (h *HotAsm) StrictNeConst(a HotOperand, kind, bits uint64) []int {
 	h.load(9, a, 0)
-	kind := len(h.a.buf)
-	h.a.emit32(0xB5000000 | 9) // cbnz x9: not a Number
-	h.load(9, a, 1)
-	if bits&^(1<<63) == 0 {
-		h.a.emit32(0xEB0003FF | 9<<16 | 1<<10) // cmp xzr, x9, lsl #1
+	var other int
+	if kind == value.KindNumber {
+		other = len(h.a.buf)
+		h.a.emit32(0xB5000000 | 9) // cbnz x9: not a Number
 	} else {
+		h.a.emit32(0xF100001F | uint32(kind)<<10 | 9<<5) // cmp x9, #kind
+		other = h.bcond(1)
+	}
+	h.load(9, a, 1)
+	switch {
+	case kind == value.KindNumber && bits&^(1<<63) == 0:
+		h.a.emit32(0xEB0003FF | 9<<16 | 1<<10) // cmp xzr, x9, lsl #1
+	case kind == value.KindNumber:
 		h.a.movImm64(17, bits)
 		h.a.emit32(0xEB00001F | 17<<16 | 9<<5) // cmp x9, x17
+	default:
+		h.a.emit32(0xF100001F | uint32(bits)<<10 | 9<<5) // cmp x9, #bits
 	}
-	return []int{kind, h.bcond(1)}
+	return []int{other, h.bcond(1)}
 }
 
 // StoreBoxVec stores Q x, a tagged value, into the box whose ref general register g holds, with the

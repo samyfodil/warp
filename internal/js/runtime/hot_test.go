@@ -73,6 +73,52 @@ func runHotRecorded(t *testing.T, src string, stress bool, kinds tier2.KindSet, 
 	return s, st
 }
 
+// hotArithCases are TestHotTierArithLoopsDeopt's and TestTier2DeoptStress's programs.
+var hotArithCases = []struct{ name, src string }{
+	{"sum", `(function(n){ let s = 0; for (let i = 0; i < n; i++) s += i; return s; })(100)`},
+	{"float", `(function(a, b){ return [a*b - a/b, a + b, a - b]; })(3.5, 2)`},
+	{"down", `(function(n){ let s = 1; for (let i = n; i > 0; i--) s = s * 1.5 - i; return s; })(20)`},
+	{"cmps", `(function(){ let c = 0; for (let i = 0; i <= 10; i++) { if (i >= 5) c += 2; if (i < 3) c -= 1; } return c; })()`},
+	{"nan", `(function(){ let c = 0; for (let i = 0; i < NaN; i++) c++; const z = 0, n = z / z, d = Infinity - Infinity; return [c, n, d, Object.is(n, NaN), Object.is(d, NaN), n !== n]; })()`},
+	{"negzero", `(function(){ const a = -1, b = 0; const z = a * b; return [Object.is(z, -0), 1 / z, Object.is(b - 0, 0)]; })()`},
+	{"phi", `(function(c){ let x = 1, y = 2; if (c) { x = 2.5; } else { y = 7; } let s = 0; for (let i = 0; i < 4; i++) { s += x * y; x = x + 1; } return s; })(true) + "," + (function(c){ let x = 1; if (c) x = 2.5; return x * 2; })(false)`},
+	{"moves", `(function(n){ let a = 0, b = 1; for (let i = 0; i < n; i++) { const t = a + b; a = b; b = t; } return a; })(30)`},
+	{"pressure", `(function(n){ let a=1,b=2,c=3,d=4,e=5,f=6,g=7,h=8,i=9,j=10,k=11,l=12,m=13,o=14,p=15,q=16,r=17; for (let x = 0; x < n; x++) { a=b+c; b=c+d; c=d+e; d=e+f; e=f+g; f=g+h; g=h+i; h=i+j; i=j+k; j=k+l; k=l+m; l=m+o; m=o+p; o=p+q; p=q+r; q=r+a; r=a-b; } return [a,b,c,d,e,f,g,h,i,j,k,l,m,o,p,q,r].join(); })(5)`},
+	{"deoptString", `(function(){ function f(x){ const y = x * 2; return y - 1; } return [f(3), f(4.5), f("5"), f({ valueOf(){ return 7; } }), f(3)]; })()`},
+	{"deoptLoop", `(function(){ function g(a){ let s = 0; for (let i = 0; i < a.length; i++) s = s - a[i]; return s; } return [g([1, 2, 3]), g([1, "2", 3]), g([1, 2, { valueOf(){ return 10; } }])]; })()`},
+	{"deoptBigInt", `(function(){ function h(x){ return x - 1; } let r; try { r = h(5n); } catch (e) { r = e.constructor.name; } return [h(5), String(r)]; })()`},
+	{"concat", `(function(){ function k(a, b){ return a + b; } return [k(1, 2), k("a", 1), k(1, "b"), k(1.5, 2.25)]; })()`},
+	{"calls", `(function(){ function sq(x){ return x * x; } function hh(n){ let t = 0; for (let i = 0; i < n; i++) t += sq(i) - i; return t; } return hh(50); })()`},
+	{"props", `(function(){ function p(o){ let t = 0; for (let i = 0; i < 10; i++) t += o.x * i - o.y; return t; } return [p({ x: 2, y: 1 }), p({ x: 0.5, y: -3 })]; })()`},
+	{"alloc", `(function(){ function mk(n){ const out = []; let s = 0.5; for (let i = 0; i < n; i++) { out.push({ v: s * i }); s = s + 0.25; } let t = 0; for (let i = 0; i < out.length; i++) t += out[i].v; return t; } return mk(200); })()`},
+	{"inc", `(function(){ let a = 0, b = 10; for (let i = 0; i < 5; i++) { a++; b--; ++a; } let s = "x"; s++; return [a, b, s]; })()`},
+	{"kinds", `(function(){ function k(x){ let c = 0; for (let i = 0; i < 10; i++) { if (x == null) c += 1; else if (typeof x === "number") c += x; else c -= 1; } return c; } return [k(null), k(undefined), k(3), k(2.5), k("s"), k({})]; })()`},
+	{"this", `(function(){ const o = { v: 3, m(n){ let t = 0; for (let i = 0; i < n; i++) t += this.v * i; return t; } }; return [o.m(10), o.m.call({ v: 0.5 }, 4)]; })()`},
+	{"consts", `(function(){ function s(n){ let out = "x", c = 0; for (let i = 0; i < n; i++) { out = i > 3 ? "late" : "early"; c = c + i; } return [out, c]; } return s(9); })()`},
+	{"try", `(function(){ function f(a){ let s = 0; for (let i = 0; i < a.length; i++) { try { s += a[i].v * 2; } catch (e) { s -= 1; } } return s; } return f([{ v: 1 }, { v: 2 }, null, { v: 4 }]); })()`},
+	{"closures", `(function(){ let total = 0, step = 2; const add = (n) => { for (let i = 0; i < n; i++) total = total + step * i; return total; }; const scale = { k: 3 }; function mk(){ let c = 1.5; return (n) => { let s = 0; for (let i = 0; i < n; i++) s += c * i - scale.k; return s; }; } return [add(10), add(5), mk()(8), total]; })()`},
+	{"tdz", `(function(){ function f(){ const g = () => x * 2; let r; try { r = g(); } catch (e) { r = e.constructor.name; } let x = 21; return [r, g()]; } return f(); })()`},
+	{"osrDeadTemp", `(function(){ var t = new Float64Array(3000); for (var i = 0; i < t.length; i++) t[i] = i; return [Object.prototype.toString.call(t), t.length, t[2999]]; })()`},
+	{"cmpValue", `(function(){ function cb(a, b){ var r = 0; if (a >= 1) { r = (b >= 1); } return r; } return [cb(0, 0), cb(1, 0), cb(1, 2), cb(2.5, 0.5)]; })()`},
+	{"truthy", `(function(){ function tr(a){ let c = 0; for (let i = 0; i < a.length; i++) { const x = a[i]; if (x) c += 1; else c += 100; if (!x) c += 10000; } return c; } return [tr([true, false, 0, -0, NaN, 1.5, "", "s", null, undefined, {}, [], Symbol()]), tr([0n, 1n]), tr(["a", 0n, 2])]; })()`},
+	{"catchAssigns", `(function(){ var s = 0; var last = -1; for (var i = 0; i < 8; i = i + 1) { try { s = s + i; if (i === 5) { null.x; } } catch (e) { last = s + i; } } return last; })()`},
+	{"catchAssignsCall", `(function(){ function mk(){ "use strict"; return function(){ undeclaredZZ = 1; return 1; }; } var f = mk(); var r = "none"; for (var i = 0; i < 60; i++) { try { f(); } catch (e) { r = e.constructor.name; } } return r; })()`},
+	{"switchNegZero", `(function(){ function d(x){ switch (x) { case 0: return "z"; case 1: return "a"; case 2: return "b"; } return "-"; } return [d(0), d(-0), d(1), d(2), d(2.5), d("1")]; })()`},
+	{"negShr", `(function(){ function f(a, b){ let s = 0; for (let i = 0; i < 6; i++) { const x = a * i - b; s += -x; s += (i - 3) >>> 1; s += -(x * 0); } return [s, -(a - a), 1 / -(a - a), (-1 >>> 0), (-8 >>> 28)]; } return [f(1.5, 2), f(2, 3)]; })()`},
+	{"strictEq", `(function(){ const o = {}, sym = Symbol(); const vals = [0, -0, 1, 1.5, NaN, "a", "ab", "a" + "b", "x".repeat(2), "xx", true, false, null, undefined, o, {}, sym, 1n, 1n + 0n, [].concat]; function eq(a){ let c = 0, s = ""; for (let i = 0; i < vals.length; i++) { const b = vals[i]; if (a === b) { c++; s += i + ","; } if (a !== b) c += 100; if (b === "ab") c += 10000; } return s + c; } return vals.map(eq).join("|"); })()`},
+	{"swap", `(function(){ function sw(n){ let a = "x", b = { k: 1 }, c = null; for (let i = 0; i < n; i++) { const t = a; a = b; b = c; c = t; } return [String(a), typeof b, c]; } return [sw(5), sw(6), sw(7)].join("|"); })()`},
+	{"boxConds", `(function(){ let flag = 0, name = "a"; const f = (n) => { let c = 0; for (let i = 0; i < n; i++) { if (flag) c++; if (name === "a") c += 10; if (name !== "b") c += 100; flag = i % 2; } return c; }; const r1 = f(5); name = "b"; flag = 1; return [r1, f(4)]; })()`},
+	{"boxRefs", `(function(){ let last = null, list = [], name = "n"; const f = (n) => { for (let i = 0; i < n; i++) { last = { i }; list = list.concat([i]); name = name + i; } return [last.i, list.length, name]; }; const r = f(20); const g = () => { const big = []; for (let i = 0; i < 3000; i++) { last = { i, pad: [i, i] }; big.push(last); } return big.length + last.i; }; const k = () => { for (let i = 0; i < 4; i++) { last = i % 2 ? null : undefined; name = i > 2; } return [last, name]; }; return [r, g(), f(3), k()]; })()`},
+	{"mergeSlots", `(function(){ function chk(err, port, h){ if (err === 0) { const out = {}; err = h.get(out); if (err === 0 && port !== out.port) { err = -98; } } return err; } const h = { get(o){ o.port = 80; return this.r; }, r: 0 }; const res = []; for (const e of [0, 1, "x"]) for (const p of [80, 81]) for (const r of [0, 5]) { h.r = r; res.push(chk(e, p, h)); } return res.join(); })()`},
+	{"callOnce", `(function(){ var log = 0, made = 0; var base = { set z(v) { if (++log > 50000) throw new Error("setter runaway, made=" + made); } }; function mk() { if (++made > 50000) throw new Error("mk runaway, log=" + log); return Object.create(base); } function run() { for (var i = 0; i < 3000; i++) { var m = mk(); m.z = 1; } return i; } let r; try { r = [run(), log, made]; } catch (e) { r = e.message; } return r; })()`},
+	{"strictBranch", `(function(){ function f1(x) { if (x === 8) { return "T"; } return "F"; } function f2(x) { return x === 8; } const r = []; for (const v of [8, 8, 7, undefined, "8", null, 8.5, -0, 0, NaN, 8]) r.push(f1(v) + f2(v)); return r.join(); })()`},
+	{"switchNum", `(function(){ function tok(c){ switch (c) { case 34: case 40: case 0: case -1: case 1.5: case 2147483647: case -2147483648: return false; default: return c >= 33 && c <= 126; } } function fld(o){ let s = ""; for (let i = 0; i < 3; i++) { if (o.v === 7) s += "7"; if (o.v === 0) s += "z"; if (o.v !== -2) s += "n"; } return s; } const vals = [34, 40, 41, 0, -0, -1, 1.5, 1.25, NaN, 2147483647, -2147483648, 2147483648, "34", null, undefined, true, {}, 34n, Infinity, -Infinity, 1e300]; const r = []; for (let k = 0; k < 4; k++) for (const v of vals) r.push(tok(v) ? 1 : 0); for (const v of vals) r.push(fld({ v })); return r.join(); })()`},
+	{"strictEqNum", `(function(){ function f(a){ let c = 0; for (let i = 0; i < a.length; i++) { const x = a[i] | 0; if (x === null) c += 1000; if (x === 3) c += 1; if (x !== "3") c += 10; const y = a[i] * 0.5; if (y === 1.5) c += 100; } return c; } return [f([1, 2, 3, "3", null]), f([3, 3])]; })()`},
+	{"nested", `(function(n){ let t = 0; for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) t += i * j - j; return t; })(30)`},
+	{"wideArith", `(function(){ function add(a, b, c){ return a + b + c; } function mul(a, b){ return a * b; } function diff(a, b){ return a - b - 1; } function chain(o, n){ let s = 0; for (let i = 0; i < n; i++) s = s + o.x + o.y; return s; } function masked(a, b, c){ return (a + b + c) & 1023; } function at(a, i, j){ return a[i + j]; } const r = []; for (const [a, b, c] of [[1, 2, 3], [2147483647, 1, 1], [-2147483648, -1, -2], [0, -5, 0], [46341, 46341, 1], [2147483647, 2147483647, 2147483647], [1.5, 2, 3], ["1", 2, 3], [-0, -0, -0], [{ valueOf(){ return 7; } }, 2, 1], [1, 2, 3]]) r.push(add(a, b, c), mul(a, b), 1 / mul(a, b), diff(a, b), masked(a, b, c), at([9, 8, 7, 6, 5], a, b)); return [r, chain({ x: 2147483600, y: 100 }, 5), chain({ x: 1, y: 2 }, 5)].join(); })()`},
+	{"wordEq", `(function(){ function f(a, b = 2, c = true){ return [a === undefined, a === null, null !== a, a === true, a === false, b === undefined, c !== true, a === 0].map(Number).join(""); } function g(o){ let n = 0; for (let i = 0; i < 6; i++) { if (o.v === undefined) n += 1; if (o.v !== null) n += 10; if (false === o.v) n += 100; } return n; } const r = []; for (let k = 0; k < 3; k++) for (const v of [undefined, null, true, false, 0, -0, 1, "", "undefined", {}, NaN]) r.push(f(v), f(v, v, v), g({ v })); return r.join(); })()`},
+}
+
 // Tier-2 code (docs/74 §4) computes what the bytecode tier does: Numbers in registers across loops
 // and branches, phis at merges, register pressure past the allocatable registers, NaN and -0, and
 // every guard that fails (a string, an object with valueOf, a BigInt) deoptimizing into the baseline
@@ -82,50 +128,8 @@ func runHotRecorded(t *testing.T, src string, stress bool, kinds tier2.KindSet, 
 //
 // Ablate: make IntOp emit subtraction for every operator; the sums differ.
 func TestHotTierArithLoopsDeopt(t *testing.T) {
-	cases := []struct{ name, src string }{
-		{"sum", `(function(n){ let s = 0; for (let i = 0; i < n; i++) s += i; return s; })(100)`},
-		{"float", `(function(a, b){ return [a*b - a/b, a + b, a - b]; })(3.5, 2)`},
-		{"down", `(function(n){ let s = 1; for (let i = n; i > 0; i--) s = s * 1.5 - i; return s; })(20)`},
-		{"cmps", `(function(){ let c = 0; for (let i = 0; i <= 10; i++) { if (i >= 5) c += 2; if (i < 3) c -= 1; } return c; })()`},
-		{"nan", `(function(){ let c = 0; for (let i = 0; i < NaN; i++) c++; const z = 0, n = z / z, d = Infinity - Infinity; return [c, n, d, Object.is(n, NaN), Object.is(d, NaN), n !== n]; })()`},
-		{"negzero", `(function(){ const a = -1, b = 0; const z = a * b; return [Object.is(z, -0), 1 / z, Object.is(b - 0, 0)]; })()`},
-		{"phi", `(function(c){ let x = 1, y = 2; if (c) { x = 2.5; } else { y = 7; } let s = 0; for (let i = 0; i < 4; i++) { s += x * y; x = x + 1; } return s; })(true) + "," + (function(c){ let x = 1; if (c) x = 2.5; return x * 2; })(false)`},
-		{"moves", `(function(n){ let a = 0, b = 1; for (let i = 0; i < n; i++) { const t = a + b; a = b; b = t; } return a; })(30)`},
-		{"pressure", `(function(n){ let a=1,b=2,c=3,d=4,e=5,f=6,g=7,h=8,i=9,j=10,k=11,l=12,m=13,o=14,p=15,q=16,r=17; for (let x = 0; x < n; x++) { a=b+c; b=c+d; c=d+e; d=e+f; e=f+g; f=g+h; g=h+i; h=i+j; i=j+k; j=k+l; k=l+m; l=m+o; m=o+p; o=p+q; p=q+r; q=r+a; r=a-b; } return [a,b,c,d,e,f,g,h,i,j,k,l,m,o,p,q,r].join(); })(5)`},
-		{"deoptString", `(function(){ function f(x){ const y = x * 2; return y - 1; } return [f(3), f(4.5), f("5"), f({ valueOf(){ return 7; } }), f(3)]; })()`},
-		{"deoptLoop", `(function(){ function g(a){ let s = 0; for (let i = 0; i < a.length; i++) s = s - a[i]; return s; } return [g([1, 2, 3]), g([1, "2", 3]), g([1, 2, { valueOf(){ return 10; } }])]; })()`},
-		{"deoptBigInt", `(function(){ function h(x){ return x - 1; } let r; try { r = h(5n); } catch (e) { r = e.constructor.name; } return [h(5), String(r)]; })()`},
-		{"concat", `(function(){ function k(a, b){ return a + b; } return [k(1, 2), k("a", 1), k(1, "b"), k(1.5, 2.25)]; })()`},
-		{"calls", `(function(){ function sq(x){ return x * x; } function hh(n){ let t = 0; for (let i = 0; i < n; i++) t += sq(i) - i; return t; } return hh(50); })()`},
-		{"props", `(function(){ function p(o){ let t = 0; for (let i = 0; i < 10; i++) t += o.x * i - o.y; return t; } return [p({ x: 2, y: 1 }), p({ x: 0.5, y: -3 })]; })()`},
-		{"alloc", `(function(){ function mk(n){ const out = []; let s = 0.5; for (let i = 0; i < n; i++) { out.push({ v: s * i }); s = s + 0.25; } let t = 0; for (let i = 0; i < out.length; i++) t += out[i].v; return t; } return mk(200); })()`},
-		{"inc", `(function(){ let a = 0, b = 10; for (let i = 0; i < 5; i++) { a++; b--; ++a; } let s = "x"; s++; return [a, b, s]; })()`},
-		{"kinds", `(function(){ function k(x){ let c = 0; for (let i = 0; i < 10; i++) { if (x == null) c += 1; else if (typeof x === "number") c += x; else c -= 1; } return c; } return [k(null), k(undefined), k(3), k(2.5), k("s"), k({})]; })()`},
-		{"this", `(function(){ const o = { v: 3, m(n){ let t = 0; for (let i = 0; i < n; i++) t += this.v * i; return t; } }; return [o.m(10), o.m.call({ v: 0.5 }, 4)]; })()`},
-		{"consts", `(function(){ function s(n){ let out = "x", c = 0; for (let i = 0; i < n; i++) { out = i > 3 ? "late" : "early"; c = c + i; } return [out, c]; } return s(9); })()`},
-		{"try", `(function(){ function f(a){ let s = 0; for (let i = 0; i < a.length; i++) { try { s += a[i].v * 2; } catch (e) { s -= 1; } } return s; } return f([{ v: 1 }, { v: 2 }, null, { v: 4 }]); })()`},
-		{"closures", `(function(){ let total = 0, step = 2; const add = (n) => { for (let i = 0; i < n; i++) total = total + step * i; return total; }; const scale = { k: 3 }; function mk(){ let c = 1.5; return (n) => { let s = 0; for (let i = 0; i < n; i++) s += c * i - scale.k; return s; }; } return [add(10), add(5), mk()(8), total]; })()`},
-		{"tdz", `(function(){ function f(){ const g = () => x * 2; let r; try { r = g(); } catch (e) { r = e.constructor.name; } let x = 21; return [r, g()]; } return f(); })()`},
-		{"osrDeadTemp", `(function(){ var t = new Float64Array(3000); for (var i = 0; i < t.length; i++) t[i] = i; return [Object.prototype.toString.call(t), t.length, t[2999]]; })()`},
-		{"cmpValue", `(function(){ function cb(a, b){ var r = 0; if (a >= 1) { r = (b >= 1); } return r; } return [cb(0, 0), cb(1, 0), cb(1, 2), cb(2.5, 0.5)]; })()`},
-		{"truthy", `(function(){ function tr(a){ let c = 0; for (let i = 0; i < a.length; i++) { const x = a[i]; if (x) c += 1; else c += 100; if (!x) c += 10000; } return c; } return [tr([true, false, 0, -0, NaN, 1.5, "", "s", null, undefined, {}, [], Symbol()]), tr([0n, 1n]), tr(["a", 0n, 2])]; })()`},
-		{"catchAssigns", `(function(){ var s = 0; var last = -1; for (var i = 0; i < 8; i = i + 1) { try { s = s + i; if (i === 5) { null.x; } } catch (e) { last = s + i; } } return last; })()`},
-		{"catchAssignsCall", `(function(){ function mk(){ "use strict"; return function(){ undeclaredZZ = 1; return 1; }; } var f = mk(); var r = "none"; for (var i = 0; i < 60; i++) { try { f(); } catch (e) { r = e.constructor.name; } } return r; })()`},
-		{"switchNegZero", `(function(){ function d(x){ switch (x) { case 0: return "z"; case 1: return "a"; case 2: return "b"; } return "-"; } return [d(0), d(-0), d(1), d(2), d(2.5), d("1")]; })()`},
-		{"negShr", `(function(){ function f(a, b){ let s = 0; for (let i = 0; i < 6; i++) { const x = a * i - b; s += -x; s += (i - 3) >>> 1; s += -(x * 0); } return [s, -(a - a), 1 / -(a - a), (-1 >>> 0), (-8 >>> 28)]; } return [f(1.5, 2), f(2, 3)]; })()`},
-		{"strictEq", `(function(){ const o = {}, sym = Symbol(); const vals = [0, -0, 1, 1.5, NaN, "a", "ab", "a" + "b", "x".repeat(2), "xx", true, false, null, undefined, o, {}, sym, 1n, 1n + 0n, [].concat]; function eq(a){ let c = 0, s = ""; for (let i = 0; i < vals.length; i++) { const b = vals[i]; if (a === b) { c++; s += i + ","; } if (a !== b) c += 100; if (b === "ab") c += 10000; } return s + c; } return vals.map(eq).join("|"); })()`},
-		{"swap", `(function(){ function sw(n){ let a = "x", b = { k: 1 }, c = null; for (let i = 0; i < n; i++) { const t = a; a = b; b = c; c = t; } return [String(a), typeof b, c]; } return [sw(5), sw(6), sw(7)].join("|"); })()`},
-		{"boxConds", `(function(){ let flag = 0, name = "a"; const f = (n) => { let c = 0; for (let i = 0; i < n; i++) { if (flag) c++; if (name === "a") c += 10; if (name !== "b") c += 100; flag = i % 2; } return c; }; const r1 = f(5); name = "b"; flag = 1; return [r1, f(4)]; })()`},
-		{"boxRefs", `(function(){ let last = null, list = [], name = "n"; const f = (n) => { for (let i = 0; i < n; i++) { last = { i }; list = list.concat([i]); name = name + i; } return [last.i, list.length, name]; }; const r = f(20); const g = () => { const big = []; for (let i = 0; i < 3000; i++) { last = { i, pad: [i, i] }; big.push(last); } return big.length + last.i; }; const k = () => { for (let i = 0; i < 4; i++) { last = i % 2 ? null : undefined; name = i > 2; } return [last, name]; }; return [r, g(), f(3), k()]; })()`},
-		{"mergeSlots", `(function(){ function chk(err, port, h){ if (err === 0) { const out = {}; err = h.get(out); if (err === 0 && port !== out.port) { err = -98; } } return err; } const h = { get(o){ o.port = 80; return this.r; }, r: 0 }; const res = []; for (const e of [0, 1, "x"]) for (const p of [80, 81]) for (const r of [0, 5]) { h.r = r; res.push(chk(e, p, h)); } return res.join(); })()`},
-		{"callOnce", `(function(){ var log = 0, made = 0; var base = { set z(v) { if (++log > 50000) throw new Error("setter runaway, made=" + made); } }; function mk() { if (++made > 50000) throw new Error("mk runaway, log=" + log); return Object.create(base); } function run() { for (var i = 0; i < 3000; i++) { var m = mk(); m.z = 1; } return i; } let r; try { r = [run(), log, made]; } catch (e) { r = e.message; } return r; })()`},
-		{"strictBranch", `(function(){ function f1(x) { if (x === 8) { return "T"; } return "F"; } function f2(x) { return x === 8; } const r = []; for (const v of [8, 8, 7, undefined, "8", null, 8.5, -0, 0, NaN, 8]) r.push(f1(v) + f2(v)); return r.join(); })()`},
-		{"switchNum", `(function(){ function tok(c){ switch (c) { case 34: case 40: case 0: case -1: case 1.5: case 2147483647: case -2147483648: return false; default: return c >= 33 && c <= 126; } } function fld(o){ let s = ""; for (let i = 0; i < 3; i++) { if (o.v === 7) s += "7"; if (o.v === 0) s += "z"; if (o.v !== -2) s += "n"; } return s; } const vals = [34, 40, 41, 0, -0, -1, 1.5, 1.25, NaN, 2147483647, -2147483648, 2147483648, "34", null, undefined, true, {}, 34n, Infinity, -Infinity, 1e300]; const r = []; for (let k = 0; k < 4; k++) for (const v of vals) r.push(tok(v) ? 1 : 0); for (const v of vals) r.push(fld({ v })); return r.join(); })()`},
-		{"strictEqNum", `(function(){ function f(a){ let c = 0; for (let i = 0; i < a.length; i++) { const x = a[i] | 0; if (x === null) c += 1000; if (x === 3) c += 1; if (x !== "3") c += 10; const y = a[i] * 0.5; if (y === 1.5) c += 100; } return c; } return [f([1, 2, 3, "3", null]), f([3, 3])]; })()`},
-		{"nested", `(function(n){ let t = 0; for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) t += i * j - j; return t; })(30)`},
-	}
 	total := 0
-	for _, tc := range cases {
+	for _, tc := range hotArithCases {
 		t.Run(tc.name, func(t *testing.T) {
 			want, _ := runStringTiers(t, tc.src)
 			for _, kinds := range []tier2.KindSet{tier2.SeenInt32, tier2.SeenInt32 | tier2.SeenDouble} {
@@ -140,12 +144,12 @@ func TestHotTierArithLoopsDeopt(t *testing.T) {
 			}
 		})
 	}
-	if total < len(cases) {
-		t.Fatalf("tier 2 compiled %d functions over %d programs", total, len(cases))
+	if total < len(hotArithCases) {
+		t.Fatalf("tier 2 compiled %d functions over %d programs", total, len(hotArithCases))
 	}
 	// Compiled after a few calls and back edges, a running loop moves onto the body mid-loop.
 	osr := uint64(0)
-	for _, tc := range cases {
+	for _, tc := range hotArithCases {
 		want, _ := runStringTiers(t, tc.src)
 		for _, calls := range []uint32{3, 7} {
 			got, st := runHotAt(t, tc.src, false, tier2.SeenInt32, calls)
@@ -164,7 +168,8 @@ func TestHotTierArithLoopsDeopt(t *testing.T) {
 // case's constant, no tagged StrictEq: the compiles emit those compares, and the results match the
 // bytecode tier's for -0, NaN, doubles, int32 edges and other kinds.
 //
-// Ablate: have numConstEq compare only kinds (return k.Payload as 0 for any constant); results differ.
+// Ablate: have constEq compare only kinds (return k with a zero payload for any constant); results
+// differ.
 func TestHotTierStrictEqNum(t *testing.T) {
 	src := `(function(){ function tok(c){ switch (c) { case 34: case 40: case 0: case 1.5: return false; default: return c >= 33 && c <= 126; } } const vals = [34, 40, 41, 0, -0, 1.5, NaN, "34", null, 2147483648]; let r = ""; for (let k = 0; k < 3; k++) for (const v of vals) r += tok(v) ? 1 : 0; return r; })()`
 	want, _ := runStringTiers(t, src)
@@ -175,6 +180,24 @@ func TestHotTierStrictEqNum(t *testing.T) {
 	}
 	if n == 0 || hot.NumEqsForTest() == before {
 		t.Fatalf("installed %d, Number-constant compares emitted %d", n, hot.NumEqsForTest()-before)
+	}
+}
+
+// A StrictEq with undefined, null or a Boolean compiles to a compare of the other value's kind and
+// payload words, no tagged StrictEq: the compiles emit those compares, and the results match the
+// bytecode tier's for every kind of value.
+//
+// Ablate: drop KindUndefined from constEq; no word compare is emitted for the parameter defaults.
+func TestHotTierStrictEqWord(t *testing.T) {
+	src := `(function(){ function kw(a, b = 2, c = 3){ return [a, b, c].join(); } const r = []; for (let k = 0; k < 4; k++) for (const v of [undefined, null, false, 0, "", "undefined", {}]) r.push(kw(v), kw(1, v), kw(1, 2, v)); return r.join("|"); })()`
+	want, _ := runStringTiers(t, src)
+	before := hot.WordEqsForTest()
+	got, n := runHot(t, src, false, 0)
+	if got != want {
+		t.Fatalf("tier 2 = %q, bytecode = %q", got, want)
+	}
+	if n == 0 || hot.WordEqsForTest() == before {
+		t.Fatalf("installed %d, word compares emitted %d", n, hot.WordEqsForTest()-before)
 	}
 }
 

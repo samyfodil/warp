@@ -15,6 +15,7 @@ import (
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/tier2"
 	"github.com/samyfodil/warp/internal/value"
 	shared "github.com/samyfodil/warp/internal/vm"
 )
@@ -47,12 +48,19 @@ type tier2State struct {
 	// hot for the profile record (saveProfiles) whether or not the body got installed.
 	wentHot map[int]bool
 
+	// stress is SetTier2DeoptStressForTest's n and stressCell its countdown's cell, 0 until a compile
+	// needs it.
+	stress     uint32
+	stressCell mem.Ref
+
 	mu      sync.Mutex
 	queue   []*tier2Job
 	done    []*tier2Job
 	running bool
 
-	stats Tier2Stats
+	// stats' histograms are declines, reverts and deoptOps.
+	stats                       Tier2Stats
+	declines, reverts, deoptOps map[string]uint64
 }
 
 // Tier2Stats counts a VM's second-tier events.
@@ -71,6 +79,21 @@ type Tier2Stats struct {
 	// Reoptimized functions were compiled again with the instructions whose guards kept deoptimizing
 	// made generic (tier2Deopts).
 	Reoptimized uint64
+	// Declines and Reverts count the functions Declined and Reverted by reason, Deopts the guards'
+	// deoptimizations by the instruction they were made from.
+	Declines, Reverts, Deopts map[string]uint64
+}
+
+// declined counts a function declined for why.
+func (t *tier2State) declined(why string) {
+	t.stats.Declined++
+	t.declines[why]++
+}
+
+// reverted counts a function put back on its baseline code for why.
+func (t *tier2State) reverted(why string) {
+	t.stats.Reverted++
+	t.reverts[why]++
 }
 
 // The second tier's per-function states: a warm function's recording body is being compiled
@@ -132,7 +155,8 @@ func (vm *VM) initTier2() {
 		return
 	}
 	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, snaps: map[int][]mem.Ref{}, returns: map[int]int{},
-		deopts: map[int]mem.Ref{}, generic: map[int][]bool{}, recompiles: map[int]int{}, waits: map[int]int{}, wentHot: map[int]bool{}}
+		deopts: map[int]mem.Ref{}, generic: map[int][]bool{}, recompiles: map[int]int{}, waits: map[int]int{}, wentHot: map[int]bool{},
+		stress: tier2Stress, declines: map[string]uint64{}, reverts: map[string]uint64{}, deoptOps: map[string]uint64{}}
 	if sync {
 		t.warm, t.hot = calls, max(tier2Forced.hot, calls)
 	}
@@ -141,10 +165,16 @@ func (vm *VM) initTier2() {
 
 // Tier2Stats reports the VM's second-tier events; ok is false when it runs no second tier.
 func (vm *VM) Tier2Stats() (s Tier2Stats, ok bool) {
-	if vm.t2 == nil {
+	t := vm.t2
+	if t == nil {
 		return Tier2Stats{}, false
 	}
-	return vm.t2.stats, true
+	s = t.stats
+	s.Declines, s.Reverts, s.Deopts = maps.Clone(t.declines), maps.Clone(t.reverts), maps.Clone(t.deoptOps)
+	for idx := range t.deopts {
+		vm.tier2DeoptCounts(idx, func(_ int, op bytecode.Op, n uint32) { s.Deopts[op.String()] += uint64(n) })
+	}
+	return s, true
 }
 
 // tier2Counters is the TierCountersConst slot of art's constant pool: a pinned cell of one counter per
@@ -245,7 +275,7 @@ func (vm *VM) tier2Tick(idx int, at mem.Ref) {
 		// SetTier2ForTest's thresholds tick far too often to judge a body by: it keeps its bodies.
 		if t.returns[idx]++; !t.sync && t.returns[idx] > tier2MaxReturns && vm.tier2Revert(idx) {
 			t.state[idx] = t2Declined
-			t.stats.Reverted++
+			t.reverted("its activations kept leaving the body")
 			next = math.MaxInt32
 			if vm.perfMapHost != nil {
 				vm.perfMapTier2(idx, "reverted", "its activations kept leaving the body")
@@ -299,11 +329,20 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 	m := vm.modules[vm.fnMid[idx]]
 	fi := idx - int(m.fnBase)
 	proto := &m.art.Funcs[fi]
-	if f == nil || proto.IsGenerator || proto.IsAsync || int(proto.Length)/bytecode.InstrSize > tier2MaxOps {
+	why := ""
+	switch {
+	case f == nil:
+		why = "no baseline code"
+	case proto.IsGenerator || proto.IsAsync:
+		why = "a generator or async function"
+	case int(proto.Length)/bytecode.InstrSize > tier2MaxOps:
+		why = "too long"
+	}
+	if why != "" {
 		t.state[idx] = t2Declined
-		t.stats.Declined++
+		t.declined(why)
 		if vm.perfMapHost != nil {
-			vm.perfMapTier2(idx, "declined", "a generator, an async function, too long, or no baseline code")
+			vm.perfMapTier2(idx, "declined", why)
 		}
 		return
 	}
@@ -327,6 +366,11 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 			j.req.Deopts, j.req.DeoptFlag = uint32(cell), uint32(t.deoptFlag)+mem.CellHeaderSize
 		}
 		j.req.Generic = slices.Clone(t.generic[idx])
+		if t.stress != 0 {
+			if cell, err := vm.tier2StressCell(); err == nil {
+				j.req.Stress, j.req.StressEvery = uint32(cell)+mem.CellHeaderSize, t.stress
+			}
+		}
 		t.state[idx] = t2Queued
 		t.stats.Queued++
 	}
@@ -382,6 +426,37 @@ func (vm *VM) tier2DeoptCell(idx int, fn *bytecode.FuncProto) (mem.Ref, error) {
 	return cell, nil
 }
 
+// tier2StressCell is the deopt stress countdown's cell (tier2State.stress), made pinned the first
+// time.
+func (vm *VM) tier2StressCell() (mem.Ref, error) {
+	t := vm.t2
+	if t.stressCell == 0 {
+		cell, err := vm.mem.Alloc(value.TagInlineCache, 4)
+		if err != nil {
+			return 0, err
+		}
+		vm.mem.Pin(cell)
+		vm.mem.WriteUint32(cell+mem.CellHeaderSize, t.stress)
+		t.stressCell = cell
+	}
+	return t.stressCell, nil
+}
+
+// tier2DeoptCounts calls f for each instruction of flat function idx whose guards have deoptimized n
+// times since its counts were last zeroed, n not 0.
+func (vm *VM) tier2DeoptCounts(idx int, f func(pc int, op bytecode.Op, n uint32)) {
+	cell := vm.t2.deopts[idx]
+	m := vm.modules[vm.fnMid[idx]]
+	fn := &m.art.Funcs[idx-int(m.fnBase)]
+	body := m.art.Code[fn.Entry : fn.Entry+fn.Length]
+	for pc := range len(body) / bytecode.InstrSize {
+		if n := vm.mem.ReadUint32(cell + mem.CellHeaderSize + mem.Ref(pc)*4); n != 0 {
+			op, _, _, _ := bytecode.DecodeAt(body, pc*bytecode.InstrSize)
+			f(pc, op, n)
+		}
+	}
+}
+
 // tier2Deopts handles the deopts tier-2 code asked about, at a yield exit: when the DeoptFlag word is
 // set, each function whose guards made from one instruction deoptimized baseline.DeoptLimit times
 // since its last compile is compiled again with those instructions generic (docs/92 §4.8), or, past
@@ -405,22 +480,20 @@ func (vm *VM) tier2Reoptimize(idx int) {
 	m := vm.modules[vm.fnMid[idx]]
 	n := int(m.art.Funcs[idx-int(m.fnBase)].Length) / bytecode.InstrSize
 	var hits []int
-	for pc := range n {
-		at := cell + mem.CellHeaderSize + mem.Ref(pc)*4
-		if c := vm.mem.ReadUint32(at); c != 0 {
-			if c >= baseline.DeoptLimit {
-				hits = append(hits, pc)
-			}
-			vm.mem.WriteUint32(at, 0)
+	vm.tier2DeoptCounts(idx, func(pc int, op bytecode.Op, c uint32) {
+		t.deoptOps[op.String()] += uint64(c)
+		if c >= baseline.DeoptLimit {
+			hits = append(hits, pc)
 		}
-	}
+		vm.mem.WriteUint32(cell+mem.CellHeaderSize+mem.Ref(pc)*4, 0)
+	})
 	if len(hits) == 0 || t.state[idx] != t2Done {
 		return
 	}
 	if t.recompiles[idx] >= tier2MaxRecompiles {
 		if vm.tier2Revert(idx) {
 			t.state[idx] = t2Declined
-			t.stats.Reverted++
+			t.reverted("its guards kept deoptimizing")
 			if vm.perfMapHost != nil {
 				vm.perfMapTier2(idx, "reverted", "its guards kept deoptimizing")
 			}
@@ -701,7 +774,12 @@ func (vm *VM) tier2InstallJob(j *tier2Job) {
 	if err != nil {
 		t.state[idx] = fail
 		if fail == t2Declined {
-			t.stats.Declined++
+			why := err.Error()
+			var d *tier2.Declined
+			if errors.As(err, &d) {
+				why = "tier2: " + d.Why // without the function's name, to count alike
+			}
+			t.declined(why)
 			if vm.nat.Fns[idx] == j.base {
 				vm.tier2Revert(idx)
 			}

@@ -95,7 +95,40 @@ func TestBuildInt32Loop(t *testing.T) {
 	}
 }
 
-// TestBuildInline checks inlining: a monomorphic callee's body replaces the call, under a callee
+// TestFloatArith checks which int32 operations floatArith widens: sums of parameters that are only
+// returned become float64 adds with kind checks alone; a sum a bitwise op reads stays int32 at that
+// add, which checks the widened partial sum; a loop's int32 phis stay int32.
+//
+// Ablate: drop floatArith from Optimize; add3 keeps two int32 adds and three int32 checks.
+func TestFloatArith(t *testing.T) {
+	art := compile(t, `function add3(a, b, c){ return a + b + c }
+		function masked(a, b, c){ return (a + b + c) & 1 }
+		function sum(n){ let s = 0; for (let i = 0; i < n; i++) s += i; return s }`)
+	for _, tc := range []struct {
+		name                                     string
+		addF64, addI32, checkF64, checkI32, back int
+	}{
+		{"add3", 2, 0, 3, 0, 0},
+		{"masked", 1, 1, 2, 1, 1},
+		{"sum", 0, 2, 1, 0, 0},
+	} {
+		f, err := Build(fnNamed(t, art, tc.name), int32Feedback{}, DefaultOptions())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := Optimize(f); err != nil {
+			t.Fatal(err)
+		}
+		if count(f, OpAddF64, RepNone) != tc.addF64 || count(f, OpAddI32, RepNone) != tc.addI32 ||
+			count(f, OpCheckF64, RepNone) != tc.checkF64 || count(f, OpCheckI32, RepNone) != tc.checkI32 ||
+			count(f, OpF64CheckI32, RepNone) != tc.back {
+			t.Errorf("%s: want %d float64 and %d int32 adds, %d and %d checks, %d checks of a widened result:\n%s",
+				tc.name, tc.addF64, tc.addI32, tc.checkF64, tc.checkI32, tc.back, f)
+		}
+	}
+}
+
+// TestBuildInline checks inlining:a monomorphic callee's body replaces the call, under a callee
 // guard, and its guards deopt through a two-frame state.
 func TestBuildInline(t *testing.T) {
 	art := compile(t, `"use strict"; function sq(x){ return x * x } function hyp(a, b){ return sq(a) + sq(b) }`)
@@ -116,12 +149,14 @@ func TestBuildInline(t *testing.T) {
 	if err := Optimize(f); err != nil {
 		t.Fatal(err)
 	}
-	if count(f, OpCheckCallee, RepNone) != 2 || count(f, OpMulI32, RepNone) != 2 || len(f.Inlined) != 2 {
+	// The multiplies are on float64s (floatArith), behind the arguments' kind checks in the callee.
+	if count(f, OpCheckCallee, RepNone) != 2 || count(f, OpMulF64, RepNone) != 2 || count(f, OpCheckF64, RepNone) != 2 ||
+		len(f.Inlined) != 2 {
 		t.Fatalf("want two callee guards and two inlined multiplies:\n%s", f)
 	}
 	for _, b := range f.Blocks {
 		for _, v := range b.Values {
-			if v.Op == OpMulI32 && (v.State == nil || v.State.Depth() != 1 || v.State.Outer.Fn != hyp) {
+			if v.Op == OpCheckF64 && (v.State == nil || v.State.Depth() != 1 || v.State.Outer.Fn != hyp) {
 				t.Errorf("v%d: an inlined guard needs the callee's frame over hyp's: %s", v.ID, v.State)
 			}
 		}

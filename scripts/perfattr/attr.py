@@ -41,16 +41,16 @@ def parse_pcs(path):
             c.kinds, rest = rest[0], rest[1:]
         byoff = collections.OrderedDict()
         ops = []
-        t2 = False
+        sec = ""  # "cold": the instructions' cold parts; "t2": the second tier's bodies
         for r in rest:
-            if r == "t2":
-                t2 = True
+            if ":" not in r:
+                sec = r
                 continue
             o, pc, op = r.split(":")
             o, pc = int(o, 16), int(pc)
-            if pc >= 0 and not t2:
+            if pc >= 0 and not sec:
                 ops.append(op)
-            byoff.setdefault(o, []).append((pc, op, t2))
+            byoff.setdefault(o, []).append((pc, op, sec == "t2"))
         c.offs = sorted(byoff)
         c.groups = [byoff[o] for o in c.offs]
         c.nins = len(ops)

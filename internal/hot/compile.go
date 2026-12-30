@@ -77,7 +77,8 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 	c.h.Reset()
 	e := &emitter{f: f, h: &c.h, k: &c.k, art: art, fi: fi, self: req.Self, base: len(base.Code), offsets: base.Offsets,
 		covered: c.k.CoveredInstrs(art, fi), retStub: int(base.RetStub), intr: int(base.IntrStub), nregs: int(fn.NumRegs),
-		fwdIns: base.FwdIns, deopts: req.Deopts, deoptFlag: req.DeoptFlag, baseYields: len(base.Yields)}
+		fwdIns: base.FwdIns, deopts: req.Deopts, deoptFlag: req.DeoptFlag, baseYields: len(base.Yields),
+		stressAt: req.Stress, stressEvery: req.StressEvery}
 	if err := e.run(); err != nil {
 		return nil, err
 	}

@@ -260,6 +260,10 @@ func init() {
 	if n, err := strconv.Atoi(os.Getenv("ZZ_JIT_THRESHOLD")); err == nil {
 		jsruntime.SetJITThresholdForTest(uint32(n))
 	}
+	// ZZ_TIER2_DEOPT=<n> forces each nth guard tier-2 code runs to deoptimize.
+	if n, err := strconv.ParseUint(os.Getenv("ZZ_TIER2_DEOPT"), 10, 32); err == nil {
+		jsruntime.SetTier2DeoptStressForTest(uint32(n))
+	}
 	// ZZ_TIER2=<compiler> forces the second tier (docs/74), a function compiling once its calls and
 	// back edges reach ZZ_TIER2_CALLS (default 2), or recording from there to ZZ_TIER2_HOT.
 	if name := os.Getenv("ZZ_TIER2"); name != "" {
