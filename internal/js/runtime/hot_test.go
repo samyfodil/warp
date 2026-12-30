@@ -168,7 +168,8 @@ func TestHotTierArithLoopsDeopt(t *testing.T) {
 // case's constant, no tagged StrictEq: the compiles emit those compares, and the results match the
 // bytecode tier's for -0, NaN, doubles, int32 edges and other kinds.
 //
-// Ablate: have numConstEq compare only kinds (return k.Payload as 0 for any constant); results differ.
+// Ablate: have constEq compare only kinds (return k with a zero payload for any constant); results
+// differ.
 func TestHotTierStrictEqNum(t *testing.T) {
 	src := `(function(){ function tok(c){ switch (c) { case 34: case 40: case 0: case 1.5: return false; default: return c >= 33 && c <= 126; } } const vals = [34, 40, 41, 0, -0, 1.5, NaN, "34", null, 2147483648]; let r = ""; for (let k = 0; k < 3; k++) for (const v of vals) r += tok(v) ? 1 : 0; return r; })()`
 	want, _ := runStringTiers(t, src)
@@ -179,6 +180,24 @@ func TestHotTierStrictEqNum(t *testing.T) {
 	}
 	if n == 0 || hot.NumEqsForTest() == before {
 		t.Fatalf("installed %d, Number-constant compares emitted %d", n, hot.NumEqsForTest()-before)
+	}
+}
+
+// A StrictEq with undefined, null or a Boolean compiles to a compare of the other value's kind and
+// payload words, no tagged StrictEq: the compiles emit those compares, and the results match the
+// bytecode tier's for every kind of value.
+//
+// Ablate: drop KindUndefined from constEq; no word compare is emitted for the parameter defaults.
+func TestHotTierStrictEqWord(t *testing.T) {
+	src := `(function(){ function kw(a, b = 2, c = 3){ return [a, b, c].join(); } const r = []; for (let k = 0; k < 4; k++) for (const v of [undefined, null, false, 0, "", "undefined", {}]) r.push(kw(v), kw(1, v), kw(1, 2, v)); return r.join("|"); })()`
+	want, _ := runStringTiers(t, src)
+	before := hot.WordEqsForTest()
+	got, n := runHot(t, src, false, 0)
+	if got != want {
+		t.Fatalf("tier 2 = %q, bytecode = %q", got, want)
+	}
+	if n == 0 || hot.WordEqsForTest() == before {
+		t.Fatalf("installed %d, word compares emitted %d", n, hot.WordEqsForTest()-before)
 	}
 }
 

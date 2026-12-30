@@ -1020,9 +1020,10 @@ func (h *HotAsm) StrictEq(g int, a, b HotOperand, identity, plain uint64) []int 
 	return fails
 }
 
-// StrictEqNum is general register g = a === c for c the Number whose bits are bits, not a NaN.
-func (h *HotAsm) StrictEqNum(g int, a HotOperand, bits uint64) {
-	ne := h.StrictNeNum(a, bits)
+// StrictEqConst is general register g = a === c for the constant c of kind and payload bits, a
+// Number not a NaN, undefined, null or a Boolean.
+func (h *HotAsm) StrictEqConst(g int, a HotOperand, kind, bits uint64) {
+	ne := h.StrictNeConst(a, kind, bits)
 	h.ConstI(g, 1)
 	done := h.Jump()
 	for _, s := range ne {
@@ -1032,21 +1033,34 @@ func (h *HotAsm) StrictEqNum(g int, a HotOperand, bits uint64) {
 	h.Patch(done, h.Len())
 }
 
-// StrictNeNum is the branch sites taken when a !== c, for c the Number whose bits are bits, not a
-// NaN: a is no Number, or its payload has other bits (either zero for a zero).
-func (h *HotAsm) StrictNeNum(a HotOperand, bits uint64) []int {
+// StrictNeConst is the branch sites taken when a !== c, for c as StrictEqConst takes it: a is of
+// another kind, or its payload has other bits (either zero for a Number zero).
+func (h *HotAsm) StrictNeConst(a HotOperand, kind, bits uint64) []int {
+	if kind != value.KindNumber && !a.Vec && !a.Imm && !a.Pool {
+		var fails []int
+		for i, w := range [2]uint64{kind, bits} {
+			h.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+word], imm8
+			h.a.u32(slot(a.At) + uint32(8*i))
+			h.a.emit(byte(w))
+			fails = append(fails, h.a.jLongCond(0x85))
+		}
+		return fails
+	}
 	h.load(0, a, 0)
-	h.a.emit(0x48, 0x85, 0xC0) // test rax, rax: a Number
-	kind := h.a.jLongCond(0x85)
+	h.a.emit(0x48, 0x83, 0xF8, byte(kind)) // cmp rax, kind
+	other := h.a.jLongCond(0x85)
 	h.load(0, a, 1)
-	if bits&^(1<<63) == 0 {
+	switch {
+	case kind == value.KindNumber && bits&^(1<<63) == 0:
 		h.a.emit(0x48, 0xD1, 0xE0) // shl rax, 1
-	} else {
+	case kind == value.KindNumber:
 		h.a.emit(0x48, 0xB9) // mov rcx, bits
 		h.a.u64(bits)
 		h.a.emit(0x48, 0x39, 0xC8) // cmp rax, rcx
+	default:
+		h.a.emit(0x48, 0x83, 0xF8, byte(bits)) // cmp rax, bits
 	}
-	return []int{kind, h.a.jLongCond(0x85)}
+	return []int{other, h.a.jLongCond(0x85)}
 }
 
 // StoreBoxVec stores XMM x, a tagged value, into the box whose ref general register g holds, with
