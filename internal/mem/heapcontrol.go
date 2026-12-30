@@ -242,7 +242,7 @@ func (m *Memory) baseStepBudget() uintptr {
 
 // nextStep sets the trigger to the next step's allocation point, at most the mark's end.
 func (m *Memory) nextStep() {
-	m.gcNextAt = min(m.markEndAt, m.liveHeap()+markStepAlloc)
+	m.gcNextAt, m.unpaced = min(m.markEndAt, m.liveHeap()+markStepAlloc), false
 	m.publishLimit(m.bufferEnd())
 	m.syncGCAttention()
 }

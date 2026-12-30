@@ -621,6 +621,8 @@ func (m *Memory) setTrigger(liveBefore, liveAfter uintptr, minor bool) {
 		m.pace(liveAfter, minor)
 	}
 	m.paceMarking(liveAfter)
+	// Past its own trigger (a full heap), the collection that would pace to it cannot do better.
+	m.unpaced = m.prefix == 0 && liveAfter >= m.gcNextAt
 }
 
 // youngBudget is the least allocation volume between collections (heapcontrol.go's nextLimit), as

@@ -314,7 +314,10 @@ oracle's).
 `mem.Room(need)` is what a Go allocation of `need` bytes does to Go's allocator, done for the inline
 allocators: it moves the births log into the births list, asks for the collection a paced ceiling stands
 for (AttnGC) and lifts the ceiling, and moves past a buffer too small for `need` (a free block that holds
-it, or the tail, grown). While allocation is black (the cycle collector running finalizers) the inline
+it, or the tail, grown). `CloseRoom` paces the ceiling of a memory without cell prefixes again: past the
+trigger it is the cursor, so the next inline allocation misses and its exit collects. A safe point under
+pressure that cannot collect (inside a host call, say) lifts it until the next collection
+(`DeferPacing`). While allocation is black (the cycle collector running finalizers) the inline
 allocators stay closed; Room opens them for one run with the free lists hidden, so every cell comes from
 the bump region, and `CloseRoom` marks the cells bumped since, puts the lists back behind what was freed
 onto them meanwhile, and closes the allocators again.

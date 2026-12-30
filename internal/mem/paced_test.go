@@ -53,22 +53,72 @@ func TestPacedLimitMissesAtTheTrigger(t *testing.T) {
 	})
 }
 
-// TestPacedLimitLiftsOnTheService: the service a paced miss lands in lifts the pacing, so a collection
-// that cannot run (deferred under an unmapped lowered activation) does not turn every later inline
-// allocation into an exit; the next sweep paces again.
-func TestPacedLimitLiftsOnTheService(t *testing.T) {
+// TestPacedLimitHoldsPastTheTrigger: the cells the service of a paced miss allocates, and a Room a
+// kernel opens, cross the trigger without lifting the ceiling, so the next inline allocation misses
+// and its exit collects. DeferPacing, for an exit that cannot, lifts it until the next sweep.
+//
+// Ablate: lift past the trigger in publishLimit (drop its m.prefix == 0 case), in allocCell (drop its
+// m.prefix != 0 guard), or keep Room's lift after CloseRoom.
+func TestPacedLimitHoldsPastTheTrigger(t *testing.T) {
 	defer SetYoungBudgetForTest(4096)()
 	m := New(1<<22, 1<<16)
+	missing := func(when string) {
+		t.Helper()
+		if n := inlineBumpUntilMiss(m, 64); n != 0 {
+			t.Fatalf("%s: %d inline cells past the trigger", when, n)
+		}
+	}
 	inlineBumpUntilMiss(m, 64)
-	if _, err := m.Alloc(1, 56); err != nil { // the allocation service
+	for range 2 { // the service of one instruction: an array and its elements
+		if _, err := m.Alloc(1, 56); err != nil {
+			t.Fatal(err)
+		}
+	}
+	missing("after the service")
+	if err := m.Room(1 << 12); err != nil {
 		t.Fatal(err)
 	}
 	if lim := uintptr(*m.hdrU64(HdrHeapLimit)); lim != m.bufferEnd() {
-		t.Fatalf("after the service the limit is %d, want the buffer end %d", lim, m.bufferEnd())
+		t.Fatalf("in a Room the limit is %d, want the buffer end %d", lim, m.bufferEnd())
+	}
+	m.CloseRoom()
+	missing("after the Room")
+	m.DeferPacing()
+	if lim := uintptr(*m.hdrU64(HdrHeapLimit)); lim != m.bufferEnd() {
+		t.Fatalf("deferred: limit %d, want the buffer end %d", lim, m.bufferEnd())
 	}
 	m.Sweep() // nothing marked: everything is reclaimed and the trigger is set afresh
 	if lim := uintptr(*m.hdrU64(HdrHeapLimit)); lim >= m.bufferEnd() {
 		t.Fatalf("after a sweep the limit %d is the buffer end again: not repaced", lim)
+	}
+}
+
+// TestPacedLimitFutile: a sweep that leaves the heap past its own trigger paces nothing, or every
+// inline allocation would collect again for nothing.
+//
+// Ablate: drop setTrigger's m.unpaced.
+func TestPacedLimitFutile(t *testing.T) {
+	defer SetYoungBudgetForTest(4096)()
+	m := New(1<<20, 1<<12)
+	alloc := func() Ref {
+		ref, err := m.Alloc(1, 1000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ref
+	}
+	for range 180 { // garbage enough that the sweep is not futile, which would raise the trigger
+		alloc()
+	}
+	for m.liveHeap() < m.gcHiWater+180<<10+1<<12 {
+		m.Pin(alloc())
+	}
+	m.Sweep()
+	if !m.HeapPressure() {
+		t.Fatalf("no pressure: live %d, trigger %d", m.liveHeap(), m.gcNextAt)
+	}
+	if n := inlineBumpUntilMiss(m, 64); n == 0 {
+		t.Fatal("the inline allocators miss at once after a sweep that could free nothing")
 	}
 }
 

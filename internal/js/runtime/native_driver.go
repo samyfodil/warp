@@ -264,8 +264,14 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 				// or a generator resume's end handed to Go (acct), whose value its charge frame holds
 				// until Go takes it.
 				if acct := vm.takeAsyncCall(); acct != 0 {
+					if vm.mem.HeapPressure() {
+						vm.mem.DeferPacing()
+					}
 					next, err = vm.asyncCallOp(frame, funcIdx, pc, acct)
 				} else if acct := vm.takeGenCall(); acct != 0 {
+					if vm.mem.HeapPressure() {
+						vm.mem.DeferPacing()
+					}
 					next, err = vm.genCallOp(frame, funcIdx, pc, acct)
 				} else {
 					vm.collectAtExit()
@@ -979,8 +985,12 @@ func (vm *VM) nativeCatch(e error, termFrame, frame mem.Ref, funcIdx int, hbase 
 func (vm *VM) hostCall(frame mem.Ref, funcIdx int, pc, cell uint32, ops uint64, parked bool) error {
 	if !parked {
 		// A collection, once the heap reached the trigger, walks the handoff's exit.
-		if vm.hostCallDepth == vm.hostLifted && vm.mem.HeapPressure() {
+		switch {
+		case !vm.mem.HeapPressure():
+		case vm.hostCallDepth == vm.hostLifted:
 			vm.collectAtHostCall(frame, funcIdx, pc)
+		default:
+			vm.mem.DeferPacing()
 		}
 		if ZZBaselineStepHook != nil {
 			if ZZPacingHandoffHook != nil && coreout.Out(uint32(vm.mem.ReadUint64(mem.HdrCoreOut))) == coreout.OutRoom {
