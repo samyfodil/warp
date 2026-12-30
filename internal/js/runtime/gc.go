@@ -60,6 +60,7 @@ func (vm *VM) minorDue() bool {
 // comment).
 func (vm *VM) collect() {
 	if vm.gcHold > 0 {
+		vm.mem.DeferPacing()
 		return // a host holds raw values (HoldCollection); the pressure that asked persists
 	}
 	if vm.profiling {
@@ -108,6 +109,7 @@ func (vm *VM) collect() {
 	if vm.loweredDepth > 0 {
 		ls, ok := vm.nat.ScanParked()
 		if !ok {
+			vm.mem.DeferPacing()
 			return
 		}
 		vm.gcLowered = &ls

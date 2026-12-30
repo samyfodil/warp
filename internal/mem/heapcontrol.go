@@ -242,7 +242,7 @@ func (m *Memory) baseStepBudget() uintptr {
 
 // nextStep sets the trigger to the next step's allocation point, at most the mark's end.
 func (m *Memory) nextStep() {
-	m.gcNextAt = min(m.markEndAt, m.liveHeap()+markStepAlloc)
+	m.gcNextAt, m.unpaced = min(m.markEndAt, m.liveHeap()+markStepAlloc), false
 	m.publishLimit(m.bufferEnd())
 	m.syncGCAttention()
 }
@@ -286,9 +286,15 @@ func (m *Memory) growingFactor() float64 {
 }
 
 // nextLimit is the heap use at which the next collection starts: liveAfter grown by the
-// controller's factor, at least youngBudget past it and at most halfway from it to the cap.
+// controller's factor, at least youngBudget past it and at most halfway from it to the cap. A young
+// budget grown past youngBudget (adaptYoung) needs itself and the old cells' allowance past
+// liveAfter: with less, pace finds no room for a minor collection and makes the next one full.
 func (m *Memory) nextLimit(liveAfter uintptr) uintptr {
 	next := uintptr(float64(liveAfter) * m.growingFactor())
-	next = max(next, liveAfter+youngBudget)
+	room := m.youngRoom()
+	if room > youngBudget {
+		room += m.oldAllowance(liveAfter)
+	}
+	next = max(next, liveAfter+room)
 	return min(next, liveAfter+(m.cap-min(liveAfter, m.cap))/2)
 }

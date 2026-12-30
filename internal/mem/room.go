@@ -24,8 +24,8 @@ func (m *Memory) HeapNext() uintptr { return m.heapNext() }
 
 // Room readies a memory's inline allocators, which only bump, for need bytes more (docs/80): what an
 // allocation of them in Go readies Go's allocator for. The births log moves into the births list, a
-// paced ceiling below them is lifted (the collection it stands for is asked for, AttnGC, as a Go
-// allocation past the trigger asks for it), and a buffer that cannot hold them gives way to a free
+// paced ceiling below them is lifted until CloseRoom (the collection it stands for is asked for,
+// AttnGC, as a Go allocation past the trigger asks for it), and a buffer that cannot hold them gives way to a free
 // block that can or to the tail, grown, and an allocation observer's step they would cross is taken
 // there (obsRoom). While allocation is black the allocators allocate until CloseRoom, which marks
 // what they made. A memory with cell prefixes but no births log has no inline allocation.
@@ -66,6 +66,7 @@ func (m *Memory) Room(need uintptr) error {
 		*m.hdrU64(HdrPrefixLimit) = uint64(min(m.obsCap(m.bufferEnd()), 1<<32-8))
 		return nil
 	}
+	m.roomLifted = m.prefix == 0
 	m.setHeapLimit(m.bufferEnd())
 	return nil
 }
@@ -120,6 +121,10 @@ func (m *Memory) roomTail(need uintptr) error {
 // it for: the cells the inline allocators bumped since are marked, the free lists come back behind
 // what that code freed onto them, and the allocators stop again.
 func (m *Memory) CloseRoom() {
+	if m.roomLifted {
+		m.roomLifted = false
+		m.publishLimit(m.bufferEnd())
+	}
 	if !m.roomBlack {
 		return
 	}
