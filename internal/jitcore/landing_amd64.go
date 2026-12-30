@@ -9,6 +9,9 @@ import (
 // to: the landing (the out slot's 18-byte copy and a 2-byte jump) and the handoff before it.
 const GetterLanding = -20 - HandoffLen
 
+// X0Return is the length of the jump at a KeyX0 read's return, which the store follows.
+const X0Return = 2
+
 // ConstructLanding is where a construct's landing starts relative to the address its kernel returns
 // to: the landing (the instance's 16-byte copy and a 2-byte jump) and the handoff before it. A promise
 // executor returns there (ExecutorReturnBit).
@@ -22,6 +25,8 @@ const (
 	hkGetterLanding    = GetterLanding
 	hkConstructLanding = ConstructLanding
 	hkHandoffLen       = HandoffLen
+	hkX0Return         = X0Return
+	hkICReturn         = ICReturn
 )
 
 func handNativeLand()
@@ -56,3 +61,7 @@ func KernelContCode() []byte {
 	binary.LittleEndian.PutUint64(c[26:], uint64(uintptr(unsafe.Pointer(kernelHandoffKernel()))))
 	return c
 }
+
+// ICReturn is where an IC kernel (HandGetIC, HandSetIC) returns on a hit, relative to its miss: past
+// the jmp the miss takes.
+const ICReturn = 2
