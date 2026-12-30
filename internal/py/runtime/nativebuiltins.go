@@ -212,6 +212,7 @@ func (r *Runtime) initBuiltinKernels() error {
 		}
 		r.m.WriteUint32(body+mem.Ref(i)*mem.PyBKEntrySize, w)
 	}
+	r.m.WriteUint32(body+mem.Ref(hostCallID)*mem.PyBKEntrySize, mem.PyBKHost)
 	r.m.WriteUint64(mem.HdrPyBuiltinKernels, uint64(body)|uint64(n)<<32)
 	return nil
 }
