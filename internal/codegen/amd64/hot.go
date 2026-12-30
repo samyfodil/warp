@@ -77,12 +77,19 @@ func (h *HotAsm) sseMem(prefix, op byte, reg int, disp uint32) {
 // LoadNum loads the Number in window slot r into XMM x.
 func (h *HotAsm) LoadNum(x int, r uint16) { h.sseMem(0xF2, 0x10, x, slot(r)+payloadOff) }
 
+// A slot gets a Number, undefined, null or false whole, in one 16-byte store: the 16-byte read that
+// may follow (a call's argument copy, a return value) cannot forward from two 8-byte stores.
+
 // StoreNum stores XMM x into window slot r as a Number: its kind (Number is 0) and payload.
 func (h *HotAsm) StoreNum(r uint16, x int) {
-	h.a.emit(0x48, 0xC7, 0x87) // mov qword [rdi+kind], 0
-	h.a.u32(slot(r))
-	h.a.u32(0)
-	h.sseMem(0xF2, 0x11, x, slot(r)+payloadOff)
+	h.number(hotScratch2, x)
+	h.StoreVec(r, hotScratch2)
+}
+
+// number is XMM d = the Number of XMM x as a tagged value; d is not x.
+func (h *HotAsm) number(d, x int) {
+	h.sse(0, 0x57, d, d)    // xorps d, d: the kind
+	h.sse(0x66, 0x14, d, x) // unpcklpd d, x
 }
 
 // GuardNum is a branch site taken when window slot r holds no Number.
@@ -171,14 +178,8 @@ func (h *HotAsm) Copy(to, from uint16) {
 	if to == from {
 		return
 	}
-	h.a.emit(0x48, 0x8B, 0x87) // mov rax, [rdi+from]
-	h.a.u32(slot(from))
-	h.a.emit(0x48, 0x8B, 0x8F) // mov rcx, [rdi+from+8]
-	h.a.u32(slot(from) + payloadOff)
-	h.a.emit(0x48, 0x89, 0x87) // mov [rdi+to], rax
-	h.a.u32(slot(to))
-	h.a.emit(0x48, 0x89, 0x8F) // mov [rdi+to+8], rcx
-	h.a.u32(slot(to) + payloadOff)
+	h.LoadVec(hotScratch2, from)
+	h.StoreVec(to, hotScratch2)
 }
 
 // Entry is the body's entry check, and its branch site to the interrupt stub: when Go asks the
@@ -503,7 +504,8 @@ func (h *HotAsm) LoadI32(g int, r uint16) {
 // StoreI32 stores general register g into window slot r as a Number.
 func (h *HotAsm) StoreI32(r uint16, g int) {
 	h.I32ToF64(HotScratch, g)
-	h.StoreNum(r, HotScratch)
+	h.a.emit(0x66, 0x41, 0x0F, 0x73, 0xFE, 8) // pslldq xmm14, 8: the kind Number below
+	h.StoreVec(r, HotScratch)
 }
 
 // StoreBool stores general register g (0 or 1) into window slot r as a Boolean.
@@ -518,14 +520,30 @@ func (h *HotAsm) StoreBool(r uint16, g int) {
 
 // StoreTagged stores the tagged value kind, payload into window slot r.
 func (h *HotAsm) StoreTagged(r uint16, kind, payload uint64) {
-	h.a.emit(0x48, 0xB8) // mov rax, kind
-	h.a.u64(kind)
-	h.a.emit(0x48, 0x89, 0x87) // mov [rdi+kind], rax
-	h.a.u32(slot(r))
-	h.a.emit(0x48, 0xB8) // mov rax, payload
-	h.a.u64(payload)
-	h.a.emit(0x48, 0x89, 0x87) // mov [rdi+payload], rax
-	h.a.u32(slot(r) + payloadOff)
+	switch {
+	case payload == 0:
+		if kind == 0 {
+			h.sse(0, 0x57, hotScratch2, hotScratch2) // xorps xmm13, xmm13
+		} else {
+			h.a.emit(0xB8) // mov eax, kind
+			h.a.u32(uint32(kind))
+			h.a.emit(0x66, 0x44, 0x0F, 0x6E, 0xE8) // movd xmm13, eax
+		}
+	case kind == 0:
+		h.a.emit(0x48, 0xB8) // mov rax, payload
+		h.a.u64(payload)
+		h.movqFromRax(hotScratch2)
+		h.a.emit(0x66, 0x41, 0x0F, 0x73, 0xFD, 8) // pslldq xmm13, 8
+	default:
+		for i, w := range [2]uint64{kind, payload} {
+			h.a.emit(0x48, 0xB8) // mov rax, w
+			h.a.u64(w)
+			h.a.emit(0x48, 0x89, 0x87) // mov [rdi+word], rax
+			h.a.u32(slot(r) + uint32(8*i))
+		}
+		return
+	}
+	h.StoreVec(r, hotScratch2)
 }
 
 // hotIntCond is the condition codes of < <= > >= == != on signed int32s, and hotF64Cond on float64s
@@ -621,14 +639,9 @@ func (h *HotAsm) KindIn(g int, r uint16, mask uint64) {
 
 // CopyConst copies constant pool entry k to window slot to.
 func (h *HotAsm) CopyConst(to, k uint16) {
-	h.a.emit(0x48, 0x8B, 0x82) // mov rax, [rdx+k]
+	h.a.emit(0xF3, 0x44, 0x0F, 0x6F, 0xAA) // movdqu xmm13, [rdx+k]
 	h.a.u32(slot(k))
-	h.a.emit(0x48, 0x8B, 0x8A) // mov rcx, [rdx+k+8]
-	h.a.u32(slot(k) + payloadOff)
-	h.a.emit(0x48, 0x89, 0x87) // mov [rdi+to], rax
-	h.a.u32(slot(to))
-	h.a.emit(0x48, 0x89, 0x8F) // mov [rdi+to+8], rcx
-	h.a.u32(slot(to) + payloadOff)
+	h.StoreVec(to, hotScratch2)
 }
 
 // Tagged values live in XMM registers whole: the kind in the low quadword, the payload in the high.
@@ -762,19 +775,17 @@ func (h *HotAsm) markedKind(at int) {
 // g holds: kind, and the payload in XMM x (fp) or general register x.
 func (h *HotAsm) StoreBoxNum(g int, kind uint32, x int, fp bool) {
 	h.MoveI(0, g)
+	if fp {
+		h.number(hotScratch2, x)                     // the kind is Number
+		h.a.emit(0xF3, 0x44, 0x0F, 0x7F, 0xAC, 0x06) // movdqu [rsi+rax+body], xmm13
+		h.a.u32(uint32(mem.CellHeaderSize))
+		return
+	}
 	h.a.emit(0x48, 0xC7, 0x84, 0x06) // mov qword [rsi+rax+body], kind
 	h.a.u32(uint32(mem.CellHeaderSize))
 	h.a.u32(kind)
-	if fp {
-		h.a.emit(0xF2)
-		if x >= 8 {
-			h.a.emit(0x44)
-		}
-		h.a.emit(0x0F, 0x11, 0x84|byte(x&7)<<3, 0x06) // movsd [rsi+rax+body+8], x
-	} else {
-		h.rex(true, x, 0)
-		h.a.emit(0x89, 0x84|byte(x&7)<<3, 0x06) // mov [rsi+rax+body+8], x
-	}
+	h.rex(true, x, 0)
+	h.a.emit(0x89, 0x84|byte(x&7)<<3, 0x06) // mov [rsi+rax+body+8], x
 	h.a.u32(uint32(mem.CellHeaderSize) + payloadOff)
 }
 
