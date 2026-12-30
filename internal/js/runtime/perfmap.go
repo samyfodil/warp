@@ -238,7 +238,24 @@ func (p *perfMap) perfMapPCs(b []byte, idx int, f *shared.Fn, addr uint64, size 
 	}
 	if t := f.Tier2; t != nil {
 		b = append(b, " t2"...)
+		k := 0
 		for i, off := range t.PCOffs {
+			for k < len(t.Inlined) && t.Inlined[k].Off < off {
+				k++
+			}
+			if k < len(t.Inlined) && t.Inlined[k].Off == off {
+				// An inlined body's instruction: pc@fn.
+				in := t.Inlined[k]
+				b = append(b, ' ')
+				b = strconv.AppendInt(b, int64(off), 16)
+				b = append(b, ':')
+				b = strconv.AppendInt(b, int64(in.PC), 10)
+				b = append(b, '@')
+				b = strconv.AppendInt(b, int64(in.Fn), 10)
+				b = append(b, ':')
+				b = append(b, in.Op...)
+				continue
+			}
 			pair(off, t.PCs[i], op(t.PCs[i]))
 		}
 	}

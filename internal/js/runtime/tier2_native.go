@@ -56,6 +56,11 @@ type tier2State struct {
 	done    []*tier2Job
 	running bool
 
+	// links is each function's baseline link, for compiles that may inline it, and exits the frames
+	// each function's tier-2 code has Go push for its deopts (baseline.Deopt), numbered in order.
+	links map[int]*tier2Link
+	exits map[int][]baseline.Deopt
+
 	// stats' histograms are declines, reverts and deoptOps.
 	stats                       Tier2Stats
 	declines, reverts, deoptOps map[string]uint64
@@ -77,6 +82,9 @@ type Tier2Stats struct {
 	// Reoptimized functions were compiled again with the instructions whose guards kept deoptimizing
 	// made generic (tier2Deopts).
 	Reoptimized uint64
+	// Inlined are the calls the installed tier-2 code has their callee built into, FrameExits the
+	// deopts inside them that had Go push their frames, Overflows those whose frames did not fit.
+	Inlined, FrameExits, Overflows uint64
 	// Declines and Reverts count the functions Declined and Reverted by reason, Deopts the guards'
 	// deoptimizations by the instruction they were made from.
 	Declines, Reverts, Deopts map[string]uint64
@@ -154,7 +162,8 @@ func (vm *VM) initTier2() {
 	}
 	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, returns: map[int]int{},
 		deopts: map[int]mem.Ref{}, generic: map[int][]bool{}, recompiles: map[int]int{}, waits: map[int]int{}, wentHot: map[int]bool{},
-		stress: tier2Stress, declines: map[string]uint64{}, reverts: map[string]uint64{}, deoptOps: map[string]uint64{}}
+		stress: tier2Stress, declines: map[string]uint64{}, reverts: map[string]uint64{}, deoptOps: map[string]uint64{},
+		links: map[int]*tier2Link{}, exits: map[int][]baseline.Deopt{}}
 	if sync {
 		t.warm, t.hot = calls, max(tier2Forced.hot, calls)
 	}
@@ -260,7 +269,7 @@ func (vm *VM) tier2Tick(idx int, at mem.Ref) {
 	case t2Warm:
 		// A long activation that ticked on its baseline code moves onto its recording body (OSR) only
 		// now: it records the next window.
-		if t.waits[idx] < tier2MaxWaits && !vm.tier2Recorded(idx) {
+		if t.waits[idx] < tier2MaxWaits && (!vm.tier2Recorded(idx) || vm.tier2CalleesUnrecorded(idx)) {
 			t.waits[idx]++
 			next = t.hot - t.warm
 			break
@@ -285,9 +294,37 @@ func (vm *VM) tier2Tick(idx int, at mem.Ref) {
 	vm.mem.WriteUint32(at, next-1)
 }
 
-// tier2MaxWaits is how many more windows a warm function whose recording body recorded nothing gets
-// before its compile.
+// tier2MaxWaits is how many more windows a warm function whose recording body recorded nothing, or
+// that calls one whose recording body has not yet, gets before its compile.
 const tier2MaxWaits = 4
+
+// tier2CalleesUnrecorded reports whether a function warm function idx's calls went to alone has its
+// recording body still to run: compiled now, idx could not build it in.
+func (vm *VM) tier2CalleesUnrecorded(idx int) bool {
+	t := vm.t2
+	cell, ok := t.cells[idx]
+	if !ok {
+		return false
+	}
+	m := vm.modules[vm.fnMid[idx]]
+	fn := &m.art.Funcs[idx-int(m.fnBase)]
+	n := 0
+	for at := fn.Entry; at+bytecode.InstrSize <= fn.Entry+fn.Length; at += bytecode.InstrSize {
+		op, _, _, _ := bytecode.DecodeAt(m.art.Code, int(at))
+		if !baseline.IsSite(op) {
+			continue
+		}
+		if op == bytecode.OpCall {
+			c := int(vm.mem.ReadUint32(cell+mem.CellHeaderSize+mem.Ref(n)*value.ICEntrySize)) - 1
+			if c >= 0 && c < len(t.state) && c != idx &&
+				(t.state[c] == t2Recording || t.state[c] == t2Warm && !vm.tier2Recorded(c)) {
+				return true
+			}
+		}
+		n += baseline.SiteEntries(op)
+	}
+	return false
+}
 
 // tier2Recorded reports whether warm function idx's recording body recorded anything: a word of its
 // feedback cell is not what newICCell left.
@@ -364,6 +401,7 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 			j.req.Deopts, j.req.DeoptFlag = uint32(cell), uint32(t.deoptFlag)+mem.CellHeaderSize
 		}
 		j.req.Generic = slices.Clone(t.generic[idx])
+		j.req.Callees, j.req.DeoptBase = vm.tier2Callees(idx, j.req.Feedback), len(t.exits[idx])
 		if t.stress != 0 {
 			if cell, err := vm.tier2StressCell(); err == nil {
 				j.req.Stress, j.req.StressEvery = uint32(cell)+mem.CellHeaderSize, t.stress
@@ -761,7 +799,7 @@ func (vm *VM) tier2InstallJob(j *tier2Job) {
 		t.stats.Panics++
 	}
 	err := j.err
-	if err == nil && vm.nat.Fns[idx] != j.base {
+	if err == nil && (vm.nat.Fns[idx] != j.base || j.cell == 0 && len(t.exits[idx]) != j.req.DeoptBase) {
 		err = errTier2Moved
 	}
 	var cf *load.CompiledFn
@@ -795,10 +833,16 @@ func (vm *VM) tier2InstallJob(j *tier2Job) {
 	if b.Tier2 != nil {
 		body.Start = b.Tier2.Start
 		body.PCOffs, body.PCs = slices.Clone(b.Tier2.PCOffs), slices.Clone(b.Tier2.PCs)
+		body.Inlined = slices.Clone(b.Tier2.Inlined)
 	}
 	for _, r := range j.code.PCs {
 		body.PCOffs, body.PCs = append(body.PCOffs, r.Off), append(body.PCs, r.PC)
 	}
+	for _, r := range j.code.Ranges {
+		body.Inlined = append(body.Inlined, shared.InlinedPC{Off: r.Off, Fn: r.Fn, PC: r.PC, Op: r.Op.String()})
+	}
+	t.exits[idx] = append(t.exits[idx], j.code.Deopts...)
+	t.stats.Inlined += uint64(j.code.Inlined)
 	f := &shared.Fn{Code: cf, NumRegs: b.NumRegs, Metas: b.Metas, NeedsNewTarget: b.NeedsNewTarget, Offsets: b.Offsets,
 		ColdOffs: b.ColdOffs, ColdPCs: b.ColdPCs, Slots: b.Slots, Tier2: body, Plain: b.Plain, Strict: b.Strict, Legacy: b.Legacy,
 		Params: b.Params, Sites: b.Sites, CallSites: b.CallSites}
@@ -840,7 +884,7 @@ func (vm *VM) tier2Revert(idx int) bool {
 	if err != nil {
 		return false
 	}
-	body := &shared.Tier2Body{Start: f.Tier2.Start, Entry: -1, PCOffs: f.Tier2.PCOffs, PCs: f.Tier2.PCs}
+	body := &shared.Tier2Body{Start: f.Tier2.Start, Entry: -1, PCOffs: f.Tier2.PCOffs, PCs: f.Tier2.PCs, Inlined: f.Tier2.Inlined}
 	f = &shared.Fn{Code: cf, NumRegs: f.NumRegs, Metas: f.Metas, NeedsNewTarget: f.NeedsNewTarget,
 		Offsets: f.Offsets, ColdOffs: f.ColdOffs, ColdPCs: f.ColdPCs, Slots: f.Slots, Tier2: body, Plain: f.Plain, Strict: f.Strict,
 		Legacy: f.Legacy, Params: f.Params, Sites: f.Sites, CallSites: f.CallSites}

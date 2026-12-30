@@ -520,6 +520,11 @@ func (h *HotAsm) LoadBox(x, g int) {
 // UpvalBox is general register g = the ref of upvalue b's box of the closure in window slot fn.
 func (h *HotAsm) UpvalBox(g int, fn, b uint16) {
 	h.a.ldrX(9, regWindow, hotSlot(fn)+payloadOff)
+	h.upvalOf(g, b)
+}
+
+// upvalOf is general register g = the ref of upvalue b's box of the closure whose ref W9 holds.
+func (h *HotAsm) upvalOf(g int, b uint16) {
 	for i, off := range []uint32{uint32(mem.CellHeaderSize) + value.ObjInternalOff, uint32(mem.CellHeaderSize) + value.FuncUpvalsOff,
 		uint32(mem.CellHeaderSize) + 4*uint32(b)} {
 		h.arenaAddr(9)

@@ -6,6 +6,8 @@
 package hot
 
 import (
+	"errors"
+	"maps"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -51,22 +53,47 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 	if req.Base == nil || len(req.Base.Code) == 0 || req.Base.RetStub <= 0 || req.Base.IntrStub <= 0 {
 		return nil, baseline.ErrTier2Base
 	}
-	art, fi := req.Art, req.Fi
-	fn := &art.Funcs[fi]
-	if int(fn.NumRegs)+4 > maxSlot {
+	if int(req.Art.Funcs[req.Fi].NumRegs)+4 > maxSlot {
 		return nil, ErrDeclined
 	}
 	opt := tier2.DefaultOptions()
-	opt.Inline = false
 	opt.Generic = req.Generic
-	src := &tier2.Fn{Art: art, Idx: fi, Ref: uint32(req.Self), Proto: fn}
-	fb := withProps(siteFeedback(src, req), src, req.Feedback)
-	f, err := tier2.Build(src, fb, opt)
-	if err != nil {
-		return nil, err
+	opt.Inline = len(req.Callees) > 0
+	for {
+		code, inlined, err := c.compile(req, opt)
+		if err == nil || inlined == 0 {
+			return code, err
+		}
+		// The back end has no code for something of an inlined body: the function goes without
+		// that callee, or without any where the decline names none.
+		inlineFallbacks.Add(1)
+		var d *inlineDeclined
+		if errors.As(err, &d) && req.Callees[d.callee] != nil {
+			r := *req
+			r.Callees = maps.Clone(req.Callees)
+			delete(r.Callees, d.callee)
+			req = &r
+			continue
+		}
+		opt.Inline = false
 	}
+}
+
+// inlineFallbacks counts the compiles that left their callees out after the back end declined.
+var inlineFallbacks atomic.Uint64
+
+// compile is Compile with opt, and how many calls the SSA form has their callee built into.
+func (c *Compiler) compile(req *baseline.Tier2Request, opt tier2.Options) (*baseline.Tier2Code, int, error) {
+	art, fi := req.Art, req.Fi
+	fn := &art.Funcs[fi]
+	src := &tier2.Fn{Art: art, Idx: fi, Ref: uint32(req.Self), Proto: fn}
+	f, err := tier2.Build(src, newUnitFeedback(src, req), opt)
+	if err != nil {
+		return nil, 0, err
+	}
+	inlined := len(f.Inlined)
 	if err := tier2.Optimize(f); err != nil {
-		return nil, err
+		return nil, inlined, err
 	}
 	base := req.Base
 	c.k.SetIndirect(req.Indirect)
@@ -78,9 +105,9 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 	e := &emitter{f: f, h: &c.h, k: &c.k, art: art, fi: fi, self: req.Self, base: len(base.Code), offsets: base.Offsets,
 		covered: c.k.CoveredInstrs(art, fi), retStub: int(base.RetStub), intr: int(base.IntrStub), nregs: int(fn.NumRegs),
 		fwdIns: base.FwdIns, deopts: req.Deopts, deoptFlag: req.DeoptFlag, baseYields: len(base.Yields),
-		stressAt: req.Stress, stressEvery: req.StressEvery}
+		stressAt: req.Stress, stressEvery: req.StressEvery, callees: req.Callees, resumes: base.CallResumes, deoptBase: req.DeoptBase}
 	if err := e.run(); err != nil {
-		return nil, err
+		return nil, inlined, err
 	}
 	code := make([]byte, 0, len(base.Code)+c.h.Len())
 	code = append(append(code, base.Code...), c.h.Code()...)
@@ -91,22 +118,23 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 	return &baseline.Tier2Code{Code: code, Kernels: append(slices.Clone(req.BaseKernels), c.k.Kernels()...),
 		Yields: append(slices.Clone(base.Yields), e.yields...), Entry: len(base.Code), OSR: e.osr, PCs: pcs,
 		CallResumes: base.CallResumes, RetStub: base.RetStub, IntrStub: base.IntrStub, FwdIns: base.FwdIns,
-		Counts: base.Counts, CallEntry: base.CallEntry, SiteEntry: base.SiteEntry}, nil
+		Counts: base.Counts, CallEntry: base.CallEntry, SiteEntry: base.SiteEntry,
+		Inlined: inlined, Deopts: e.exits, Ranges: e.ranges}, inlined, nil
 }
 
-// siteFeedback is what req's function's sites recorded while it was warm (req.Feedback), as the
-// front end takes it: each kind site's operand kinds and each call site's one callee. A compile with
-// none speculates as SetSpeculateForTest says.
-func siteFeedback(src *tier2.Fn, req *baseline.Tier2Request) tier2.Feedback {
-	if req.Feedback == nil {
+// siteFeedback is what the sites of src recorded while it was warm (f), as the front end takes it:
+// each kind site's operand kinds and each call site's one callee. fnBase is the flat id of the
+// unit's first function. A function with no record speculates as SetSpeculateForTest says.
+func siteFeedback(src *tier2.Fn, fnBase int, f *baseline.Feedback) tier2.Feedback {
+	if f == nil {
 		return Speculate{Kinds: tier2.KindSet(speculate.Load())}
 	}
 	fb := tier2.NewSiteFeedback()
-	for _, s := range req.Feedback.Sites {
+	for _, s := range f.Sites {
 		switch {
 		case s.Op == bytecode.OpCall:
 			if s.Callee != 0 && s.Callee != baseline.CalleeMegamorphic {
-				fb.SetCallee(src, int(s.PC), uint32(req.Self-req.Fi), s.Callee-1)
+				fb.SetCallee(src, int(s.PC), uint32(fnBase), s.Callee-1)
 			}
 		case baseline.KindSite(s.Op):
 			fb.SetOperands(src, int(s.PC), operandKinds(s.Kinds[0]), operandKinds(s.Kinds[1]))

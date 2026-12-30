@@ -1,0 +1,141 @@
+//go:build arm64 || amd64
+
+package runtime
+
+import (
+	"slices"
+
+	"github.com/samyfodil/warp/internal/baseline"
+	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/tier2"
+	"github.com/samyfodil/warp/internal/value"
+)
+
+// tier2Link is what inlining a function reads of its baseline link besides its installed code: its
+// call resumes and the instructions that read forwarded registers (baseline.Linked).
+type tier2Link struct {
+	resumes  []baseline.PCRange
+	forwards []int32
+}
+
+// linked keeps l, flat function idx's baseline link, for compiles that may inline it.
+func (t *tier2State) linked(idx int, l *baseline.Linked) {
+	k := &tier2Link{resumes: slices.Clone(l.CallResumes)}
+	for _, f := range l.FwdIns {
+		k.forwards = append(k.forwards, f.PC)
+	}
+	t.links[idx] = k
+}
+
+// tier2Callees is the functions a compile of flat function root, whose sites recorded fb, may
+// inline: those its call sites, and theirs to the inlining depth, called alone, of its module, that
+// a call needs no more than a frame for. The compile decides which of them it builds in
+// (tier2.inlinable).
+func (vm *VM) tier2Callees(root int, fb *baseline.Feedback) map[int]*baseline.Tier2Callee {
+	t := vm.t2
+	m := vm.modules[vm.fnMid[root]]
+	// A function entry hook sees every activation, and an inlined body has none.
+	if fb == nil || FuncEntryHook != nil || vm.realmIDOf(m) == realmNoDirect {
+		return nil
+	}
+	opt := tier2.DefaultOptions()
+	out := map[int]*baseline.Tier2Callee{}
+	level := []*baseline.Feedback{fb}
+	for depth := 1; depth <= opt.MaxInlineDepth; depth++ {
+		var next []*baseline.Feedback
+		for _, fb := range level {
+			for _, s := range fb.Sites {
+				if s.Op != bytecode.OpCall || s.Callee == 0 || s.Callee == baseline.CalleeMegamorphic {
+					continue
+				}
+				c := int(s.Callee - 1)
+				if _, seen := out[c]; seen || c >= len(vm.fnMid) || vm.fnMid[c] != vm.fnMid[root] {
+					continue
+				}
+				f, l := vm.nativeFn(c), t.links[c]
+				if f == nil || l == nil || f.NeedsNewTarget {
+					continue
+				}
+				p := &m.art.Funcs[c-int(m.fnBase)]
+				if p.IsGenerator || p.IsAsync || p.IsClassCtor || p.UsesArguments || p.HasRest ||
+					int(p.Length)/bytecode.InstrSize > opt.MaxInlineInstrs {
+					continue
+				}
+				info := &baseline.Tier2Callee{Offsets: f.Offsets, Resumes: l.resumes, Forwards: l.forwards, Slots: int(f.Code.FrameSlots())}
+				if cell, ok := t.cells[c]; ok {
+					info.Feedback = vm.tier2Feedback(p, m, cell)
+					next = append(next, info.Feedback)
+				}
+				out[c] = info
+			}
+		}
+		level = next
+	}
+	return out
+}
+
+// tier2Deopt pushes the frames of deoptimization id of the tier-2 code of flat function idx, running
+// in frame: the bodies inlined where a guard failed, whose live registers the code wrote where the
+// frames go (baseline.Deopt), with the call records, this, functions and dead registers a call would
+// have left. It returns the innermost frame, its function and the code offset it goes on at; past
+// the stack limit, the error the call would have thrown, at the function's call instruction pc.
+func (vm *VM) tier2Deopt(frame mem.Ref, idx, id int) (mem.Ref, int, int, int, error) {
+	t := vm.t2
+	d := &t.exits[idx][id]
+	t.stats.FrameExits++
+	total := 0
+	for _, f := range d.Frames {
+		total += mem.FrameHeaderSize + f.Slots*mem.SlotSize
+	}
+	if vm.mem.ReadUint64(mem.HdrStackSP)+uint64(total) > vm.mem.ReadUint64(mem.HdrStackLimit) {
+		t.stats.Overflows++
+		return frame, idx, 0, int(d.PC), vm.throwStackOverflow(mem.ErrStackOverflow)
+	}
+	caller, callerFn := frame, idx
+	type sloppy struct {
+		frame mem.Ref
+		regs  uint16
+		this  value.Value
+		fn    value.Value
+	}
+	var binds []sloppy
+	for _, df := range d.Frames {
+		f := vm.nat.Fns[df.Fn]
+		ref, err := vm.mem.PushFrameNoZero(uint32(df.Slots))
+		if err != nil {
+			return frame, idx, 0, int(d.PC), vm.throwStackOverflow(err)
+		}
+		win := vm.mem.WindowSlots(ref, df.Slots)
+		live := df.Live
+		for r := range df.Slots {
+			if len(live) > 0 && int(live[0]) == r {
+				live = live[1:]
+				continue
+			}
+			clear(win[r*mem.SlotSize : (r+1)*mem.SlotSize])
+		}
+		this := value.FromPair(vm.mem.ReadSlot(caller + regBase + mem.Ref(df.Base)*mem.SlotSize))
+		fnv := value.FromPair(vm.mem.ReadSlot(caller + regBase + mem.Ref(df.Base+1)*mem.SlotSize))
+		vm.writeNativeCallRecord(ref, f.NumRegs, caller, callerFn, int(df.Ret), df.Dst)
+		vm.writeNativeThis(ref, f.NumRegs, this.Payload, uint64(this.Kind))
+		vm.writeNativeFuncObj(ref, f.NumRegs, fnv.Payload, uint64(fnv.Kind))
+		if !f.Strict && !this.IsObjectLike() {
+			binds = append(binds, sloppy{ref, f.NumRegs, this, fnv})
+		}
+		caller, callerFn = ref, df.Fn
+	}
+	// Binding a sloppy this may allocate: after every frame is whole.
+	vm.mem.WriteUint64(mem.HdrCurrent, uint64(uint32(caller))|uint64(uint32(callerFn))<<32)
+	for _, b := range binds {
+		this, err := vm.bindThisArg(false, b.this, b.fn)
+		if err != nil {
+			return frame, idx, 0, int(d.PC), err
+		}
+		vm.writeNativeThis(b.frame, b.regs, this.Payload, uint64(this.Kind))
+	}
+	// The stubs count their deopts in Go's way out too: a loop with no counting check of its own
+	// would leave the call that keeps failing inlined.
+	vm.tier2Deopts()
+	return caller, callerFn, int(d.Off), int(d.PC), nil
+}

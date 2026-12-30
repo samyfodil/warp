@@ -47,7 +47,7 @@ def parse_pcs(path):
                 sec = r
                 continue
             o, pc, op = r.split(":")
-            o, pc = int(o, 16), int(pc)
+            o, pc = int(o, 16), int(pc.split("@")[0])  # pc@fn: an inlined body's
             if pc >= 0 and not sec:
                 ops.append(op)
             byoff.setdefault(o, []).append((pc, op, sec == "t2"))

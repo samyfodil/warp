@@ -746,7 +746,7 @@ func gvnable(v *Value) bool {
 	switch v.Op {
 	case OpPhi, OpLoadReg, OpParam, OpLoadField, OpLoadProto, OpLoadSlot, OpLoadHolder, OpCheckToken, OpCopy, OpLoadBox:
 		return false
-	case OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool, OpCheckInit, OpCheckCallee:
+	case OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool, OpCheckInit:
 		return true // checking an equal value again is checking nothing
 	}
 	return !v.Op.HasEffect() && len(v.Args) <= 3
@@ -1048,7 +1048,7 @@ func shapeAccesses(f *Func, pf PropFeedback) {
 			if later >= 0 {
 				copy(b.Values[i+1:later+1], b.Values[i:later])
 				b.Values[i] = chk
-				chk.Args[0], chk.State, chk.PC = v.Args[0], v.State, v.PC
+				chk.Args[0], chk.State, chk.PC, chk.Call, chk.In = v.Args[0], v.State, v.PC, v.Call, v.In
 				known[o] = chk
 				i++
 			}

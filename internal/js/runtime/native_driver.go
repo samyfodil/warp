@@ -180,6 +180,16 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 			fn = vm.nat.Fns[funcIdx]
 		}
 		switch {
+		case load.IsDeoptExit(code):
+			// A guard of a body inlined into the running tier-2 code failed (baseline.Deopt).
+			f, fi, o, pc, err := vm.tier2Deopt(frame, funcIdx, load.DeoptExitID(code))
+			if err != nil {
+				if f, fi, o, err = vm.nativeCatch(err, termFrame, frame, funcIdx, hbase, pc); err != nil {
+					return value.Undefined, err
+				}
+			}
+			frame, funcIdx, off = f, fi, o
+			fn = vm.nat.Fns[funcIdx]
 		case load.IsYieldExit(code):
 			// A loop's back edge saw Go ask this goroutine to stop (docs/55): give Go its safe point.
 			if ZZYieldExitHook != nil {
