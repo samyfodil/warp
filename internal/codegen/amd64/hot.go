@@ -870,14 +870,14 @@ func (h *HotAsm) ShrU(d, x, y int) {
 	h.a.emit(0xF2, 0x48|byte(d>>3)<<2, 0x0F, 0x2A, 0xC0|byte(d&7)<<3) // cvtsi2sd d, rax: the high word is clear
 }
 
-// CountDeopt adds one to the uint32 at arena offset at, a deoptimization counted; once it is limit
-// or more, it sets the uint32 at arena offset flag to 1 and asks for a yield exit at the next back
-// edge (g.stackguard0 set to stackPreempt, as Go's preemption sets it), where the runtime reads flag.
-// past is the branch site taken below limit, for the code that follows to patch.
-func (h *HotAsm) CountDeopt(at, limit, flag uint32) (past int) {
-	h.a.emit(0x83, 0x86) // add dword [rsi+at], 1
+// CountDeopt adds by (below 128) to the uint32 at arena offset at, deoptimizations counted; once it
+// is limit or more, it sets the uint32 at arena offset flag to 1 and asks for a yield exit at the
+// next back edge (g.stackguard0 set to stackPreempt, as Go's preemption sets it), where the runtime
+// reads flag. past is the branch site taken below limit, for the code that follows to patch.
+func (h *HotAsm) CountDeopt(at, by, limit, flag uint32) (past int) {
+	h.a.emit(0x83, 0x86) // add dword [rsi+at], by
 	h.a.u32(at)
-	h.a.emit(1)
+	h.a.emit(byte(by))
 	h.a.emit(0x81, 0xBE) // cmp dword [rsi+at], limit
 	h.a.u32(at)
 	h.a.u32(limit)
@@ -888,6 +888,21 @@ func (h *HotAsm) CountDeopt(at, limit, flag uint32) (past int) {
 	h.a.emit(0x49, 0xC7, 0x46, gStackguard0) // mov qword [r14+stackguard0], stackPreempt
 	h.a.u32(stackPreempt & 0xFFFFFFFF)
 	return past
+}
+
+// Stress takes one off the uint32 at arena offset at; at zero it sets it to every again and takes
+// the branch site returned (baseline.Tier2Request.Stress).
+func (h *HotAsm) Stress(at, every uint32) (site int) {
+	h.a.emit(0x83, 0xAE) // sub dword [rsi+at], 1
+	h.a.u32(at)
+	h.a.emit(1)
+	past := h.a.jLongCond(0x85) // jne
+	h.a.emit(0xC7, 0x86)        // mov dword [rsi+at], every
+	h.a.u32(at)
+	h.a.u32(every)
+	site = h.Jump()
+	h.a.patchRel32At(past, len(h.a.buf))
+	return site
 }
 
 // SetCounter sets the function's hotness counter (the u32 at counterDisp in the cell the constant

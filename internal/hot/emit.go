@@ -103,9 +103,12 @@ type stub struct {
 	pc     int
 	moves  []move
 	to     *tier2.Block
-	// park is an OSR entry's failed check: the function's hotness counter is parked, so the loop
-	// does not come back to an entry whose checks fail at every back edge.
+	// park is an OSR entry's failed check that no compile would pass: the function's hotness counter
+	// is parked, so the loop does not come back to an entry whose checks fail at every back edge.
 	park bool
+	// generic is the instructions that made the value an OSR entry's failed check is of: the failure
+	// asks for a compile with them generic (countDeopt), which the loop then moves onto.
+	generic []int32
 	// origin is the instruction a guard's deopt counts against (emitter.deopts), -1 for none.
 	origin int32
 	// undo, when set, emits first what gives the write-back an operand its guard overwrote back.
@@ -132,6 +135,8 @@ type emitter struct {
 	// deopts is the cell the deopts count in per instruction and deoptFlag the word set past the limit
 	// (baseline.Tier2Request.Deopts), 0 for none.
 	deopts, deoptFlag uint32
+	// stressAt is baseline.Tier2Request.Stress, stressEvery its StressEvery.
+	stressAt, stressEvery uint32
 
 	order   []*tier2.Block
 	pos     []int // by block ID: its place in order, -1 when unreachable
@@ -761,15 +766,31 @@ func (e *emitter) run() error {
 				s.undo()
 			}
 			counter, counterAt := uint32(e.art.TierCountersConst())*16+payloadOff, uint32(mem.CellHeaderSize)+uint32(e.fi)*4
-			if at := uint64(e.deopts) + mem.CellHeaderSize + 4*uint64(s.origin); s.origin >= 0 && int(s.origin)+1 < len(e.offsets) && e.deopts != 0 && e.deoptFlag != 0 && at < 1<<31 {
-				// The function's counter runs out too: its own next check yields where Go code the
-				// activation calls first took the yield request.
-				past := e.h.CountDeopt(uint32(at), baseline.DeoptLimit, e.deoptFlag)
-				e.h.SetCounter(counter, counterAt, 0)
+			park := s.park
+			count := func(pc int32, by uint32, now bool) bool {
+				at := uint64(e.deopts) + mem.CellHeaderSize + 4*uint64(pc)
+				if pc < 0 || int(pc)+1 >= len(e.offsets) || e.deopts == 0 || e.deoptFlag == 0 || at >= 1<<31 {
+					return false
+				}
+				past := e.h.CountDeopt(uint32(at), by, baseline.DeoptLimit, e.deoptFlag)
+				if now {
+					// The function's counter runs out too: its own next check yields where Go code
+					// the activation calls first took the yield request.
+					e.h.SetCounter(counter, counterAt, 0)
+				}
 				e.h.Patch(past, e.h.Len())
+				return true
+			}
+			count(s.origin, 1, true)
+			// A failed OSR check leaves the counter: its next tick is when the loop tries again,
+			// not at every back edge while the compile it asks for runs.
+			for _, pc := range s.generic {
+				if !count(pc, baseline.DeoptLimit, false) {
+					park = true
+				}
 			}
 			e.writeBack(s.stores)
-			if s.park {
+			if park {
 				e.h.SetCounter(counter, counterAt, math.MaxInt32)
 			}
 			if !e.toBaseline(s.pc) {
@@ -916,7 +937,7 @@ func (e *emitter) load(v *tier2.Value, r int) {
 			e.remat(v, r, uint16(q))
 			return
 		}
-		e.fail(fmt.Sprintf("v%d %s %s to load, no slot holds it", v.ID, v.Op, v.Rep))
+		e.fail("a value to load that no slot holds: " + v.Op.String() + " " + v.Rep.String())
 		return
 	}
 	e.loadSlot(held(v), r, uint16(q))
@@ -1319,7 +1340,7 @@ func (e *emitter) edge(p, s *tier2.Block) ([]move, []store) {
 					m.remat = q >= 0
 				}
 				if q < 0 {
-					e.fail(fmt.Sprintf("edge b%d->b%d: v%d %s no slot holds", p.ID, s.ID, src.ID, src.Op))
+					e.fail("a value an edge needs that no slot holds: " + src.Op.String())
 					continue
 				}
 				m.slot = uint16(q)
@@ -1642,6 +1663,10 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 	if v.State != nil && (v.Op.IsGuard() || v.Op == tier2.OpPoll || v.Op == tier2.OpTruthy || v.Op == tier2.OpStrictEq && !numEq(v) ||
 		v.Op == tier2.OpStoreBox) {
 		st = e.stores(v.State)
+		if e.stressAt != 0 {
+			// Ahead of the guard's code: its stub's write-back, without the guard's undo.
+			e.stubs = append(e.stubs, stub{sites: []int{e.h.Stress(e.stressAt, e.stressEvery)}, stores: st, pc: v.State.PC, origin: v.PC})
+		}
 	}
 	deoptUndo := func(sites []int, undo func()) {
 		if len(sites) > 0 {
@@ -2115,6 +2140,7 @@ func (e *emitter) osrEntries() {
 		type shape struct {
 			slot uint16
 			at   uint32
+			pc   int32
 		}
 		var shapes []shape
 		for _, s := range p.header.Rechecks {
@@ -2123,19 +2149,27 @@ func (e *emitter) osrEntries() {
 				ok = false
 				break
 			}
-			shapes = append(shapes, shape{uint16(q), uint32(s.AuxV.Payload)})
+			shapes = append(shapes, shape{uint16(q), uint32(s.AuxV.Payload), s.PC})
 		}
 		if !ok {
 			continue
 		}
 		start := e.h.Len()
-		var fails []int
+		// The checks of values some instruction made ask for a compile with it generic when they fail;
+		// the others park the loop.
+		var parks []int
+		failed := func(sites []int, made []int32) {
+			if len(made) == 0 {
+				parks = append(parks, sites...)
+				return
+			}
+			e.stubs = append(e.stubs, stub{sites: sites, pc: p.pc, origin: -1, generic: made})
+		}
 		for _, c := range consts {
-			fails = append(fails, e.h.SlotIs(c.r, uint64(c.k.Kind), c.k.Payload)...)
+			failed(e.h.SlotIs(c.r, uint64(c.k.Kind), c.k.Payload), nil)
 		}
 		for _, s := range shapes {
-			fails = append(fails, e.h.CheckPlain(gpScratch, s.slot)...)
-			fails = append(fails, e.h.CheckShape(gpScratch, s.at))
+			failed(append(e.h.CheckPlain(gpScratch, s.slot), e.h.CheckShape(gpScratch, s.at)), []int32{s.pc})
 		}
 		e.writeBack(copies)
 		for _, c := range checks {
@@ -2153,14 +2187,14 @@ func (e *emitter) osrEntries() {
 				if r < 0 {
 					r = gpScratch
 				}
-				fails = append(fails, e.h.CheckPlain(r, uint16(c.slot))...)
+				failed(e.h.CheckPlain(r, uint16(c.slot)), makers(c.v))
 			case heldI32:
 				if r < 0 {
 					r = gpScratch
 				}
-				fails = append(fails, e.h.CheckI32(r, uint16(c.slot))...)
+				failed(e.h.CheckI32(r, uint16(c.slot)), makers(c.v))
 			case heldF64:
-				fails = append(fails, e.h.GuardNum(uint16(c.slot)))
+				failed([]int{e.h.GuardNum(uint16(c.slot))}, makers(c.v))
 				if r >= 0 {
 					e.h.LoadNum(r, uint16(c.slot))
 				}
@@ -2168,11 +2202,13 @@ func (e *emitter) osrEntries() {
 				if r < 0 {
 					r = gpScratch
 				}
-				fails = append(fails, e.h.CheckBool(r, uint16(c.slot)))
+				failed([]int{e.h.CheckBool(r, uint16(c.slot))}, makers(c.v))
 			}
 		}
 		bc.sites = append(bc.sites, e.h.Jump())
-		e.stubs = append(e.stubs, stub{sites: fails, pc: p.pc, park: true, origin: -1})
+		if len(parks) > 0 {
+			e.stubs = append(e.stubs, stub{sites: parks, pc: p.pc, park: true, origin: -1})
+		}
 		if e.osr == nil {
 			e.osr = make([]int32, len(e.offsets)-1)
 			for i := range e.osr {
@@ -2181,6 +2217,34 @@ func (e *emitter) osrEntries() {
 		}
 		e.osr[p.pc] = int32(e.base + start)
 	}
+}
+
+// makers is the instructions that made what v holds: v's, or through copies, boxes and phis its
+// inputs'. Constants are made by none.
+func makers(v *tier2.Value) []int32 {
+	var pcs []int32
+	seen := map[*tier2.Value]bool{}
+	var walk func(*tier2.Value)
+	walk = func(v *tier2.Value) {
+		v = content(v)
+		if seen[v] {
+			return
+		}
+		seen[v] = true
+		switch v.Op {
+		case tier2.OpPhi:
+			for _, a := range v.Args {
+				walk(a)
+			}
+		case tier2.OpConst, tier2.OpLoadConst:
+		default:
+			if v.PC >= 0 && !slices.Contains(pcs, v.PC) {
+				pcs = append(pcs, v.PC)
+			}
+		}
+	}
+	walk(v)
+	return pcs
 }
 
 // generic emits v, an OpGeneric or OpGenericTest, as its instruction's baseline template: its frame
