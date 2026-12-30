@@ -570,15 +570,27 @@ const (
 // the exit reads them, and any other instruction (jitcore.GoCallLayouts) hands off.
 // A call made that throws or suspends the run is the exit's to end. Either way it sets the host call
 // mark. The call has no new.target of a host constructor it runs under, as callHost's.
-func (vm *VM) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
+func (vm *VM) GoCall(base unsafe.Pointer, code uint64, at uintptr) (unsafe.Pointer, bool, uintptr) {
 	ops, top, nt := *(*uint64)(unsafe.Add(base, mem.HdrScratch1)), len(vm.goArgs), vm.hostNewTarget
+	idx := int(*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) >> 32)
+	var fn *shared.Fn
+	if vm.t2 != nil && idx < len(vm.nat.Fns) {
+		fn = vm.nat.Fns[idx]
+	}
 	vm.hostNewTarget = value.Undefined
 	base, ok := vm.goCall(base, code, ops)
 	vm.goArgs, vm.hostNewTarget = vm.goArgs[:top], nt
 	if !ok && (ops&jitcore.GoCallLayouts == 0 || vm.goCallLeft == goCallMade) {
 		*(*uint8)(unsafe.Add(base, mem.HdrHostCall)) = 1
 	}
-	return base, ok
+	// A call back into the VM may have installed newer code for the running function, which holds
+	// this code at the same offsets. The code goes on in it: a kernel's call takes its record's
+	// resume offset against the code the native table names, so none may run on in older code.
+	var moved uintptr
+	if fn != nil && vm.nat.Fns[idx] != fn && at-uintptr(fn.Code.EntryAddr()) < uintptr(fn.Code.MappedBytes()) {
+		moved = uintptr(vm.nat.Fns[idx].Code.EntryAddr() - fn.Code.EntryAddr())
+	}
+	return base, ok, moved
 }
 
 // goCall is GoCall's call. A function with a fast variant has it make a call, and its HostFunc where
