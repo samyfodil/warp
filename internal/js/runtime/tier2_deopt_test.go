@@ -72,3 +72,34 @@ func TestTier2DeoptStress(t *testing.T) {
 		})
 	}
 }
+
+// A running loop whose activation deoptimizes moves back onto tier-2 code at a later back edge: after
+// one forced deoptimization by the same OSR entry; after its accumulator overflows int32, which that
+// entry's check then fails on, by the OSR entry of a compile with the accumulator's addition generic.
+//
+// Ablate: in run's stub loop, park a failed check as well (park := s.park || s.generic != nil); the
+// overflowed loop stays in baseline code.
+func TestHotTierReentryAfterDeopt(t *testing.T) {
+	cases := []struct {
+		name, src    string
+		stress       uint32
+		osr, reopted uint64
+	}{
+		{"forced", `(function(n){ let s = 0; for (let i = 0; i < n; i++) s = (s + i) & 1023; return s; })(200000)`, 300000, 2, 0},
+		{"overflow", `(function(n){ let s = 0; for (let i = 0; i < n; i++) s += i; return s; })(3000000)`, 0, 3, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want, _ := runStringTiers(t, tc.src)
+			defer SetTier2DeoptStressForTest(tc.stress)()
+			got, st := runHotAt(t, tc.src, false, tier2.SeenInt32, 2)
+			if got != want {
+				t.Fatalf("tier 2 = %q, bytecode = %q (%+v)", got, want, st)
+			}
+			t.Logf("%+v", st)
+			if st.OSR < tc.osr || st.Reoptimized < tc.reopted {
+				t.Fatalf("%+v: want the loop back on tier-2 code", st)
+			}
+		})
+	}
+}
