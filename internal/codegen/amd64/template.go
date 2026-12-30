@@ -1670,12 +1670,19 @@ func (t *tmpl) callFn(dst, base, argc uint16) {
 	miss = append(miss, t.a.label())
 	t.a.u32(0)
 	t.a.emit(0x41, 0xFF, 0x61, mem.FnTabSiteOff) // jmp [r9+FnTabSiteOff]
-	t.patchAll(miss)
-	t.a.emit(0x41, 0xBC) // mov r12d, the cache
-	t.a.u32(t.callSite)
-	t.call(jitcore.HandCall, jitcore.Ops(dst, base, argc, 0))
-	// The callee's return comes back here.
+	// The callee's return comes back here, and so does the miss path's, in the cold part.
+	resume := t.a.label()
+	t.t.Resume = resume
 	t.outSlotTo(dst)
+	site := t.callSite
+	t.outOfLine(miss, func() {
+		t.a.emit(0x41, 0xBC) // mov r12d, the cache
+		t.a.u32(site)
+		ok := t.enter(jitcore.HandCall, jitcore.Ops(dst, base, argc, 0))
+		t.handoff()
+		t.a.patchRel32At(ok, len(t.a.buf))
+		t.jmpTo(resume)
+	})
 }
 
 // outSlotTo copies the out slot (mem.OutSlot(0)), where a call's result comes back, to slot dst.

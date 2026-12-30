@@ -36,9 +36,9 @@ func (t *tmpl) way0() (other, past int) {
 
 // shapeRead is GETPROP's shaped read of name const c into slot a, EAX the object read: way 0's hit
 // copies the value at its displacement in the cell to slot a (and XMM0) and goes on to the next
-// instruction. A receiver of another shape than way 0's falls past it with EAX kept; it returns the
-// jump taken when way 0 is the receiver's and past the receiver, which only the IC kernel reads. R8 is
-// the site's entry after it.
+// instruction. A receiver of another shape than way 0's goes to the code after it, the cold part,
+// with EAX kept; it returns the jump taken when way 0 is the receiver's and past the receiver, which
+// only the IC kernel reads. R8 is the site's entry after it.
 func (t *tmpl) shapeRead(a, c uint16, nameIC uint32) int {
 	t.a.emit(0x8B, 0x4C, 0x06, shapeWordOff) // mov ecx, [rsi+rax+shape]
 	t.icRefR8(nameIC, c)
@@ -50,7 +50,7 @@ func (t *tmpl) shapeRead(a, c uint16, nameIC uint32) int {
 	t.fwdOut = true
 	t.a.emit(0xE9) // jmp rel32: the next instruction
 	t.edge(EdgeToNext)
-	t.a.patchRel32At(other, t.a.label())
+	t.coldFrom([]int{other}) // the own probe, for another way or an unshaped receiver
 	return past
 }
 
