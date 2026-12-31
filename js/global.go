@@ -45,6 +45,9 @@ type globalCleanup struct {
 
 // NewGlobal keeps v, an object, strongly.
 func (r *Runtime) NewGlobal(v Value) (Global, error) {
+	if r.faultErr != nil {
+		return Global{}, r.faultErr
+	}
 	raw, err := r.raw(v)
 	if err != nil {
 		return Global{}, err
@@ -66,7 +69,7 @@ func (r *Runtime) NewGlobal(v Value) (Global, error) {
 
 // Value is the object, false once Reset or, when weak, collected.
 func (g Global) Value() (Value, bool) {
-	if g.ref == nil || !g.ref.s.live {
+	if g.ref == nil || !g.ref.s.live || g.ref.r.faultErr != nil {
 		return Value{}, false
 	}
 	r, s := g.ref.r, g.ref.s

@@ -1097,6 +1097,9 @@ func (v Value) OwnDataProperty(key Value) (val Value, isData, found bool, err er
 	if v.r == nil {
 		return Value{}, false, false, ErrZeroValue
 	}
+	if v.r.faultErr != nil {
+		return Value{}, false, false, v.r.faultErr
+	}
 	r := v.r
 	k, err := r.raw(key)
 	if err != nil {

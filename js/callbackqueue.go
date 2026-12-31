@@ -21,6 +21,9 @@ func (r *Runtime) NewCallbackQueue() (Value, error) {
 // QueueCallback queues on queue a call of callback with this undefined and args, to be made under
 // the continuation-preserved data current now (ContinuationData).
 func (r *Runtime) QueueCallback(queue, callback Value, args ...Value) error {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
 	q, err := r.raw(queue)
 	if err != nil {
 		return err
@@ -42,7 +45,9 @@ func (r *Runtime) QueueCallback(queue, callback Value, args ...Value) error {
 }
 
 // CallbacksQueued reports whether queue holds a call.
-func (r *Runtime) CallbacksQueued(queue Value) bool { return r.vm.CallbacksQueued(r.own(queue)) }
+func (r *Runtime) CallbacksQueued(queue Value) bool {
+	return r.faultErr == nil && r.vm.CallbacksQueued(r.own(queue))
+}
 
 // RunCallbacks makes the calls queue holds, in order, the ones they queue included, each under the
 // continuation-preserved data it was queued under, and leaves queue empty. A call that throws leaves
@@ -77,12 +82,20 @@ func (r *Runtime) RunCallbacksObserved(queue Value, sites []FrameSite, enter fun
 
 // CallbackCount is the number of calls queue holds: the ones queued and not yet made, and during a
 // run the ones it made and has not yet removed, which it removes when it ends.
-func (r *Runtime) CallbackCount(queue Value) int { return r.vm.CallbackCount(r.own(queue)) }
+func (r *Runtime) CallbackCount(queue Value) int {
+	if r.faultErr != nil {
+		return 0
+	}
+	return r.vm.CallbackCount(r.own(queue))
+}
 
 // CallbackAt is queue's call i, counted as CallbackCount counts: its callback, its arguments
 // (undefined for none, else an array of them) and the continuation-preserved data it was queued
 // under; undefined for all three past the last call.
 func (r *Runtime) CallbackAt(queue Value, i int) (callback, args, data Value, err error) {
+	if r.faultErr != nil {
+		return Value{}, Value{}, Value{}, r.faultErr
+	}
 	q, err := r.raw(queue)
 	if err != nil {
 		return Value{}, Value{}, Value{}, err
@@ -103,6 +116,9 @@ func (r *Runtime) CallbackAt(queue Value, i int) (callback, args, data Value, er
 // data current now; its result goes nowhere, and what it throws goes to SetJobErrorHandler's
 // handler.
 func (r *Runtime) QueueJob(callback Value) error {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
 	f, err := r.raw(callback)
 	if err != nil {
 		return err
@@ -114,6 +130,9 @@ func (r *Runtime) QueueJob(callback Value) error {
 // QueueJobWith is QueueJob of a job that calls callback with arg, V8's EnqueueMicrotask of a callback
 // with its data: one host function serves every job, each with its own data.
 func (r *Runtime) QueueJobWith(callback, arg Value) error {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
 	f, err := r.raw(callback)
 	if err != nil {
 		return err

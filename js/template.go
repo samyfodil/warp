@@ -70,6 +70,9 @@ func (r *Runtime) NewFunctionTemplate(name string, length int, fn Func) (*Functi
 // New makes a function of t carrying data, an object, or none when data is undefined.
 func (t *FunctionTemplate) New(data Value) (Value, error) {
 	r := t.r
+	if r.faultErr != nil {
+		return Value{}, r.faultErr
+	}
 	d, err := r.raw(data)
 	if err != nil {
 		return Value{}, err

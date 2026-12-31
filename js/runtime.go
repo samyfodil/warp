@@ -144,7 +144,7 @@ type Runtime struct {
 	interrupts     atomic.Uint64 // Interrupt calls; interruptsSeen is their count as of the last outermost call's end
 	interruptsSeen uint64
 
-	faultErr  *EngineError      // set once native code faulted: the Runtime refuses all further work
+	faultErr  *EngineError      // set once native code faulted, or by Close: the Runtime refuses all further work
 	faultOn   bool              // panic-on-fault is armed by the outermost call in progress
 	faultPrev bool              // the goroutine's setting before it was armed
 	outer     jsruntime.GoEntry // what the outermost call in progress found (armFault)
@@ -574,7 +574,8 @@ func NativeSupported() bool {
 // was not given.
 func (r *Runtime) Native() bool { return r.native && NativeSupported() }
 
-// Close releases what the VM holds, its arena's memory included. The Runtime must not be used afterwards.
+// Close releases what the VM holds, its arena's memory included. Every later call on the Runtime, or on
+// a Value it made, returns ErrClosed without running.
 func (r *Runtime) Close() {
 	if !r.closed {
 		r.closed = true
@@ -583,6 +584,7 @@ func (r *Runtime) Close() {
 		}
 		r.vm.Close()
 		r.FlushCompileCache()
+		r.faultErr = &EngineError{ErrClosed}
 	}
 }
 
@@ -1453,6 +1455,10 @@ func (r *Runtime) limitErr(err error) error {
 // later call returns the same error without running. A method with no error result returns its
 // zero or "no" answer instead. Close still releases it.
 var ErrFault = errors.New("memory fault in native code")
+
+// ErrClosed matches the error of every call made on a Runtime after Close, through it or through a
+// Value it made. A method with no error result returns its zero or "no" answer instead.
+var ErrClosed = errors.New("the Runtime is closed")
 
 // armFault turns panic-on-fault on for the outermost call, so a fault in native code unwinds as a
 // panic endFault can recover instead of killing the process. It reports whether this call armed it.
