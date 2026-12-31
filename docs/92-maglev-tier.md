@@ -225,14 +225,15 @@ base-class function (its body inlined, `this` the new object; a derived construc
 initializers outside the body and a return of another value stay generic), is born inline
 (`OpNewObject`, `OpNewInstance`): a bump in the allocation buffer of the direct capacity the
 baseline kernels would take. The properties the code then adds are `OpAppendProp`, at the direct
-entry and shape the birth site decided (16 sites a function, 16 appends a site, capacity 16; a name
-that reads as an index, `__proto__`, `length` and a few `r` names stay generic). A store into an
-object born since the last safe point needs no write barrier.
+entry and shape the birth site decided (16 sites a function, 16 appends a site, capacity 16; an
+array index and `__proto__` stay generic). A store into an object born since the last safe point
+needs no write barrier.
 
 What a birth assumes is in a cache cell per site (`value.BirthSize`): the chain epoch, the
 constructor, its "prototype" and the shape each append gives. The code compares the epoch, the
-constructor and its "prototype"; a [[Set]] name must be on no object of the prototype chain, which
-the fill marks `ObjAppendProto`. Anything else, and a full allocation buffer, is a birth exit
+constructor and its "prototype"; a [[Set]] name must be on no object of the prototype chain (nor
+`length` with an array or a String there, whose `length` is no entry), which the fill marks
+`ObjAppendProto`. Anything else, and a full allocation buffer, is a birth exit
 (`baseline.Birth`): the registers go to a pinned spill cell the collector marks, Go collects if due,
 refills the cache and births the object, and the code resumes. The collection may have tenured an
 object born earlier that the code still appends to, so the exit remembers the frame's and the spill

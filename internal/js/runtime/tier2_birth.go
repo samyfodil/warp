@@ -186,8 +186,9 @@ func (vm *VM) birth(b *baseline.Birth, m *module, spill mem.Ref) uint32 {
 }
 
 // absentOnChain reports whether no object on the prototype chain from proto has any of keys, or
-// answers a lookup other than from its entries (chainFill's rule), and then marks each link
-// value.ObjAppendProto: a new entry or prototype on one bumps the chain epoch.
+// answers a lookup other than from its entries (chainFill's rule, and an array's or a String's
+// "length", which is no entry), and then marks each link value.ObjAppendProto: a new entry or
+// prototype on one bumps the chain epoch.
 func (vm *VM) absentOnChain(proto uint32, keys []uint32) bool {
 	if vm.anyDeferredNs {
 		return false
@@ -198,7 +199,11 @@ func (vm *VM) absentOnChain(proto uint32, keys []uint32) bool {
 		}
 		if in := vm.objInternal(o); in != 0 {
 			switch vm.mem.Cell(mem.Ref(in)).Tag {
-			case value.TagFuncCell, value.TagElements, value.TagArrayDict, value.TagPrimitive:
+			case value.TagFuncCell:
+			case value.TagElements, value.TagArrayDict, value.TagPrimitive:
+				if slices.Contains(keys, vm.lengthKeyRef()) {
+					return false
+				}
 			default:
 				return false
 			}

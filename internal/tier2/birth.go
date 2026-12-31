@@ -3,6 +3,7 @@ package tier2
 import (
 	"maps"
 	"slices"
+	"strconv"
 	"sync/atomic"
 
 	"github.com/samyfodil/warp/internal/liveness"
@@ -104,14 +105,15 @@ func (fr *frame) newLiteral(ip int, a, b uint16) bool {
 	return true
 }
 
-// appendable reports whether a property named name may be appended with no more than its entry and
-// shape written: no index, "length" nor "return", which the runtime watches the appends of, nor
-// "__proto__".
+// appendable reports whether a property named name may be appended to an object born inline with no
+// more than its entry and shape written: not an array index, whose append the runtime marks on the
+// object (value.ObjHasIndexedEntry), nor "__proto__", which a literal and %Object.prototype% give
+// another meaning. The other names whose appends the runtime watches ("length", "return") it watches
+// on prototypes, typed arrays and watched objects only, which a plain object born inline is not.
 func appendable(name string) bool {
-	if name == "" || name[0] == '-' || name[0] >= '0' && name[0] <= '9' {
-		return false
-	}
-	return name != "length" && name != "__proto__" && (len(name) != 6 || name[0] != 'r')
+	n, err := strconv.ParseUint(name, 10, 32)
+	index := err == nil && n <= uint64(value.MaxArrayIndex) && strconv.FormatUint(n, 10) == name
+	return !index && name != "__proto__"
 }
 
 // appendProp builds write ip of name constant key of register val into obj, an object born since the

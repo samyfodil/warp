@@ -86,6 +86,13 @@ var tier2BirthCases = []struct {
 		let t = 0, ok = true; for (let i = 0; i < 3000; i++) { const {f, b, d} = mk(i); t += f.i + b.i + d.i;
 			ok = ok && f.own && b.nt === "B" && d.nt === "D" && Object.getPrototypeOf(f) === F.prototype && Object.getPrototypeOf(d) === D.prototype; }
 		return [t, ok].join(); })()`, false, false},
+	{"lengthProto", `(function(){ function S(i){ this.length = i; this.k = i; } S.prototype = Object.create(new String("ab"));
+		function A(i){ this.length = i; this.k = i; } A.prototype = Object.create(Object.freeze([1, 2, 3]));
+		function W(i){ this.length = i; this.k = i; } W.prototype = Object.create([]);
+		class K { constructor(i){ this.length = i; } } Object.setPrototypeOf(K.prototype, new String("abc"));
+		function mk(i){ let k = "new"; try { new K(i); } catch (e) { k = e.constructor.name; } return [new S(i), new A(i), new W(i), k]; }
+		let t = 0, keys = ""; for (let i = 0; i < 3000; i++) { const [s, a, w, k] = mk(i); t += s.length + a.length + w.length + s.k; if (i === 2999) keys = [Object.keys(s), Object.keys(a), Object.keys(w), k].join("/"); }
+		return [t, keys].join(); })()`, false, false},
 	{"throwing", `(function(){ function P(a){ this.a = a; if (a % 1000 === 999) throw new Error("at " + a); this.b = a; }
 		function mk(a){ return new P(a); }
 		let t = 0, e = []; for (let i = 0; i < 3000; i++) { try { t += mk(i).b; } catch (x) { e.push(x.message); } }
@@ -165,6 +172,30 @@ func TestTier2Birth(t *testing.T) {
 				t.Errorf("%d births exited to Go: the cache does not hold (%+v)", st.Births, st)
 			}
 		})
+	}
+}
+
+// The names an object born inline takes by appends inline are any but array indices and
+// "__proto__": "length", "return" and other names the runtime watches on prototypes and exotic
+// objects only are appended inline too, and the objects are what the bytecode tier makes.
+//
+// Ablate: have tier2's appendable refuse 6-letter names starting with 'r' and "length": no append
+// is compiled inline.
+func TestTier2BirthAppendNames(t *testing.T) {
+	const src = `(function(){ function mk(i){ const o = {}; o.result = i; o.render = i + 1; o.return = i + 2; o.length = 3; o.remove = "r"; return o; }
+		function P(i){ this.resize = i; this.length = i * 2; }
+		function mkP(i){ return new P(i); }
+		function mkN(i){ return {"01": i, 1: i, x: i}; }
+		let t = 0, last; for (let i = 0; i < 3000; i++) { const o = mk(i), p = mkP(i), n = mkN(i); t += o.result + o.render + o.return + o.length + p.resize + p.length + n["01"] + n[1] + n.x; last = o; }
+		return [t, Object.keys(last), JSON.stringify(mkP(4)), Array.from(mk(1)).length, Object.keys(mkN(2))].join(); })()`
+	want, _ := runStringTiers(t, src)
+	before := hot.InlineAppendsForTest()
+	got, st := runBirth(t, src, birthLeg{})
+	if got != want {
+		t.Fatalf("tier 2 = %q, bytecode = %q (%+v)", got, want, st)
+	}
+	if n := hot.InlineAppendsForTest() - before; n < 7 {
+		t.Errorf("%d appends compiled inline, want at least mk's 5 and P's 2 (%+v)", n, st)
 	}
 }
 
