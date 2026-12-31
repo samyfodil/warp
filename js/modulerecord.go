@@ -264,6 +264,9 @@ func (m *Module) IsGraphAsync() bool { return m.r.vm.IsModuleRecordAsync(m.mid) 
 
 // SetExport sets a synthetic module's export name to v.
 func (m *Module) SetExport(name string, v Value) error {
+	if m.r.faultErr != nil {
+		return m.r.faultErr
+	}
 	local, ok := m.locals[name]
 	if !ok {
 		return fmt.Errorf("synthetic module %s does not export %q", m.url, name)
