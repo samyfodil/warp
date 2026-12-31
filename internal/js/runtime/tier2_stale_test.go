@@ -128,3 +128,37 @@ globalThis.run = function () {
 		}
 	}
 }
+
+// TestTier2CellsReleased: a collected realm's functions give back the cells the second tier pinned for
+// them, their deopt counts and the copies of their feedback cells.
+//
+// Ablate: drop the snaps or the deopts release from releaseFnCode, and each dropped realm stays.
+func TestTier2CellsReleased(t *testing.T) {
+	defer SetTier2ForTest("b", 2)()
+	defer SetTier2HotForTest(8)()
+	var src strings.Builder
+	src.WriteString("function f(o) { return 0")
+	for k := range 200 {
+		fmt.Fprintf(&src, " + o.p%d", k)
+	}
+	src.WriteString("; } for (var i = 0; i < 40; i++) f({p0: i});")
+	v := newRealmTestVM(t, []Option{WithNative()}, nil)
+	round := func() {
+		for range 20 {
+			newTestRealm(t, v, "", src.String())
+		}
+		fullCollection(v)
+	}
+	round()
+	if st, _ := v.Tier2Stats(); st.Installed < 20 {
+		t.Fatalf("no tier-2 code: %+v", st)
+	}
+	base := v.HeapUsed()
+	for range 3 {
+		round()
+	}
+	// Unreleased, the 60 realms keep over 2 MB.
+	if grew := int(v.HeapUsed()) - int(base); grew > 256<<10 {
+		t.Fatalf("the heap grew %d KB over 60 dropped realms", grew>>10)
+	}
+}

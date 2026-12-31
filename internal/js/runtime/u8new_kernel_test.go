@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/mem"
 )
 
 // TestUint8ArrayNewKernel: new Uint8Array(buffer[, byteOffset[, length]]) born in machine code
@@ -16,7 +17,8 @@ import (
 // are not plain indexes, a detached, a resizable and a shared buffer, a subclass, and views that
 // outlive their loop through collections. The `want` is what node v26.0.0 prints; constructs bounds
 // the constructs a case hands off (views': its ArrayBuffers; -1: it constructs what the kernel does
-// not throughout).
+// not throughout). Each collection adds up to three: the one that finds it due, and before it the one
+// at the end of a swept block and the one just short of the trigger.
 func TestUint8ArrayNewKernel(t *testing.T) {
 	for _, c := range []struct {
 		name, src, want string
@@ -51,20 +53,32 @@ func TestUint8ArrayNewKernel(t *testing.T) {
 			if got := runToOut(t, c.src, false); got != c.want {
 				t.Fatalf("bytecode %q\nnode %q", got, c.want)
 			}
-			n := 0
-			ZZBaselineStepHook = func(op bytecode.Op) {
-				if op == bytecode.OpConstruct {
-					n++
-				}
-			}
-			got := runToOut(t, c.src, true)
-			ZZBaselineStepHook = nil
+			got, n, gcs := runCounted(t, c.src, bytecode.OpConstruct)
 			if got != c.want {
 				t.Fatalf("native %q\nnode %q", got, c.want)
 			}
-			if c.constructs >= 0 && n > c.constructs && boundsHold() {
-				t.Fatalf("%d constructs handed off, want at most %d", n, c.constructs)
+			if c.constructs >= 0 && n > c.constructs+3*gcs && boundsHold() {
+				t.Fatalf("%d constructs handed off in %d collections, want at most %d", n, gcs, c.constructs+3*gcs)
 			}
 		})
 	}
+}
+
+// runCounted is runToOut on machine code, with the instructions of op handed to Go and the collections.
+func runCounted(t *testing.T, src string, op bytecode.Op) (out string, handoffs, collections int) {
+	t.Helper()
+	v := New(mem.New(1<<24, 1<<18), boolOpt(true)...)
+	v.SetGCObserver(func(start bool, _ GCType) {
+		if start {
+			collections++
+		}
+	})
+	ZZBaselineStepHook = func(o bytecode.Op) {
+		if o == op {
+			handoffs++
+		}
+	}
+	defer func() { ZZBaselineStepHook = nil }()
+	out = runOutOn(t, v, src)
+	return out, handoffs, collections
 }

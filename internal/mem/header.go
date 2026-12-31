@@ -617,23 +617,38 @@ func (m *Memory) bufferEnd() uintptr {
 // as the ceiling it walked every byte of a large reclaimed buffer between collections, writing cold
 // lines all the way: the young pacing (finishSweep) never applied to native code. The ceiling is
 // therefore the address at which liveHeap reaches gcNextAt. The bump that crosses it misses into the
-// allocation service, whose exit collects, and the next buffer is the memory just reclaimed.
+// allocation service, whose exit collects, and the next buffer is the memory just reclaimed. Past the
+// trigger, which Go's own allocations cross too (a builtin's, a kernel's Room), a memory without cell
+// prefixes publishes its cursor, so the next inline allocation misses.
 //
 // Only the inline allocators read HdrHeapLimit; Go's alloc bounds itself by labEnd and len(mem).
 func (m *Memory) publishLimit(bufEnd uintptr) {
 	m.syncFree()
 	lim := bufEnd
-	if pacedLimit && !m.gcStress {
+	if pacedLimit && !m.gcStress && !m.unpaced {
 		// liveHeap() == gcNextAt solved for heapNext (see liveHeap's two states).
 		t := m.gcNextAt + m.heapBase + m.freeBytes
 		if end := m.labEnd(); end != 0 {
 			t = t + end - m.top // end < top: the interior buffer's remainder is not live
 		}
-		if t > m.heapNext() && t < lim {
+		switch {
+		case m.prefix == 0 && m.heldHeap() >= m.gcNextAt:
+			lim = m.heapNext()
+		case t > m.heapNext() && t < lim:
 			lim = t &^ 7
 		}
 	}
 	m.setHeapLimit(lim)
+}
+
+// DeferPacing lifts the inline allocators' ceiling to the buffer's end: the heap is under pressure at
+// a safe point that cannot collect, and every inline allocation would miss into Go until one can. The
+// next collection's trigger paces them again.
+func (m *Memory) DeferPacing() {
+	if m.prefix == 0 && !m.unpaced {
+		m.unpaced = true
+		m.publishLimit(m.bufferEnd())
+	}
 }
 
 // inlineLimit is the ceiling the memory's inline allocators read.

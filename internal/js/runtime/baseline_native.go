@@ -259,6 +259,15 @@ func (vm *VM) releaseFnCode(idx int) {
 			vm.mem.Unpin(c)
 			delete(t.cells, idx)
 		}
+		for _, c := range t.snaps[idx] {
+			vm.heap.UnregisterShapeRefs(uint32(c))
+			vm.mem.Unpin(c)
+		}
+		delete(t.snaps, idx)
+		if c, ok := t.deopts[idx]; ok {
+			vm.mem.Unpin(c)
+			delete(t.deopts, idx)
+		}
 		delete(t.returns, idx)
 		delete(t.links, idx)
 		delete(t.exits, idx)
