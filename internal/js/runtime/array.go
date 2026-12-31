@@ -923,22 +923,8 @@ func (vm *VM) arraySetInherited(objRef, idx uint32, v value.Value) (handled, ok 
 			}
 			return false, false, nil
 		}
-		if elems := vm.arrayElements(p); elems != 0 &&
-			idx < vm.readU32(elems, value.ElemLengthOff) && idx < vm.readU32(elems, value.ElemCapOff) {
-			if s := vm.rawSlot(elems, idx); !s.IsMissing() {
-				if s.IsElemDesc() && vm.readU32(s.Ref(), value.ElemDescFlagsOff)&value.PropWritable == 0 {
-					return true, false, nil
-				}
-				return false, false, nil
-			}
-		}
-		if dict := vm.arrayDict(p); dict != 0 {
-			if _, flags, found := vm.dictGet(dict, idx); found {
-				if flags&value.PropWritable == 0 {
-					return true, false, nil
-				}
-				return false, false, nil
-			}
+		if writable, found := vm.exoticDataProp(p, key); found {
+			return !writable, false, nil
 		}
 		if eCell, eOff, flags, found := vm.ownEntry(p, key); found {
 			if flags&value.PropAccessor != 0 {
