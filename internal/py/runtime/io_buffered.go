@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"bytes"
+	"strings"
 	"syscall"
 
 	"github.com/samyfodil/warp/internal/mem"
@@ -24,6 +25,7 @@ const (
 	bfDetached        // 1 after detach()
 	bfReader          // BufferedRWPair's BufferedReader
 	bfWriter          // BufferedRWPair's BufferedWriter
+	bfLock            // the buffer lock, an RLock record
 )
 
 var bufferedClasses = []string{"BufferedReader", "BufferedWriter", "BufferedRandom"}
@@ -45,6 +47,35 @@ func (r *Runtime) bufState(self Value, method string) (mem.Ref, int, error) {
 
 func (r *Runtime) bufRaw(st mem.Ref) Value { return r.ioField(st, bfRaw) }
 
+// bufEnter is ENTER_BUFFERED: it takes self's buffer lock, which the caller releases with
+// lockRelease. The thread that holds it gets RuntimeError, any other waits, running no signal
+// handler meanwhile. A wait at shutdown gives up after a second, as the holder may never run again.
+func (r *Runtime) bufEnter(self Value, st mem.Ref) (Value, error) {
+	l := r.ioField(st, bfLock)
+	if r.intField(mem.Ref(l.Payload), 0) == r.cur.ident {
+		s, err := r.toRepr(self)
+		if err != nil {
+			return Value{}, err
+		}
+		return Value{}, raise("RuntimeError", "reentrant call inside %s", s)
+	}
+	timeout := -1.0
+	if r.finalizing {
+		timeout = 1
+	}
+	t := r.cur
+	t.holdSignals = true
+	ok, err := r.lockAcquire(l, true, timeout)
+	t.holdSignals = false
+	if err == nil && !ok {
+		var s string
+		if s, err = r.toRepr(self); err == nil {
+			err = raise("RuntimeError", "could not acquire lock for %s at interpreter shutdown, possibly due to daemon threads", s)
+		}
+	}
+	return l, err
+}
+
 // bufReadAvail is the read buffer's unread bytes.
 func (r *Runtime) bufReadAvail(st mem.Ref) []byte {
 	buf := r.ioField(st, bfRead)
@@ -57,6 +88,16 @@ func (r *Runtime) bufReadAvail(st mem.Ref) []byte {
 		return nil
 	}
 	return []byte(s[pos:])
+}
+
+// bufUnread views the read buffer's unread bytes in the arena, valid until the next allocation.
+func (r *Runtime) bufUnread(st mem.Ref) string {
+	buf := r.ioField(st, bfRead)
+	if buf.Kind != model.KBytes {
+		return ""
+	}
+	s := r.m.ViewString(mem.Ref(buf.Payload))
+	return s[min(r.ioInt(st, bfReadPos), len(s)):]
 }
 
 // bufSetRead replaces the read buffer.
@@ -392,6 +433,29 @@ func (r *Runtime) bufReadline(st mem.Ref, limit int) (Value, error) {
 	return r.newBytes(string(out))
 }
 
+// bufLine is _buffered_readline: a line, or limit bytes, that the buffer already holds is taken
+// without the lock.
+func (r *Runtime) bufLine(self Value, st mem.Ref, kind, limit int) (Value, error) {
+	have := r.bufUnread(st)
+	n := len(have)
+	if limit >= 0 {
+		n = min(n, limit)
+	}
+	if n != limit && strings.IndexByte(have[:n], '\n') < 0 {
+		l, err := r.bufEnter(self, st)
+		if err != nil {
+			return Value{}, err
+		}
+		defer r.lockRelease(l)
+		if kind == ioBufRandom {
+			if err := r.bufFlush(st); err != nil {
+				return Value{}, err
+			}
+		}
+	}
+	return r.bufReadline(st, limit)
+}
+
 // bufUndoReadAhead moves the raw stream back over the unread buffered bytes before a write or a
 // seek, as BufferedRandom does.
 func (r *Runtime) bufUndoReadAhead(st mem.Ref) error {
@@ -414,7 +478,7 @@ func lazyInit27() {
 			if len(args) == 0 {
 				return Value{}, raise("TypeError", "%s.__new__(): not enough arguments", cls)
 			}
-			return r.ioNew(args[0], kind, None, rawInt(ioDefaultBufferSize), None, rawInt(0), None, rawInt(0), rawInt(0), None, None)
+			return r.ioNew(args[0], kind, None, rawInt(ioDefaultBufferSize), None, rawInt(0), None, rawInt(0), rawInt(0), None, None, None)
 		})
 		ioKw(cls, "__init__", func(r *Runtime, args []Value, kwn []string, kwv []Value) (Value, error) {
 			vals := []Value{{}, Int(ioDefaultBufferSize)}
@@ -471,6 +535,11 @@ func lazyInit27() {
 				return Value{}, err
 			}
 			r.ioSetField(st, bfWrite, wb)
+			lock, err := r.newLock(model.RecRLock)
+			if err != nil {
+				return Value{}, err
+			}
+			r.ioSetField(st, bfLock, lock)
 			r.ioSetInt(st, bfOK, 1)
 			return None, nil
 		})
@@ -498,10 +567,16 @@ func lazyInit27() {
 			} else if closed {
 				return Value{}, raise("ValueError", "flush of closed file")
 			}
-			if r.bufCanWrite(kind) {
-				if err := r.bufFlush(st); err != nil {
-					return Value{}, err
-				}
+			if !r.bufCanWrite(kind) {
+				return None, nil
+			}
+			l, err := r.bufEnter(args[0], st)
+			if err != nil {
+				return Value{}, err
+			}
+			defer r.lockRelease(l)
+			if err := r.bufFlush(st); err != nil {
+				return Value{}, err
 			}
 			if kind == ioBufRandom {
 				if err := r.bufUndoReadAhead(st); err != nil {
@@ -516,18 +591,32 @@ func lazyInit27() {
 			if err != nil {
 				return Value{}, err
 			}
-			if closed, err := r.bufClosed(st); err != nil || closed {
-				return None, err
+			l, err := r.bufEnter(self, st)
+			if err != nil {
+				return Value{}, err
 			}
-			if fin, err := r.getAttr(self, "_finalizing"); err == nil {
-				if t, _ := r.truth(fin); t {
-					if _, err := r.callMethod(r.bufRaw(st), "_dealloc_warn", self); err != nil && !r.errIs(err, "AttributeError") {
-						r.unraisable(self, err)
+			closed, err := r.bufClosed(st)
+			if err == nil && !closed {
+				if fin, err := r.getAttr(self, "_finalizing"); err == nil {
+					if t, _ := r.truth(fin); t {
+						if _, err := r.callMethod(r.bufRaw(st), "_dealloc_warn", self); err != nil && !r.errIs(err, "AttributeError") {
+							r.unraisable(self, err)
+						}
 					}
 				}
 			}
+			r.lockRelease(l)
+			if err != nil || closed {
+				return None, err
+			}
+			// flush takes the lock itself.
 			_, ferr := r.callMethod(self, "flush")
 			pe := r.fly(ferr)
+			if l, err = r.bufEnter(self, st); err != nil {
+				r.landed(pe)
+				return Value{}, err
+			}
+			defer r.lockRelease(l)
 			_, cerr := r.callMethod(r.bufRaw(st), "close")
 			r.bufSetRead(st, nil)
 			if ferr != nil && cerr != nil {
@@ -597,6 +686,11 @@ func lazyInit27() {
 			if err := r.checkBool(r.bufRaw(st), "seekable", "File or stream is not seekable."); err != nil {
 				return Value{}, err
 			}
+			l, err := r.bufEnter(args[0], st)
+			if err != nil {
+				return Value{}, err
+			}
+			defer r.lockRelease(l)
 			if r.bufCanWrite(kind) {
 				if err := r.bufFlush(st); err != nil {
 					return Value{}, err
@@ -654,11 +748,11 @@ func lazyInit27() {
 			if len(args) == 2 {
 				pos = args[1]
 			}
-			if pos.Kind == model.KNone {
-				if pos, err = r.callMethod(args[0], "tell"); err != nil {
-					return Value{}, err
-				}
+			l, err := r.bufEnter(args[0], st)
+			if err != nil {
+				return Value{}, err
 			}
+			defer r.lockRelease(l)
 			if err := r.bufFlush(st); err != nil {
 				return Value{}, err
 			}
@@ -731,9 +825,17 @@ func lazyInit27() {
 				if err := r.checkBufClosed(st, "read of closed file"); err != nil {
 					return Value{}, err
 				}
-				if kind == ioBufRandom {
-					if err := r.bufFlush(st); err != nil {
+				// As in CPython, a read the buffer can answer takes no lock.
+				if n < 0 || n > len(r.bufUnread(st)) {
+					l, err := r.bufEnter(args[0], st)
+					if err != nil {
 						return Value{}, err
+					}
+					defer r.lockRelease(l)
+					if kind == ioBufRandom {
+						if err := r.bufFlush(st); err != nil {
+							return Value{}, err
+						}
 					}
 				}
 				return r.bufReadN(st, n)
@@ -753,6 +855,11 @@ func lazyInit27() {
 				if err := r.checkBufClosed(st, "peek of closed file"); err != nil {
 					return Value{}, err
 				}
+				l, err := r.bufEnter(args[0], st)
+				if err != nil {
+					return Value{}, err
+				}
+				defer r.lockRelease(l)
 				if kind == ioBufRandom {
 					if err := r.bufFlush(st); err != nil {
 						return Value{}, err
@@ -779,16 +886,23 @@ func lazyInit27() {
 				if err := r.checkBufClosed(st, "read of closed file"); err != nil {
 					return Value{}, err
 				}
-				if kind == ioBufRandom {
-					if err := r.bufFlush(st); err != nil {
-						return Value{}, err
-					}
-				}
 				if n < 0 {
 					n = r.ioInt(st, bfSize)
 				}
 				if n == 0 {
 					return r.newBytes("")
+				}
+				if r.bufUnread(st) == "" {
+					l, err := r.bufEnter(args[0], st)
+					if err != nil {
+						return Value{}, err
+					}
+					defer r.lockRelease(l)
+					if kind == ioBufRandom {
+						if err := r.bufFlush(st); err != nil {
+							return Value{}, err
+						}
+					}
 				}
 				if have := r.bufReadAvail(st); len(have) > 0 {
 					k := min(n, len(have))
@@ -817,14 +931,21 @@ func lazyInit27() {
 					if err := r.checkBufClosed(st, "readinto of closed file"); err != nil {
 						return Value{}, err
 					}
-					if kind == ioBufRandom {
-						if err := r.bufFlush(st); err != nil {
-							return Value{}, err
-						}
-					}
 					want, err := r.length(args[1])
 					if err != nil {
 						return Value{}, err
+					}
+					if n := len(r.bufUnread(st)); n == 0 || n < want {
+						l, err := r.bufEnter(args[0], st)
+						if err != nil {
+							return Value{}, err
+						}
+						defer r.lockRelease(l)
+						if kind == ioBufRandom {
+							if err := r.bufFlush(st); err != nil {
+								return Value{}, err
+							}
+						}
 					}
 					var got []byte
 					for len(got) < want {
@@ -878,22 +999,17 @@ func lazyInit27() {
 				if err := r.checkBufClosed(st, "readline of closed file"); err != nil {
 					return Value{}, err
 				}
-				if kind == ioBufRandom {
-					if err := r.bufFlush(st); err != nil {
-						return Value{}, err
-					}
-				}
-				return r.bufReadline(st, limit)
+				return r.bufLine(args[0], st, kind, limit)
 			})
 			ioDef(cls, "__next__", func(r *Runtime, args []Value) (Value, error) {
-				st, _, err := r.bufState(args[0], "__next__")
+				st, kind, err := r.bufState(args[0], "__next__")
 				if err != nil {
 					return Value{}, err
 				}
 				if err := r.checkBufClosed(st, "readline of closed file"); err != nil {
 					return Value{}, err
 				}
-				line, err := r.bufReadline(st, -1)
+				line, err := r.bufLine(args[0], st, kind, -1)
 				if err != nil {
 					return Value{}, err
 				}
@@ -919,6 +1035,12 @@ func lazyInit27() {
 				if err != nil {
 					return Value{}, err
 				}
+				l, err := r.bufEnter(args[0], st)
+				if err != nil {
+					return Value{}, err
+				}
+				defer r.lockRelease(l)
+				// Checked holding the lock: another thread may have closed the file meanwhile.
 				if closed, err := r.bufClosed(st); err != nil {
 					return Value{}, err
 				} else if closed {
@@ -939,7 +1061,7 @@ func lazyInit27() {
 		if len(args) == 0 {
 			return Value{}, raise("TypeError", "BufferedRWPair.__new__(): not enough arguments")
 		}
-		return r.ioNew(args[0], ioBufRWPair, None, rawInt(0), None, rawInt(0), None, rawInt(0), rawInt(0), None, None)
+		return r.ioNew(args[0], ioBufRWPair, None, rawInt(0), None, rawInt(0), None, rawInt(0), rawInt(0), None, None, None)
 	})
 	ioDef("BufferedRWPair", "__init__", func(r *Runtime, args []Value) (Value, error) {
 		if len(args) < 3 || len(args) > 4 {
