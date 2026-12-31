@@ -223,8 +223,8 @@ func (fr *frame) getLength(ip int, a, b, c uint16) bool {
 	}
 	recv := resolve(fr.use(b, ip))
 	if recv.Op == OpLoadConst {
-		if art := fr.fn.Art; art.Constants[recv.Aux].IsStringConst() {
-			fr.write(a, fr.constI32(utf16Len(art.Strings[art.Constants[recv.Aux].StringConstIndex()]), ip))
+		if s, ok := fr.poolString(recv.Aux); ok {
+			fr.write(a, fr.constI32(utf16Len(s), ip))
 			return true
 		}
 		return false
@@ -235,6 +235,25 @@ func (fr *frame) getLength(ip int, a, b, c uint16) bool {
 	}
 	fr.write(a, fr.guard(OpLoadLength, RepInt32, ip, recv))
 	return true
+}
+
+// poolString is the string of an OpLoadConst's pool entry at, past the 16-bit indexes too
+// (Artifact.WideConstBase); ok false for another constant.
+func (fr *frame) poolString(at int64) (string, bool) {
+	art := fr.fn.Art
+	var k value.Value
+	switch w := at - int64(art.WideConstBase()); {
+	case at < int64(len(art.Constants)):
+		k = art.Constants[at]
+	case w >= 0 && w < int64(len(art.WideConstants)):
+		k = art.WideConstants[w]
+	default:
+		return "", false
+	}
+	if !k.IsStringConst() || int(k.StringConstIndex()) >= len(art.Strings) {
+		return "", false
+	}
+	return art.Strings[k.StringConstIndex()], true
 }
 
 // heapValue reports whether tagged value v may hold a heap value a guard reads: no constant and no

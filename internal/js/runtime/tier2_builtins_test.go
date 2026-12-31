@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/samyfodil/warp/internal/hot"
@@ -130,6 +131,27 @@ func TestHotTierBuiltins(t *testing.T) {
 				t.Errorf("tier 2 under gc stress %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+// The length of a string constant past the pool's 16-bit indexes (LOADWIDECONST) folds as one in
+// it does: the compile neither panics nor declines.
+func TestHotTierWideConstLength(t *testing.T) {
+	defer noSplices()()
+	var b strings.Builder
+	b.WriteString(`(function(){ function pad(){ let x; `)
+	for i := range 70000 {
+		fmt.Fprintf(&b, `x = "c%d"; `, i)
+	}
+	b.WriteString(`return x }
+		function run(n){ let s = 0; for (let i = 0; i < n; i++) s += "a wide constant é".length + i; return s }
+		run(20); run(20); return run(400) })()`)
+	src := b.String()
+	bc, want := runStringTiers(t, src)
+	got, st := runHotRecorded(t, src, false, 0, 2, 100)
+	if bc != want || got != want || st.Panics != 0 || st.Installed == 0 {
+		t.Errorf("tier 2 %q, baseline %q, want %q (panics %d, installed %d, declines %v)", got, bc, want, st.Panics,
+			st.Installed, st.Declines)
 	}
 }
 
