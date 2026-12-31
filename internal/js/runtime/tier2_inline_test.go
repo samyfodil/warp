@@ -66,6 +66,10 @@ var hotInlineCases = []struct {
 		function run(f, xs){ let s = 0; for (let i = 0; i < xs.length; i++) s = s * 3 % 1000 + f(xs[i]); return s }
 		const xs = []; for (let i = 0; i < 400; i++) xs.push(i % 3 - 1); xs[350] = "5";
 		run(sign, xs.slice(0, 20)); run(sign, xs.slice(0, 20)); return run(sign, xs) })()`},
+	{name: "greater", exits: true, src: `(function(){ function sign(x){ if (x > 0) return 1; if (x >= 0) return 0; return -1 }
+		function run(f, xs){ let s = 0; for (let i = 0; i < xs.length; i++) s = s * 3 % 1000 + f(xs[i]); return s }
+		const xs = []; for (let i = 0; i < 400; i++) xs.push(i % 3 - 1); xs[350] = "5";
+		run(sign, xs.slice(0, 20)); run(sign, xs.slice(0, 20)); return run(sign, xs) })()`},
 	{name: "throw", exits: true, src: `(function(){ function f(o){ return o.a.b }
 		function run(f, xs){ let s = 0; for (let i = 0; i < xs.length; i++) s += f(xs[i]); return s }
 		const xs = []; for (let i = 0; i < 400; i++) xs.push({ a: { b: i } }); xs[350] = { a: undefined };

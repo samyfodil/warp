@@ -998,6 +998,7 @@ func (vm *VM) installMath() error {
 		value.MathFloorID: "floor", value.MathCeilID: "ceil", value.MathTruncID: "trunc",
 		value.MathAbsID: "abs", value.MathSqrtID: "sqrt",
 		value.MathMaxID: "max", value.MathMinID: "min", value.MathRoundID: "round",
+		value.MathImulID: "imul", value.MathPowID: "pow",
 	}
 	for id, name := range mathNames {
 		mv, gerr := vm.getMember(mathObj.Ref(), name)

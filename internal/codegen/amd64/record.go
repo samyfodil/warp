@@ -14,7 +14,8 @@ import (
 // entry's fields past a cell header from there).
 // Callee, for a CALL, is the ref of the site's u32 callee word (CalleeMegamorphic past one callee).
 // Kinds, for an instruction of two operands B and C, is the ref of two u32 kind masks (KindNotInt32).
-// Recv, for a GETPROP, is the ref of a u32 word of what its receivers were (RecvPlain, RecvOther).
+// Recv, for a GETPROP, is the ref of a u32 word of what its receivers were (RecvPlain, RecvOther);
+// for a GETINDEX or SETINDEX, RecvDense and RecvOther.
 type Site struct{ IC, Callee, Kinds, Recv uint32 }
 
 // The bits of a GETPROP site's receiver word (Site.Recv): it read a plain object (an object cell with
@@ -22,6 +23,7 @@ type Site struct{ IC, Callee, Kinds, Recv uint32 }
 const (
 	RecvPlain = 1 << iota
 	RecvOther
+	RecvDense
 )
 
 // RecordEvery is how often a call or kind site records: one run in RecordEvery, the first included,
@@ -45,7 +47,14 @@ func (b *TemplateBuf) SiteTemplate(op bytecode.Op, x, y, z, w, numRegs uint16, u
 		t.recordKinds(y, z, s.Kinds)
 	}
 	if s.Recv != 0 {
-		t.recordRecv(y, s.Recv)
+		switch op {
+		case bytecode.OpGetIndex:
+			t.recordElem(y, s.Recv)
+		case bytecode.OpSetIndex:
+			t.recordElem(x, s.Recv)
+		default:
+			t.recordRecv(y, s.Recv)
+		}
 	}
 	return t.emit(op, x, y, z, w, numRegs, u)
 }
@@ -177,6 +186,30 @@ func (t *tmpl) recordRecv(b uint16, fb uint32) {
 	t.a.emit(0x41, 0xB9, RecvPlain, 0, 0, 0) // mov r9d, RecvPlain
 	t.a.patchRel32At(other, len(t.a.buf))
 	t.a.patchRel32At(exotic, len(t.a.buf))
+	t.a.emit(0x44, 0x09, 0x8E) // or [rsi+fb], r9d
+	t.a.u32(fb)
+}
+
+// recordElem ors into the u32 word at ref fb whether the receiver in slot b of an element access is
+// a dense array (RecvDense) or not.
+func (t *tmpl) recordElem(b uint16, fb uint32) {
+	t.a.emit(0x41, 0xB9, RecvOther, 0, 0, 0) // mov r9d, RecvOther
+	t.a.emit(0x48, 0x83, 0xBF)               // cmp qword [rdi+b kind], KindObject
+	t.a.u32(slot(b))
+	t.a.emit(value.KindObject)
+	other := t.a.jLongCond(0x85)
+	t.a.emit(0x8B, 0x87) // mov eax, [rdi+b payload]
+	t.a.u32(slot(b) + payloadOff)
+	t.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+internal]
+	t.a.u32(mem.CellHeaderSize + value.ObjInternalOff)
+	t.a.emit(0x85, 0xC0) // test eax, eax
+	plain := t.a.jLongCond(0x84)
+	t.a.emit(0x80, 0x3C, 0x06, value.TagElements) // cmp byte [rsi+rax], TagElements
+	exotic := t.a.jLongCond(0x85)
+	t.a.emit(0x41, 0xB9, RecvDense, 0, 0, 0) // mov r9d, RecvDense
+	for _, j := range []int{other, plain, exotic} {
+		t.a.patchRel32At(j, len(t.a.buf))
+	}
 	t.a.emit(0x44, 0x09, 0x8E) // or [rsi+fb], r9d
 	t.a.u32(fb)
 }

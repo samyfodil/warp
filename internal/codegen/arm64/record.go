@@ -14,7 +14,8 @@ import (
 // entry's fields past a cell header from there).
 // Callee, for a CALL, is the ref of the site's u32 callee word (CalleeMegamorphic past one callee).
 // Kinds, for an instruction of two operands B and C, is the ref of two u32 kind masks (KindNotInt32).
-// Recv, for a GETPROP, is the ref of a u32 word of what its receivers were (RecvPlain, RecvOther).
+// Recv, for a GETPROP, is the ref of a u32 word of what its receivers were (RecvPlain, RecvOther);
+// for a GETINDEX or SETINDEX, RecvDense and RecvOther.
 type Site struct{ IC, Callee, Kinds, Recv uint32 }
 
 // The bits of a GETPROP site's receiver word (Site.Recv): it read a plain object (an object cell with
@@ -22,6 +23,7 @@ type Site struct{ IC, Callee, Kinds, Recv uint32 }
 const (
 	RecvPlain = 1 << iota
 	RecvOther
+	RecvDense
 )
 
 // RecordEvery is how often a call or kind site records: one run in RecordEvery, the first included,
@@ -45,7 +47,14 @@ func (b *TemplateBuf) SiteTemplate(op bytecode.Op, x, y, z, w, numRegs uint16, u
 		t.recordKinds(y, z, s.Kinds)
 	}
 	if s.Recv != 0 {
-		t.recordRecv(y, s.Recv)
+		switch op {
+		case bytecode.OpGetIndex:
+			t.recordElem(y, s.Recv)
+		case bytecode.OpSetIndex:
+			t.recordElem(x, s.Recv)
+		default:
+			t.recordRecv(y, s.Recv)
+		}
 	}
 	return t.emit(op, x, y, z, w, numRegs, u)
 }
@@ -170,6 +179,33 @@ func (t *tmpl) recordRecv(b uint16, fb uint32) {
 	t.a.movz(12, RecvPlain, 0)
 	t.a.patchBCond(other, len(t.a.buf))
 	t.a.patchBCond(exotic, len(t.a.buf))
+	t.a.movImm64(14, uint64(fb))
+	t.a.addX(14, 14, regArena)
+	t.a.ldrW(15, 14, 0)
+	t.a.emit32(0x2A000000 | 12<<16 | 15<<5 | 15) // orr w15, w15, w12
+	t.a.emit32(0xB9000000 | 14<<5 | 15)          // str w15, [x14]
+}
+
+// recordElem ors into the u32 word at ref fb whether the receiver in slot b of an element access is
+// a dense array (RecvDense) or not.
+func (t *tmpl) recordElem(b uint16, fb uint32) {
+	t.ldrAbs(9, regWindow, t.slot(b))
+	t.a.movz(12, RecvOther, 0)
+	t.a.cmpXImm(9, value.KindObject)
+	other := t.a.bCond(condNE)
+	t.ldrWAt(10, regWindow, t.slot(b)+payloadOff)
+	t.a.addX(10, 10, regArena)
+	t.a.ldrW(11, 10, mem.CellHeaderSize+value.ObjInternalOff)
+	t.a.cmpXImm(11, 0)
+	plain := t.a.bCond(condEQ)
+	t.a.addX(11, 11, regArena)
+	t.a.emit32(0x39400000 | 11<<5 | 13) // ldrb w13, [x11]: the internal cell's tag
+	t.a.cmpXImm(13, uint32(value.TagElements))
+	exotic := t.a.bCond(condNE)
+	t.a.movz(12, RecvDense, 0)
+	for _, j := range []int{other, plain, exotic} {
+		t.a.patchBCond(j, len(t.a.buf))
+	}
 	t.a.movImm64(14, uint64(fb))
 	t.a.addX(14, 14, regArena)
 	t.a.ldrW(15, 14, 0)

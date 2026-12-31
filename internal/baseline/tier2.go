@@ -54,6 +54,10 @@ type Tier2Request struct {
 	// Callees is, by flat id, the functions the compile may build into the function's calls, and into
 	// those bodies' calls: ones the recorded call sites named that need no more than a frame.
 	Callees map[int]*Tier2Callee
+	// Globals is, by const index of Art, the free globals the function and Callees name that a
+	// compile may read; Builtins, by "Holder.name", the builtins they may call.
+	Globals  map[int]bool
+	Builtins map[string]Tier2Builtin
 	// DeoptBase is how many Deopts the function's earlier code names: the body's follow them.
 	DeoptBase int
 }
@@ -134,7 +138,8 @@ type SiteFeedback struct {
 	// it called none, CalleeMegamorphic if it called more than one or one with no flat id.
 	Callee uint32
 	// Recv, for a GETPROP, is what its receivers were: RecvPlain for a plain object (an object cell
-	// with no internal cell), RecvOther for anything else, 0 when it read none.
+	// with no internal cell), RecvOther for anything else, 0 when it read none. For a GETINDEX or
+	// SETINDEX it is RecvDense and RecvOther.
 	Recv uint32
 	// Kinds, for an arithmetic, bitwise or compare instruction (KindSite), is per operand, B then C,
 	// the kinds it saw: bit k for a value of value.Kind k, KindNotInt32 for a Number not an int32.
@@ -150,18 +155,28 @@ type SiteFeedback struct {
 const KindNotInt32 = 1 << 31
 
 // KindSite reports whether op's instructions record their operands' kinds: the arithmetic, bitwise
-// and compare instructions of two operands B and C. (A switch chain's JUMPIFSTRICTEQ links as one
+// and compare instructions of two operands B and C, and GETINDEX and SETINDEX, whose receivers are
+// recorded too (ElemSite). (A switch chain's JUMPIFSTRICTEQ links as one
 // template, so the strict-equality jumps are not sites.)
 func KindSite(op bytecode.Op) bool {
 	switch op {
 	case bytecode.OpAdd, bytecode.OpSub, bytecode.OpMul, bytecode.OpDiv, bytecode.OpMod,
 		bytecode.OpBitAnd, bytecode.OpBitOr, bytecode.OpBitXor, bytecode.OpShl, bytecode.OpShr, bytecode.OpUShr,
 		bytecode.OpEq, bytecode.OpNeq, bytecode.OpStrictEq, bytecode.OpStrictNeq,
-		bytecode.OpLt, bytecode.OpLte, bytecode.OpGt, bytecode.OpGte, bytecode.OpJumpIfNotLt, bytecode.OpJumpIfNotLte:
+		bytecode.OpLt, bytecode.OpLte, bytecode.OpGt, bytecode.OpGte, bytecode.OpJumpIfNotLt, bytecode.OpJumpIfNotLte,
+		bytecode.OpJumpIfNotGt, bytecode.OpJumpIfNotGte, bytecode.OpGetIndex, bytecode.OpSetIndex:
 		return true
 	}
 	return false
 }
+
+// ElemSite reports whether op is an element access, whose site records its receivers (Recv) past
+// its operands' kinds.
+func ElemSite(op bytecode.Op) bool { return op == bytecode.OpGetIndex || op == bytecode.OpSetIndex }
+
+// ElemRecv is the offset of an element site's Recv word in its entry, past its operands' kind masks
+// and their countdown.
+const ElemRecv = 12
 
 // Site is the feedback of the site at instruction pc, nil when the instruction is not a site or f is
 // nil.
@@ -179,10 +194,12 @@ func (f *Feedback) Site(pc int32) *SiteFeedback {
 // CalleeMegamorphic is a CALL site's Callee past one function.
 const CalleeMegamorphic = 0xFFFFFFFF
 
-// The bits of a GETPROP site's Recv.
+// The bits of a GETPROP, GETINDEX or SETINDEX site's Recv. RecvDense, for an element access, is a
+// dense array receiver.
 const (
 	RecvPlain = 1 << iota
 	RecvOther
+	RecvDense
 )
 
 // SiteEntries is how many value.ICEntrySize entries of a feedback cell site op (IsSite) takes: two for
@@ -220,8 +237,11 @@ func (k *Linker) site(op bytecode.Op, n *int) (s recordSite) {
 		}
 		if op == bytecode.OpCall {
 			s.Callee = uint32(entry)
-		} else {
-			s.Kinds = uint32(entry)
+			break
+		}
+		s.Kinds = uint32(entry)
+		if recv := entry + ElemRecv; ElemSite(op) && recv+4 < 1<<31 {
+			s.Recv = uint32(recv)
 		}
 	default:
 		// The kernel takes the entry's base, its fields past a cell header.
@@ -374,3 +394,7 @@ func (relinkTier2) Compile(req *Tier2Request) (*Tier2Code, error) {
 }
 
 func init() { RegisterTier2("relink", relinkTier2{}) }
+
+// A Tier2Builtin is the builtin function Fn, the value of the data property named Key in the builtin
+// object Holder's entry at arena offset At.
+type Tier2Builtin struct{ Holder, At, Key, Fn uint32 }

@@ -157,6 +157,36 @@ const (
 	OpCheckEpoch
 	OpLoadHolder
 
+	// Globals and builtins. OpLoadGlobal (tagged) reads the free global name const Aux from its
+	// module's global box cache, deopting on a stale entry, an accessor or the dead zone.
+	// OpCheckIntrinsic (none) deopts unless Args[0] is the builtin Holder and Holder's entry at arena
+	// ref uint32(Aux), named Aux>>32, is a data property holding the builtin function Fn
+	// (IntrinsicAux): the property read it stands for runs no code.
+	OpLoadGlobal
+	OpCheckIntrinsic
+
+	// Array and string reads behind their guards. OpLoadLength (int32) is the length of a dense or
+	// dictionary array or of a flat ASCII string, and deopts on anything else. OpLoadElem (tagged) is
+	// element Args[1] (int32) of the dense array Args[0]: it deopts past the length and on a hole.
+	// OpStoreElem writes Args[2] there, with the collector's barrier: it deopts too on an array whose
+	// stores need Go and when the barrier does.
+	OpLoadLength
+	OpLoadElem
+	OpStoreElem
+
+	// Math builtins, total. OpMinF64 and OpMaxF64 are Math.min and Math.max of two Numbers,
+	// OpRoundF64 Math.round, OpPowHalfF64 x ** 0.5, OpImulI32 Math.imul.
+	OpAbsF64
+	OpFloorF64
+	OpCeilF64
+	OpTruncF64
+	OpRoundF64
+	OpSqrtF64
+	OpPowHalfF64
+	OpMinF64
+	OpMaxF64
+	OpImulI32
+
 	// Calls. OpCheckCallee (tagged) deopts unless its argument is a JS function (a function cell of
 	// kind JS, not bound, not a proxy) whose code is flat function Aux, and returns it.
 	// OpCallDirect calls that JS function: Args = callee, this, arguments; a safe point, tagged result.
@@ -269,7 +299,10 @@ var opNames = [...]string{
 	OpNot: "Not", OpStrictEq: "StrictEq", OpIsNullish: "IsNullish", OpKindIs: "KindIs",
 	OpCheckToken: "CheckToken", OpCheckPlain: "CheckPlain", OpLoadField: "LoadField", OpStoreField: "StoreField", OpLoadProto: "LoadProto", OpCheckShape: "CheckShape", OpLoadSlot: "LoadSlot",
 	OpStoreSlot: "StoreSlot", OpCheckEpoch: "CheckEpoch",
-	OpLoadHolder:  "LoadHolder",
+	OpLoadHolder: "LoadHolder", OpLoadGlobal: "LoadGlobal", OpCheckIntrinsic: "CheckIntrinsic",
+	OpLoadLength: "LoadLength", OpLoadElem: "LoadElem", OpStoreElem: "StoreElem",
+	OpAbsF64: "AbsF64", OpFloorF64: "FloorF64", OpCeilF64: "CeilF64", OpTruncF64: "TruncF64", OpRoundF64: "RoundF64",
+	OpSqrtF64: "SqrtF64", OpPowHalfF64: "PowHalfF64", OpMinF64: "MinF64", OpMaxF64: "MaxF64", OpImulI32: "ImulI32",
 	OpCheckCallee: "CheckCallee", OpCallDirect: "CallDirect", OpCallKernel: "CallKernel",
 	OpNewObject: "NewObject", OpPoll: "Poll", OpFuncObj: "FuncObj", OpUpvalBox: "UpvalBox", OpLoadBox: "LoadBox",
 	OpStoreBox: "StoreBox", OpCheckInit: "CheckInit", OpPhi: "Phi", OpCopy: "Copy",
@@ -289,7 +322,7 @@ func (o Op) IsGuard() bool {
 	switch o {
 	case OpAddI32, OpSubI32, OpMulI32, OpNegI32, OpModI32, OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool,
 		OpCheckToken, OpCheckPlain, OpLoadField, OpStoreField, OpLoadProto, OpCheckShape, OpStoreSlot, OpCheckEpoch,
-		OpCheckCallee, OpCheckInit:
+		OpCheckCallee, OpCheckInit, OpLoadGlobal, OpCheckIntrinsic, OpLoadLength, OpLoadElem, OpStoreElem:
 		return true
 	}
 	return false
@@ -315,6 +348,7 @@ func (o Op) IsSafePoint() bool {
 func (o Op) HasEffect() bool {
 	switch o {
 	case OpStoreField, OpStoreBox, OpKStore8, OpKStore32, OpKStore64, OpCheckCallee, OpCheckEpoch, OpCheckToken, OpCheckPlain, OpLoadField, OpLoadProto, OpCheckShape, OpStoreSlot, OpCheckI32,
+		OpLoadGlobal, OpCheckIntrinsic, OpLoadLength, OpLoadElem, OpStoreElem,
 		OpCheckF64, OpCheckBool, OpCheckInit:
 		return true
 	}

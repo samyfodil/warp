@@ -13,6 +13,7 @@ var (
 	i32x2 = []Rep{RepInt32, RepInt32}
 	f64x2 = []Rep{RepFloat64, RepFloat64}
 	tag1  = []Rep{RepTagged}
+	f64x1 = []Rep{RepFloat64}
 	word1 = []Rep{RepWord}
 	word2 = []Rep{RepWord, RepWord}
 	word3 = []Rep{RepWord, RepWord, RepWord}
@@ -42,7 +43,14 @@ var sigs = map[Op]sig{
 	OpStoreField: {[]Rep{RepTagged, RepTagged}, RepNone}, OpCheckEpoch: {nil, RepNone},
 	OpLoadSlot: {tag1, RepTagged}, OpStoreSlot: {[]Rep{RepTagged, RepTagged}, RepNone},
 	OpLoadHolder: {nil, RepTagged}, OpCheckCallee: {tag1, RepTagged}, OpNewObject: {nil, RepTagged},
-	OpPoll: {nil, RepNone}, OpFuncObj: {nil, RepTagged}, OpUpvalBox: {tag1, RepTagged}, OpLoadBox: {tag1, RepTagged},
+	OpLoadGlobal: {nil, RepTagged}, OpCheckIntrinsic: {tag1, RepNone},
+	OpLoadLength: {tag1, RepInt32}, OpLoadElem: {[]Rep{RepTagged, RepInt32}, RepTagged},
+	OpStoreElem: {[]Rep{RepTagged, RepInt32, RepTagged}, RepNone},
+	OpAbsF64:    {f64x1, RepFloat64}, OpFloorF64: {f64x1, RepFloat64}, OpCeilF64: {f64x1, RepFloat64},
+	OpTruncF64: {f64x1, RepFloat64}, OpRoundF64: {f64x1, RepFloat64}, OpSqrtF64: {f64x1, RepFloat64},
+	OpPowHalfF64: {f64x1, RepFloat64}, OpMinF64: {f64x2, RepFloat64}, OpMaxF64: {f64x2, RepFloat64},
+	OpImulI32: {i32x2, RepInt32},
+	OpPoll:    {nil, RepNone}, OpFuncObj: {nil, RepTagged}, OpUpvalBox: {tag1, RepTagged}, OpLoadBox: {tag1, RepTagged},
 	OpStoreBox: {[]Rep{RepTagged, RepTagged}, RepNone}, OpCheckInit: {tag1, RepTagged},
 	OpKArgc: {nil, RepWord}, OpKArgKind: {nil, RepWord}, OpKArgPayload: {nil, RepWord},
 	OpKLoad8: {word1, RepWord}, OpKLoad16: {word1, RepWord}, OpKLoad32: {word1, RepWord}, OpKLoad64: {word1, RepWord},

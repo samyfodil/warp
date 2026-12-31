@@ -227,7 +227,7 @@ func held(v *tier2.Value) int {
 // property's.
 func inVec(v *tier2.Value) bool {
 	return v.Rep == tier2.RepTagged && (v.Op == tier2.OpLoadBox || v.Op == tier2.OpCheckInit || v.Op == tier2.OpLoadField || v.Op == tier2.OpLoadProto ||
-		v.Op == tier2.OpLoadSlot)
+		v.Op == tier2.OpLoadSlot || v.Op == tier2.OpLoadGlobal || v.Op == tier2.OpLoadElem)
 }
 
 func isGP(v *tier2.Value) bool {
@@ -271,6 +271,18 @@ func unsupportedValue(b *tier2.Block, v *tier2.Value) string {
 		tier2.OpBoxI32, tier2.OpBoxF64, tier2.OpBoxBool, tier2.OpNot, tier2.OpGeneric,
 		tier2.OpGenericTest, tier2.OpPoll, tier2.OpCopy, tier2.OpThis, tier2.OpFuncObj, tier2.OpKindIs,
 		tier2.OpIsNullish:
+	case tier2.OpLoadGlobal, tier2.OpAbsF64, tier2.OpFloorF64, tier2.OpCeilF64,
+		tier2.OpTruncF64, tier2.OpRoundF64, tier2.OpSqrtF64, tier2.OpPowHalfF64, tier2.OpMinF64, tier2.OpMaxF64,
+		tier2.OpImulI32:
+	case tier2.OpCheckIntrinsic, tier2.OpLoadLength, tier2.OpLoadElem, tier2.OpStoreElem:
+		if a := behind(v.Args[0]); v.State == nil || !inSlot(a) && !inVec(a) {
+			return "a " + v.Op.String() + " of " + a.Op.String()
+		}
+		if v.Op == tier2.OpStoreElem {
+			if c := content(v.Args[2]); !(inReg(c) && c.Op != tier2.OpUpvalBox && c.Op != tier2.OpCheckPlain || inSlot(behind(c)) || inVec(c) || c.Op == tier2.OpConst || c.Op == tier2.OpLoadConst && c.Aux <= maxConst) {
+				return "an element store of " + c.Op.String()
+			}
+		}
 	case tier2.OpLoadConst:
 		if v.Aux > maxConst {
 			return "a constant past the pool's reach"
@@ -1998,6 +2010,70 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		e.release(i, j, v)
 		e.h.LoadSlot(e.def(v), g, int(v.Aux))
 		slotLoads.Add(1)
+	case tier2.OpLoadGlobal:
+		deopt(e.h.LoadGlobal(e.def(v), e.globalCache(), int(v.Aux)))
+		globalLoads.Add(1)
+	case tier2.OpCheckIntrinsic:
+		o, ok := e.ref(v.Args[0])
+		if !ok {
+			e.fail("a builtin check of a value no slot holds")
+			return
+		}
+		e.release(i, j, v)
+		deopt(e.h.CheckIntrinsic(o, uint32(v.AuxV.Payload), uint32(v.Aux), uint32(v.Aux>>32), uint32(v.AuxV.Payload>>32)))
+		builtinChecks.Add(1)
+	case tier2.OpLoadLength:
+		o, ok := e.ref(v.Args[0])
+		if !ok {
+			e.fail("a length of a value no slot holds")
+			return
+		}
+		e.release(i, j, v)
+		deopt(e.h.LoadLength(e.def(v), o))
+		lengthLoads.Add(1)
+	case tier2.OpLoadElem:
+		o, ok := e.ref(v.Args[0])
+		if !ok {
+			e.fail("an element of a value no slot holds")
+			return
+		}
+		x := e.use(v.Args[1])
+		e.release(i, j, v)
+		deopt(e.h.LoadElem(e.def(v), o, x))
+		elemLoads.Add(1)
+	case tier2.OpStoreElem:
+		o, ok := e.ref(v.Args[0])
+		if !ok {
+			e.fail("an element store into a value no slot holds")
+			return
+		}
+		x := e.use(v.Args[1])
+		val, ok := e.boxed(content(v.Args[2]))
+		if !ok {
+			e.fail("an element store of a value no slot holds")
+			return
+		}
+		e.release(i, j, v)
+		deopt(e.h.StoreElem(o, x, val))
+		elemStores.Add(1)
+	case tier2.OpAbsF64, tier2.OpFloorF64, tier2.OpCeilF64, tier2.OpTruncF64, tier2.OpRoundF64, tier2.OpSqrtF64,
+		tier2.OpPowHalfF64:
+		x := e.use(v.Args[0])
+		e.release(i, j, v)
+		e.math1(v.Op, e.def(v), x)
+		mathOps.Add(1)
+	case tier2.OpMinF64, tier2.OpMaxF64:
+		x := e.use(v.Args[0])
+		y := e.use(v.Args[1])
+		e.release(i, j, v)
+		e.h.MinMax(e.def(v), x, y, v.Op == tier2.OpMaxF64)
+		mathOps.Add(1)
+	case tier2.OpImulI32:
+		x := e.use(v.Args[0])
+		y := e.use(v.Args[1])
+		e.release(i, j, v)
+		e.h.Imul(e.def(v), x, y)
+		mathOps.Add(1)
 	case tier2.OpStoreField, tier2.OpStoreSlot:
 		g := e.use(v.Args[0])
 		own := tier2.PropOwn(v.Aux)
@@ -2281,6 +2357,11 @@ func (e *emitter) osrEntries() {
 				// deoptimization reads it there.
 				if v.Op == tier2.OpConst && (q >= len(p.state.Regs) || p.state.Regs[q] == nil) {
 					copies = append(copies, store{r: uint16(q), reg: -1, from: -1, pool: -1, k: constTagged(v)})
+					continue
+				}
+				// Nothing from the header on reads it, say an array an element was loaded from before
+				// the loop: the slot is free to hold anything.
+				if v.Op != tier2.OpConst && !e.liveIn[hi].has(int(v.ID)) {
 					continue
 				}
 				ok = false
