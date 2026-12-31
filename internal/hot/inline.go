@@ -7,6 +7,7 @@ import (
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/tier2"
+	"github.com/samyfodil/warp/internal/value"
 )
 
 // unitFeedback is the feedback of the function compiled and of the functions it may inline
@@ -14,6 +15,8 @@ import (
 type unitFeedback struct {
 	byFn    map[*bytecode.FuncProto]tier2.Feedback
 	callees map[int]*baseline.Tier2Callee
+	art     *bytecode.Artifact
+	fnBase  int
 
 	sites    map[*bytecode.FuncProto]*baseline.Feedback
 	globals  map[int]bool
@@ -22,7 +25,7 @@ type unitFeedback struct {
 
 func newUnitFeedback(src *tier2.Fn, req *baseline.Tier2Request) *unitFeedback {
 	fnBase := req.Self - req.Fi
-	u := &unitFeedback{byFn: map[*bytecode.FuncProto]tier2.Feedback{}, callees: req.Callees,
+	u := &unitFeedback{byFn: map[*bytecode.FuncProto]tier2.Feedback{}, callees: req.Callees, art: req.Art, fnBase: fnBase,
 		sites: map[*bytecode.FuncProto]*baseline.Feedback{}, globals: req.Globals, builtins: req.Builtins}
 	for id, c := range req.Callees {
 		fi := id - fnBase
@@ -64,6 +67,49 @@ func (u *unitFeedback) Callee(fn *tier2.Fn, ip int) (*tier2.Fn, bool) {
 	return &c, true
 }
 
+// target is flat function id as the compile may inline it, nil when it may not.
+func (u *unitFeedback) target(id int) *tier2.Fn {
+	info, fi := u.callees[id], id-u.fnBase
+	if info == nil || fi < 0 || fi >= len(u.art.Funcs) {
+		return nil
+	}
+	return &tier2.Fn{Art: u.art, Idx: fi, Ref: uint32(id), Proto: &u.art.Funcs[fi], Forwards: info.Forwards}
+}
+
+func (u *unitFeedback) site(fn *tier2.Fn, ip int) *baseline.SiteFeedback {
+	return u.sites[fn.Proto].Site(int32(ip))
+}
+
+// Targets is the site's two callees, or the one whose bound functions it called.
+func (u *unitFeedback) Targets(fn *tier2.Fn, ip int) (tier2.CallTargets, bool) {
+	s := u.site(fn, ip)
+	if s == nil {
+		return tier2.CallTargets{}, false
+	}
+	switch t := s.Targets(); {
+	case len(t) == 1 && t[0].Bound:
+		return tier2.CallTargets{A: u.target(t[0].Fn), Bound: true, BoundArgs: t[0].BoundArgs}, true
+	case len(t) == 2 && !t[0].Bound && !t[1].Bound:
+		return tier2.CallTargets{A: u.target(t[0].Fn), B: u.target(t[1].Fn)}, true
+	}
+	return tier2.CallTargets{}, false
+}
+
+// Accessor is the getter or setter of a site whose one way found an accessor of the prototype.
+func (u *unitFeedback) Accessor(fn *tier2.Fn, ip int) (uint32, int, *tier2.Fn, bool) {
+	s := u.site(fn, ip)
+	if s == nil || s.Accessor == 0 || s.Op == bytecode.OpGetProp && s.Recv != baseline.RecvPlain {
+		return 0, 0, nil, false
+	}
+	w, ok := oneWay(s)
+	if !ok {
+		return 0, 0, nil, false
+	}
+	at := s.At + uint32(value.ICWayShapeOff+w*value.ICWaySize)
+	own := int(s.IC[(value.ICWayHandlerOff+w*value.ICWaySize)/4] & value.ICHandlerIndex)
+	return at, own, u.target(int(s.Accessor) - 1), true
+}
+
 func (u *unitFeedback) props(fn *tier2.Fn) (tier2.PropFeedback, bool) {
 	p, ok := u.byFn[fn.Proto].(tier2.PropFeedback)
 	return p, ok
@@ -102,7 +148,7 @@ func checkedCallee(v *tier2.Value) *tier2.Value {
 	for v.Op == tier2.OpCopy {
 		v = v.Args[0]
 	}
-	if v.Op == tier2.OpCheckCallee {
+	if v.Op == tier2.OpCheckCallee || v.Op == tier2.OpProvenCallee {
 		return v
 	}
 	return nil
@@ -138,12 +184,23 @@ func (e *emitter) exit(s *tier2.FrameState, sts []store) (baseline.Deopt, bool) 
 	caller, resumes := s.Root(), e.resumes
 	for k, f := range chain {
 		c := e.callees[int(f.Fn.Ref)]
-		ret, ok := resumeAt(resumes, caller.PC)
 		op, a, b, _ := caller.Fn.Instr(caller.PC)
-		if c == nil || !ok || op != bytecode.OpCall {
+		if c == nil {
 			return d, false
 		}
-		df := baseline.DeoptFrame{Fn: int(f.Fn.Ref), Slots: c.Slots, Ret: ret, Dst: a, Base: b}
+		df := baseline.DeoptFrame{Fn: int(f.Fn.Ref), Slots: c.Slots, Dst: a, Base: b, Meta: f.Meta}
+		switch {
+		case op == bytecode.OpCall:
+			ret, ok := resumeAt(resumes, caller.PC)
+			if !ok {
+				return d, false
+			}
+			df.Ret = ret
+		case k == 0 && (op == bytecode.OpGetProp || op == bytecode.OpSetProp):
+			// An accessor's frame: its resume is deoptExit's.
+		default:
+			return d, false
+		}
 		for _, st := range sts {
 			if int(st.frame) == k+1 {
 				df.Live = append(df.Live, st.r)
@@ -217,5 +274,21 @@ func (e *emitter) deoptExit(s *stub) bool {
 	}
 	e.writeBack(s.stores)
 	e.h.DeoptExit(id)
-	return true
+	root := s.state.Root()
+	op, a, _, _ := root.Fn.Instr(root.PC)
+	if op != bytecode.OpGetProp && op != bytecode.OpSetProp {
+		return true
+	}
+	// Where an accessor's frame returns to: a read takes the value from the out slot, then the
+	// baseline code goes on past the access.
+	at := e.h.Len()
+	if op == bytecode.OpGetProp {
+		e.h.Frame(mem.FrameHeaderSize) // the window at the out slot
+		e.h.LoadVec(scratchFP, 0)
+		e.h.Current()
+		e.h.StoreVec(a, scratchFP)
+	}
+	d.Frames[0].Ret = int32(e.base + at) // d's frames are e.exits'
+	e.pcs = append(e.pcs, uint64(e.base+at)<<32|uint64(uint32(root.PC)))
+	return e.toBaseline(root.PC + 1)
 }

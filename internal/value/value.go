@@ -1414,6 +1414,10 @@ const (
 	ICLoadAbsent = 4
 	// ICLoadProtoByProto: the start prototype's own entry at the index has the name.
 	ICLoadProtoByProto = 7
+	// ICStoreSetter: a write to a shaped receiver finds the name an accessor with a setter in data's
+	// entry at the index. Only the second tier's feedback has one, which the runtime fills: the write
+	// kernels and templates take no way of it.
+	ICStoreSetter = 18
 )
 
 // The megamorphic cache (docs/91 §3.4, V8's megamorphic stub cache) is one VM-wide TagInlineCache

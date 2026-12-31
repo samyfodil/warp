@@ -67,3 +67,5 @@ type profiledUnit struct{}
 func (vm *VM) noteProfiled(*bytecode.Artifact, UnitCache, evalCacheKey) {}
 
 func (vm *VM) saveProfiles() {}
+
+func (vm *VM) tier2RecordSetter(mem.Ref, int, uint32) {}

@@ -31,10 +31,26 @@ func (t *tier2State) linked(idx int, l *baseline.Linked) {
 	t.links[idx] = k
 }
 
+// siteTargets is the flat ids of the functions fb's call sites called and its property accesses
+// found as accessors.
+func siteTargets(fb *baseline.Feedback) []int {
+	var out []int
+	for i := range fb.Sites {
+		s := &fb.Sites[i]
+		for _, t := range s.Targets() {
+			out = append(out, t.Fn)
+		}
+		if s.Accessor != 0 {
+			out = append(out, int(s.Accessor)-1)
+		}
+	}
+	return out
+}
+
 // tier2Callees is the functions a compile of flat function root, whose sites recorded fb, may
-// inline: those its call sites, and theirs to the inlining depth, called alone, of its module, that
-// a call needs no more than a frame for. The compile decides which of them it builds in
-// (tier2.inlinable).
+// inline: those its call sites called, one or two, and its accessors, and theirs to the inlining
+// depth, of its module, that a call needs no more than a frame for. The compile decides which of
+// them it builds in (tier2.inlinable).
 func (vm *VM) tier2Callees(root int, fb *baseline.Feedback) map[int]*baseline.Tier2Callee {
 	t := vm.t2
 	m := vm.modules[vm.fnMid[root]]
@@ -48,11 +64,7 @@ func (vm *VM) tier2Callees(root int, fb *baseline.Feedback) map[int]*baseline.Ti
 	for depth := 1; depth <= opt.MaxInlineDepth; depth++ {
 		var next []*baseline.Feedback
 		for _, fb := range level {
-			for _, s := range fb.Sites {
-				if s.Op != bytecode.OpCall || s.Callee == 0 || s.Callee == baseline.CalleeMegamorphic {
-					continue
-				}
-				c := int(s.Callee - 1)
+			for _, c := range siteTargets(fb) {
 				if _, seen := out[c]; seen || c >= len(vm.fnMid) || vm.fnMid[c] != vm.fnMid[root] {
 					continue
 				}
@@ -129,8 +141,12 @@ func (vm *VM) tier2Deopt(frame mem.Ref, idx, id int) (mem.Ref, int, int, int, er
 			}
 			clear(win[r*mem.SlotSize : (r+1)*mem.SlotSize])
 		}
-		this := value.FromPair(vm.mem.ReadSlot(caller + regBase + mem.Ref(df.Base)*mem.SlotSize))
-		fnv := value.FromPair(vm.mem.ReadSlot(caller + regBase + mem.Ref(df.Base+1)*mem.SlotSize))
+		from, at := caller, mem.Ref(df.Base)
+		if df.Meta {
+			from, at = ref, mem.Ref(f.NumRegs)+1
+		}
+		this := value.FromPair(vm.mem.ReadSlot(from + regBase + at*mem.SlotSize))
+		fnv := value.FromPair(vm.mem.ReadSlot(from + regBase + (at+1)*mem.SlotSize))
 		vm.writeNativeCallRecord(ref, f.NumRegs, caller, callerFn, int(df.Ret), df.Dst)
 		vm.writeNativeThis(ref, f.NumRegs, this.Payload, uint64(this.Kind))
 		vm.writeNativeFuncObj(ref, f.NumRegs, fnv.Payload, uint64(fnv.Kind))

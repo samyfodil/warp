@@ -75,6 +75,7 @@ type frame struct {
 	outer    *FrameState
 	this     *Value
 	callee   *Value
+	meta     bool // FrameState.Meta
 	n        int
 	nregs    int
 	blockAt  []*Block // the block an instruction starts, nil inside a block
@@ -496,7 +497,7 @@ func (fr *frame) state(ip int) *FrameState {
 	if fr.b.stateCnt > fr.b.opt.MaxStateWords {
 		panic(abortInline{"over the frame-state budget"})
 	}
-	fr.st = &FrameState{Fn: fr.fn, PC: ip, Regs: regs, This: fr.this, Callee: fr.callee, Outer: fr.outer}
+	fr.st = &FrameState{Fn: fr.fn, PC: ip, Regs: regs, This: fr.this, Callee: fr.callee, Outer: fr.outer, Meta: fr.meta}
 	fr.stIP = ip
 	return fr.st
 }
@@ -995,7 +996,7 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 		fr.cur.Kind = BlockThrow
 		return true, ""
 	case bytecode.OpCall:
-		if fr.builtinCall(ip, a, b, c) || fr.inlineCall(ip, a, b, c) {
+		if fr.builtinCall(ip, a, b, c) || fr.inlineCall(ip, a, b, c) || fr.targetCall(ip, a, b, c) {
 			return false, ""
 		}
 		fr.generic(ip, op, a, b, c)
@@ -1022,7 +1023,7 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 			fr.generic(ip, op, a, b, c)
 		}
 	case bytecode.OpGetProp:
-		if !fr.builtinRead(ip, a, b, c) && !fr.getLength(ip, a, b, c) && !fr.getShaped(ip, a, b, c) && !fr.getOwn(ip, a, b, c) &&
+		if !fr.getAccessor(ip, a, b, c) && !fr.builtinRead(ip, a, b, c) && !fr.getLength(ip, a, b, c) && !fr.getShaped(ip, a, b, c) && !fr.getOwn(ip, a, b, c) &&
 			!fr.getProto(ip, a, b, c) {
 			fr.generic(ip, op, a, b, c)
 		}
@@ -1035,7 +1036,7 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 			fr.generic(ip, op, a, b, c)
 		}
 	case bytecode.OpSetProp:
-		if !fr.setShaped(ip, a, b, c) && !fr.setOwn(ip, a, b, c) {
+		if !fr.setAccessor(ip, a, b, c) && !fr.setShaped(ip, a, b, c) && !fr.setOwn(ip, a, b, c) {
 			fr.generic(ip, op, a, b, c)
 		}
 	case bytecode.OpPushHandler, bytecode.OpPopHandler:

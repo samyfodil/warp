@@ -38,6 +38,18 @@ const KindNotInt32 = 1 << 31
 // CalleeMegamorphic is a callee word whose site called more than one function, or one with no flat id.
 const CalleeMegamorphic = 0xFFFFFFFF
 
+// CalleeBound marks a callee word of bound functions of one function: their bound argument count, at
+// most CalleeMaxArgs (with every flat id, under CalleeMegamorphic), is CalleeArgsShift up.
+const (
+	CalleeBound     = 1 << 31
+	CalleeArgsShift = 24
+	CalleeMaxArgs   = 126
+)
+
+// CalleeEvery is RecordEvery for a call site, coprime to it: a site alternating callees records
+// each.
+const CalleeEvery = 7
+
 // SiteTemplate is Template for instruction op recording at site s.
 func (b *TemplateBuf) SiteTemplate(op bytecode.Op, x, y, z, w, numRegs uint16, u jitcore.Unit, s Site) (Template, bool) {
 	t := b.reset()
@@ -84,9 +96,11 @@ func (t *tmpl) icRefR8(nameIC uint32, name uint16) {
 	}
 }
 
-// recordCallee notes in the u32 callee word at ref fb the flat function the call at base calls,
-// plus one: kept while the site calls that one, CalleeMegamorphic once it calls another or a function
-// with no flat id; once in RecordEvery runs, counted down at fb+4.
+// recordCallee notes in the u32 callee words at ref fb and fb+8 the functions the call at base
+// calls, each the flat function id plus one, or, for a bound function, that of its target with
+// CalleeBound and its bound argument count: the first in fb, a second in fb+8, CalleeMegamorphic in
+// fb once it calls a third or a function with no flat id; once in CalleeEvery runs, counted down at
+// fb+4.
 func (t *tmpl) recordCallee(base uint16, fb uint32) {
 	t.a.emit(0x83, 0xAE) // sub dword [rsi+fb+4], 1
 	t.a.u32(fb + 4)
@@ -97,35 +111,76 @@ func (t *tmpl) recordCallee(base uint16, fb uint32) {
 }
 
 func (t *tmpl) recordCalleeCold(base uint16, fb uint32, back int) {
-	t.a.emit(0xC7, 0x86) // mov dword [rsi+fb+4], RecordEvery-1
+	t.a.emit(0xC7, 0x86) // mov dword [rsi+fb+4], CalleeEvery-1
 	t.a.u32(fb + 4)
-	t.a.u32(RecordEvery - 1)
+	t.a.u32(CalleeEvery - 1)
 	t.a.emit(0x31, 0xC9)       // xor ecx, ecx
 	t.a.emit(0x48, 0x83, 0xBF) // cmp qword [rdi+callee kind], KindFunction
 	t.a.u32(slot(base + 1))
 	t.a.emit(value.KindFunction)
-	other := t.a.jLongCond(0x85)
+	have := []int{t.a.jLongCond(0x85)}
 	t.a.emit(0x8B, 0x87) // mov eax, [rdi+callee payload]
 	t.a.u32(slot(base+1) + payloadOff)
 	t.a.emit(0x8B, 0x8C, 0x06) // mov ecx, [rsi+rax+flags]
 	t.a.u32(mem.CellHeaderSize + value.ObjFlagsOff)
 	t.a.emit(0xC1, 0xE9, value.ObjFuncIDShift) // shr ecx, FuncIDShift
-	t.a.patchRel32At(other, len(t.a.buf))
+	have = append(have, t.a.jLongCond(0x85))
+	t.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+internal]
+	t.a.u32(mem.CellHeaderSize + value.ObjInternalOff)
+	t.a.emit(0x85, 0xC0) // test eax, eax
+	have = append(have, t.a.jLongCond(0x84))
+	t.a.emit(0x80, 0x3C, 0x06, value.TagBound) // cmp byte [rsi+rax], TagBound
+	have = append(have, t.a.jLongCond(0x85))
+	t.a.emit(0x44, 0x8B, 0x8C, 0x06) // mov r9d, [rsi+rax+args]
+	t.a.u32(mem.CellHeaderSize + value.BoundArgsOff)
+	t.a.emit(0x46, 0x8B, 0x8C, 0x0E) // mov r9d, [rsi+r9+length]
+	t.a.u32(mem.CellHeaderSize + value.ElemLengthOff)
+	t.a.emit(0x41, 0x83, 0xF9, CalleeMaxArgs) // cmp r9d, CalleeMaxArgs
+	have = append(have, t.a.jLongCond(0x87))
+	t.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+target]
+	t.a.u32(mem.CellHeaderSize + value.BoundTargetOff)
+	t.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+flags]
+	t.a.u32(mem.CellHeaderSize + value.ObjFlagsOff)
+	t.a.emit(0xC1, 0xE8, value.ObjFuncIDShift) // shr eax, FuncIDShift: 20 bits, under CalleeArgsShift
+	have = append(have, t.a.jLongCond(0x84))
+	t.a.emit(0x41, 0xC1, 0xE1, CalleeArgsShift) // shl r9d, CalleeArgsShift
+	t.a.emit(0x44, 0x09, 0xC8)                  // or eax, r9d
+	t.a.emit(0x0D)                              // or eax, CalleeBound
+	t.a.u32(CalleeBound)
+	t.a.emit(0x89, 0xC1) // mov ecx, eax
+	for _, s := range have {
+		t.a.patchRel32At(s, len(t.a.buf))
+	}
 	t.a.emit(0x85, 0xC9) // test ecx, ecx
-	mega := t.a.jLongCond(0x84)
+	mega := []int{t.a.jLongCond(0x84)}
 	t.a.emit(0x8B, 0x86) // mov eax, [rsi+fb]
 	t.a.u32(fb)
 	t.a.emit(0x39, 0xC8) // cmp eax, ecx
-	done := t.a.jLongCond(0x84)
+	done := []int{t.a.jLongCond(0x84)}
 	t.a.emit(0x85, 0xC0) // test eax, eax
 	first := t.a.jLongCond(0x84)
-	t.a.patchRel32At(mega, len(t.a.buf))
+	t.a.emit(0x83, 0xF8, 0xFF) // cmp eax, CalleeMegamorphic
+	done = append(done, t.a.jLongCond(0x84))
+	t.a.emit(0x8B, 0x86) // mov eax, [rsi+fb+8]
+	t.a.u32(fb + 8)
+	t.a.emit(0x39, 0xC8) // cmp eax, ecx
+	done = append(done, t.a.jLongCond(0x84))
+	t.a.emit(0x85, 0xC0) // test eax, eax
+	mega = append(mega, t.a.jLongCond(0x85))
+	t.a.emit(0x89, 0x8E) // mov [rsi+fb+8], ecx
+	t.a.u32(fb + 8)
+	t.jmpTo(back)
+	for _, s := range mega {
+		t.a.patchRel32At(s, len(t.a.buf))
+	}
 	t.a.emit(0xB9) // mov ecx, CalleeMegamorphic
 	t.a.u32(CalleeMegamorphic)
 	t.a.patchRel32At(first, len(t.a.buf))
 	t.a.emit(0x89, 0x8E) // .store: mov [rsi+fb], ecx
 	t.a.u32(fb)
-	t.a.patchRel32At(done, len(t.a.buf))
+	for _, s := range done {
+		t.a.patchRel32At(s, len(t.a.buf))
+	}
 	t.jmpTo(back)
 }
 

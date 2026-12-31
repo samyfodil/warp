@@ -89,13 +89,15 @@ type Deopt struct {
 // A DeoptFrame is one frame of a Deopt: of flat function Fn, its window Slots slots, the Live ones
 // written. Its caller is the frame before it (the first's, the function's own), which calls it with
 // this in slot Base and the function in Base+1, and resumes at code offset Ret with its value in
-// slot Dst.
+// slot Dst. A Meta frame's this and function object are no slots of the caller's (an accessor's, a
+// bound function's): the code wrote them in the frame's own, among Live.
 type DeoptFrame struct {
 	Fn        int
 	Slots     int
 	Ret       int32
 	Dst, Base uint16
 	Live      []uint16
+	Meta      bool
 }
 
 // An InlineRange is the code of instruction PC, of kind Op, of flat function Fn's body inlined,
@@ -134,9 +136,13 @@ type SiteFeedback struct {
 	// format (value.ICEntrySize: its index word and its ways): which receivers and holders the site's
 	// kernel saw. Its ways all empty (value.ICWayEmpty): it never filled.
 	IC [value.ICEntrySize / 4]uint32
-	// Callee, for a CALL, is the flat function id plus one of the one function the site called, 0 if
-	// it called none, CalleeMegamorphic if it called more than one or one with no flat id.
-	Callee uint32
+	// Callee, for a CALL, is the flat function id plus one of the function the site called first, 0
+	// if it called none, CalleeMegamorphic if it called more than two or one with no flat id; Callee2
+	// that of a second, 0 for none. A bound function is its target's, with CalleeBound.
+	Callee, Callee2 uint32
+	// Accessor, for a GETPROP or SETPROP whose one way found the name an accessor of the receiver's
+	// prototype, is the flat function id plus one of the getter, a write's setter; 0 for none.
+	Accessor uint32
 	// Recv, for a GETPROP, is what its receivers were: RecvPlain for a plain object (an object cell
 	// with no internal cell), RecvOther for anything else, 0 when it read none. For a GETINDEX or
 	// SETINDEX it is RecvDense and RecvOther.
@@ -191,8 +197,41 @@ func (f *Feedback) Site(pc int32) *SiteFeedback {
 	return &f.Sites[i]
 }
 
-// CalleeMegamorphic is a CALL site's Callee past one function.
+// CalleeMegamorphic is a CALL site's Callee past two functions.
 const CalleeMegamorphic = 0xFFFFFFFF
+
+// CalleeBound and the fields under it are a bound function's callee word, as the recording code
+// writes it (the codegen packages' constants of the same names).
+const (
+	CalleeBound     = 1 << 31
+	CalleeArgsShift = 24
+)
+
+// A Target is a function a call site called: flat function Fn, through bound functions of
+// BoundArgs bound arguments when Bound.
+type Target struct {
+	Fn, BoundArgs int
+	Bound         bool
+}
+
+// Targets is the functions CALL site s called, none when it called more than two or one with no flat
+// id.
+func (s *SiteFeedback) Targets() []Target {
+	if s.Op != bytecode.OpCall || s.Callee == CalleeMegamorphic {
+		return nil
+	}
+	var out []Target
+	for _, w := range [2]uint32{s.Callee, s.Callee2} {
+		switch {
+		case w == 0:
+		case w&CalleeBound != 0:
+			out = append(out, Target{Fn: int(w&(1<<CalleeArgsShift-1)) - 1, BoundArgs: int(w &^ CalleeBound >> CalleeArgsShift), Bound: true})
+		default:
+			out = append(out, Target{Fn: int(w) - 1})
+		}
+	}
+	return out
+}
 
 // The bits of a GETPROP, GETINDEX or SETINDEX site's Recv. RecvDense, for an element access, is a
 // dense array receiver.

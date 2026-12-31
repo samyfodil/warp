@@ -133,8 +133,8 @@ func siteFeedback(src *tier2.Fn, fnBase int, f *baseline.Feedback) tier2.Feedbac
 	for _, s := range f.Sites {
 		switch {
 		case s.Op == bytecode.OpCall:
-			if s.Callee != 0 && s.Callee != baseline.CalleeMegamorphic {
-				fb.SetCallee(src, int(s.PC), uint32(fnBase), s.Callee-1)
+			if t := s.Targets(); len(t) == 1 && !t[0].Bound {
+				fb.SetCallee(src, int(s.PC), uint32(fnBase), uint32(t[0].Fn))
 			}
 		case baseline.KindSite(s.Op):
 			fb.SetOperands(src, int(s.PC), operandKinds(s.Kinds[0]), operandKinds(s.Kinds[1]))

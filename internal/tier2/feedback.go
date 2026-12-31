@@ -157,3 +157,29 @@ func (s *SiteFeedback) Callee(fn *Fn, ip int) (*Fn, bool) {
 	c, ok := s.callees[siteKey{fn.Proto, ip}]
 	return c, ok
 }
+
+// CallFeedback is Feedback that also has what call sites that called more than one function alone
+// called.
+type CallFeedback interface {
+	// Targets is what call instruction ip of fn called, when it called two JS functions or bound
+	// functions of one.
+	Targets(fn *Fn, ip int) (CallTargets, bool)
+}
+
+// CallTargets are the two functions A and B a call site called, or, with Bound, the one function
+// A whose bound functions of BoundArgs bound arguments it called. A function the compile may not
+// inline is nil.
+type CallTargets struct {
+	A, B      *Fn
+	Bound     bool
+	BoundArgs int
+}
+
+// AccessorFeedback is Feedback that also has the accessors property accesses found.
+type AccessorFeedback interface {
+	// Accessor is, for property access ip of fn whose receivers all had one shape and found the name
+	// an accessor of their prototype, the ref of the shape word of a way as Proto gives it, the
+	// prototype's entry, and the getter, a write's setter: nil when it may not be inlined. ok is
+	// false for any other site.
+	Accessor(fn *Fn, ip int) (at uint32, own int, target *Fn, ok bool)
+}
