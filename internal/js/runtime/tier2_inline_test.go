@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/samyfodil/warp/internal/compiler"
+	"github.com/samyfodil/warp/internal/mem"
 )
 
 // noSplices keeps the compiler from splicing the cases' callees into their callers, so that they are
@@ -138,6 +139,25 @@ func TestHotTierInlineOverflow(t *testing.T) {
 	got, st := runHotRecorded(t, src, false, 0, 2, 100)
 	if got != "RangeError" || st.Inlined == 0 || st.Overflows == 0 {
 		t.Errorf("tier 2 %q with %d inlined sites, %d overflowed deopts; want RangeError", got, st.Inlined, st.Overflows)
+	}
+}
+
+// A deopt whose this binding fails leaves no frame behind: the stack is as deep after the error as
+// before it.
+func TestHotTierInlineBindFault(t *testing.T) {
+	defer noSplices()()
+	tier2BindFault = func(vm *VM) error { return vm.throwStackOverflow(mem.ErrStackOverflow) }
+	defer func() { tier2BindFault = nil }()
+	src := `(function(){ function add(a, b){ return a + b }
+		function depth(n){ try { return depth(n + 1) } catch (e) { return n } }
+		function run(f, xs){ const before = depth(0); let faults = 0
+			for (let i = 0; i < xs.length; i++) { try { f(xs[i], 1) } catch (e) { faults++ } }
+			return [faults > 0, before - depth(0)] }
+		const xs = []; for (let i = 0; i < 400; i++) xs.push(i < 350 ? i : "x");
+		run(add, xs.slice(0, 20)); run(add, xs.slice(0, 20)); return String(run(add, xs)) })()`
+	got, st := runHotRecorded(t, src, false, 0, 2, 100)
+	if got != "true,0" || st.Inlined == 0 || st.FrameExits == 0 {
+		t.Errorf("tier 2 %q with %d inlined sites, %d deopts in inlined bodies; want true,0", got, st.Inlined, st.FrameExits)
 	}
 }
 
