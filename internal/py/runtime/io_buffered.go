@@ -355,6 +355,8 @@ func (r *Runtime) bufReadN(st mem.Ref, n int) (Value, error) {
 		r.ioSetInt(st, bfReadPos, r.ioInt(st, bfReadPos)+n)
 		return r.newBytes(string(avail[:n]))
 	}
+	// Consumed before the raw reads, during which another thread's buffered read takes no lock.
+	r.ioSetInt(st, bfReadPos, r.ioInt(st, bfReadPos)+len(avail))
 	out := avail
 	wanted := max(r.ioInt(st, bfSize), n)
 	blocked := false
@@ -382,25 +384,16 @@ func (r *Runtime) bufReadN(st mem.Ref, n int) (Value, error) {
 	return r.newBytes(string(out[:k]))
 }
 
-// bufPeek fills the read buffer with at most one raw read when it holds less than n, and returns
-// what it holds.
-func (r *Runtime) bufPeek(st mem.Ref, n int) ([]byte, error) {
-	size := r.ioInt(st, bfSize)
-	want := min(n, size)
-	have := r.bufReadAvail(st)
-	if len(have) < want || len(have) == 0 {
-		chunk, ok, err := r.rawRead(st, size-len(have))
-		if err != nil {
-			return nil, err
-		}
-		if ok && len(chunk) > 0 {
-			have = append(have, chunk...)
-			if err := r.bufSetRead(st, have); err != nil {
-				return nil, err
-			}
-		}
+// bufPeek returns the read buffer's unread bytes, filled by one raw read when there are none.
+func (r *Runtime) bufPeek(st mem.Ref) ([]byte, error) {
+	if have := r.bufReadAvail(st); len(have) > 0 {
+		return have, nil
 	}
-	return have, nil
+	chunk, ok, err := r.rawRead(st, r.ioInt(st, bfSize))
+	if err != nil || !ok || len(chunk) == 0 {
+		return nil, err
+	}
+	return chunk, r.bufSetRead(st, chunk)
 }
 
 // bufReadline reads through the next newline, at most limit bytes when limit >= 0.
@@ -410,7 +403,7 @@ func (r *Runtime) bufReadline(st mem.Ref, limit int) (Value, error) {
 		have := r.bufReadAvail(st)
 		if len(have) == 0 {
 			var err error
-			if have, err = r.bufPeek(st, 1); err != nil {
+			if have, err = r.bufPeek(st); err != nil {
 				return Value{}, err
 			}
 			if len(have) == 0 {
@@ -848,8 +841,8 @@ func lazyInit27() {
 				if err != nil {
 					return Value{}, err
 				}
-				n, err := r.sizeArg(args, 1)
-				if err != nil {
+				// As in CPython, the size is only checked.
+				if _, err := r.sizeArg(args, 1); err != nil {
 					return Value{}, err
 				}
 				if err := r.checkBufClosed(st, "peek of closed file"); err != nil {
@@ -865,7 +858,7 @@ func lazyInit27() {
 						return Value{}, err
 					}
 				}
-				b, err := r.bufPeek(st, max(n, 0))
+				b, err := r.bufPeek(st)
 				if err != nil {
 					return Value{}, err
 				}
@@ -968,7 +961,7 @@ func lazyInit27() {
 							}
 							got = append(got, chunk...)
 						} else if !(one && len(got) > 0) {
-							b, err := r.bufPeek(st, 1)
+							b, err := r.bufPeek(st)
 							if err != nil {
 								return Value{}, err
 							}

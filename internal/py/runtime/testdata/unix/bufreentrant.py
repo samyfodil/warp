@@ -190,18 +190,24 @@ for i in range(1, len(raw.out) + 1):
         start = i
 print(len(raw.out), all(n % 23 == 0 for n in runs))
 
-data = bytes(range(256))
+# Short reads are answered from the buffer without the lock while another thread is in a long one.
+data = bytes(range(256)) * 4
 f = io.BufferedReader(Slow(data), 16)
 got = []
-def read():
-    while chunk := f.read(5):
-        got.append(chunk)
-threads = [threading.Thread(target=read) for i in range(3)]
+def read(peek):
+    while True:
+        for n in (1, 19):
+            if peek:
+                f.peek()
+            if not (chunk := f.read(n)):
+                return
+            got.append(chunk)
+threads = [threading.Thread(target=read, args=(i == 0,)) for i in range(5)]
 for t in threads:
     t.start()
 for t in threads:
     t.join()
-print(sorted(b"".join(got)) == list(data))
+print(sorted(b"".join(got)) == sorted(data))
 
 
 # A wait for another thread's lock runs no signal handler: it runs once the call has the lock.
