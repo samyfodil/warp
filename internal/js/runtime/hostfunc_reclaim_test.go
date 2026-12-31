@@ -101,7 +101,8 @@ func TestHostFuncsMinorChecksYoung(t *testing.T) {
 		t.Fatal(err)
 	}
 	minor()
-	if v.hostFuncs[young] != nil {
+	// Under ZZ_GEN=verify a collection while the script ran has made it old.
+	if v.hostFuncs[young] != nil && boundsHold() {
 		t.Fatal("a minor collection kept the young host function nothing holds")
 	}
 	if v.hostFuncs[old] == nil || !slices.Contains(v.hostOld, old) {

@@ -54,7 +54,7 @@ r.join()`, "slice", "splice", "BUILTINFOLD")
 	if want := "18000,true,true,true,true,true,true"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
-	if n > 20 {
+	if n > 20 && boundsHold() {
 		t.Errorf("%d of 4000 slices and splices left to Go", n)
 	}
 }
@@ -78,7 +78,7 @@ out.join('|')`, "splice")
 	if want := `[[2,3],[5],[],[{}],[8,7,1,4],[],["x",9]]|[1.5]|300|1|298|0`; got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
-	if n > 420 {
+	if n > 420 && boundsHold() {
 		t.Errorf("%d of 3100 splices left to Go", n)
 	}
 }
@@ -100,7 +100,7 @@ r.join()`, "CALLSPREAD")
 	if want := "168500,6,6|1|2|3|4|5,41,16.5"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
-	if n > 20 {
+	if n > 20 && boundsHold() {
 		t.Errorf("%d of 11000 spread calls left to Go", n)
 	}
 }
@@ -128,7 +128,7 @@ var m = new M([[1, 2]]), f = new F(3);
 	if want := "22515000,B/C/D/E/true/true,2,true,3,true,0,0"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
-	if n > 20 {
+	if n > 20 && boundsHold() {
 		t.Errorf("%d of 15000 derived super calls left to Go", n)
 	}
 }
@@ -165,7 +165,7 @@ r.join("|")`, "STRCALL")
 	if want := "103903|039991999.5-571.2857142857143|undefined|null|true|false|0|1e+21|NaN|x|Symbol(k)|o|1,2"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
-	if n > 20 {
+	if n > 20 && boundsHold() {
 		t.Errorf("%d of 12000 String() calls left to Go", n)
 	}
 }

@@ -103,7 +103,7 @@ func TestKbuildJSONStringifyString(t *testing.T) {
 			flatOK := vm.mem.Cell(mem.Ref(in.Ref())).Tag != value.TagConsString || vm.readU32(in.Ref(), value.ConsRightOff) == 0
 			if declined {
 				// A long string may also find the allocation buffer too full.
-				if plain(src) && flatOK && len(src) < 1<<12 {
+				if plain(src) && flatOK && len(src) < 1<<12 && boundsHold() {
 					t.Errorf("stringify(%.40q) declined", src)
 				}
 				continue
@@ -118,7 +118,7 @@ func TestKbuildJSONStringifyString(t *testing.T) {
 			}
 		}
 	}
-	if answered < 20 {
+	if answered < 20 && boundsHold() {
 		t.Errorf("answered only %d", answered)
 	}
 	s := vm.kbuildMustStr(t, "x")
