@@ -132,3 +132,21 @@ func TestHotTierBuiltins(t *testing.T) {
 		})
 	}
 }
+
+// An element load makes no safe point, so a loop variable's slot can still hold an outer loop's
+// value where the inner loop needs the slot: the compile must not decline for it.
+func TestHotTierDeadSlot(t *testing.T) {
+	defer noSplices()()
+	src := `(function(){ function advance(n, bodies, pairs){
+			for (let s = 0; s < n; s++) {
+				for (const [[r1, m1], [r2, m2]] of pairs) { r1[0] += m2; r2[0] += m1 }
+				for (const [r, [vx]] of bodies) r[0] += vx } }
+		const bodies = [[[1.5], [1], 2], [[2.5], [2], 3]], pairs = [[[bodies[0][0], 1], [bodies[1][0], 2]]];
+		for (let k = 0; k < 20; k++) advance(100, bodies, pairs);
+		return String(bodies[0][0][0] + bodies[1][0][0]) })()`
+	bc, want := runStringTiers(t, src)
+	got, st := runHotRecorded(t, src, false, 0, 2, 100)
+	if bc != want || got != want || len(st.Declines) != 0 {
+		t.Errorf("tier 2 %q, baseline %q, want %q (declines %v)", got, bc, want, st.Declines)
+	}
+}

@@ -676,14 +676,14 @@ func (e *emitter) claimSlots(forced []map[int]*tier2.Value, out [][]*tier2.Value
 					everywhere = false
 					break
 				}
-				if slot < 0 && e.memIn[i][at] == nil && forced[i][at] == nil {
+				if slot < 0 && e.vacant(i, at) && forced[i][at] == nil {
 					slot = at
 				}
 			}
 			if everywhere && slot < 0 {
 				// Its slots are all taken (a phi's, say) where it is another register's value too, a MOV's
 				// copy the code never made: it lives in that one.
-				slot = e.copySlot(v, func(r int) bool { return e.memIn[i][r] == nil && forced[i][r] == nil })
+				slot = e.copySlot(v, func(r int) bool { return e.vacant(i, r) && forced[i][r] == nil })
 			}
 			if !everywhere || slot < 0 || slot >= e.nregs {
 				continue
@@ -697,6 +697,13 @@ func (e *emitter) claimSlots(forced []map[int]*tier2.Value, out [][]*tier2.Value
 		}
 	}
 	return claimed
+}
+
+// vacant reports whether slot r holds nothing that is read from block i on: a value may stay in a
+// slot past its last use, an outer loop's phi say.
+func (e *emitter) vacant(i, r int) bool {
+	x := e.memIn[i][r]
+	return x == nil || !e.liveIn[i].has(int(x.ID)) && (x.Op != tier2.OpPhi || x.Block != e.order[i])
 }
 
 // copySlot is a register whose slot free takes that some frame state says holds v, -1 for none.
