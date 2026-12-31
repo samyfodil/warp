@@ -22,6 +22,9 @@ func Optimize(f *Func) error {
 	forwardLoads(f)
 	fold(f)
 	cleanup(f)
+	// A branch folded away leaves trivial phis, which cleanup turns into what guards fold on.
+	fold(f)
+	cleanup(f)
 	floatArith(f)
 	cleanup(f)
 	floatCompares(f)
@@ -516,6 +519,24 @@ func boolAux(b bool) int64 {
 	return 0
 }
 
+// constKind is the kind of the tagged value v when its op says it.
+func constKind(v *Value) (uint64, bool) {
+	switch v.Op {
+	case OpConst:
+		return v.AuxV.Kind, v.Rep == RepTagged
+	case OpBoxI32, OpBoxF64:
+		return value.KindNumber, true
+	case OpBoxBool:
+		return value.KindBool, true
+	}
+	return 0, false
+}
+
+// unit reports whether v is the constant undefined or null, its kind's one value.
+func unit(v *Value) bool {
+	return v.Op == OpConst && (v.AuxV.Kind == value.KindUndefined || v.AuxV.Kind == value.KindNull)
+}
+
 func foldValue(f *Func, v *Value) {
 	for i, a := range v.Args {
 		v.Args[i] = resolve(a)
@@ -555,6 +576,14 @@ func foldValue(f *Func, v *Value) {
 		} else if x, ok := numberConst(a); ok {
 			if i, ok := exactI32(x); ok {
 				setConst(v, RepInt32, int64(i))
+			}
+		}
+	case OpStrictEq:
+		// An omitted argument's default test: undefined or null against a value of a known kind.
+		x, y := arg(0), arg(1)
+		if xk, ok := constKind(x); ok {
+			if yk, ok := constKind(y); ok && (unit(x) || unit(y)) {
+				setConst(v, RepBool, boolAux(xk == yk))
 			}
 		}
 	case OpCheckBool:

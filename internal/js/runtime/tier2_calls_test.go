@@ -19,6 +19,8 @@ var hotCallCases = []struct {
 	built func() uint64
 	// exits says the program fails a guard inside an inlined body.
 	exits bool
+	// sites is the fewest call sites the installed code has a body built into.
+	sites uint64
 }{
 	{name: "getter", built: tier2.AccessorCallsForTest, exits: true, src: `(function(){ class P { constructor(x){ this.x = x } get d(){ return this.x * 2 } }
 		function run(os){ let s = 0; const out = []; for (let i = 0; i < os.length; i++) { const r = os[i].d; if (i >= 348) out.push(r); else s += r } return [s, out] }
@@ -75,6 +77,9 @@ var hotCallCases = []struct {
 	{name: "boundMany", built: tier2.BoundCallsForTest, src: `(function(){ "use strict"; function pick(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, x){ return a + p * 1000 + q * 100000 + x }
 		function run(f, n){ let s = 0; for (let i = 0; i < n; i++) s += f(i); return s }
 		const f = pick.bind(null, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17); run(f, 20); run(f, 20); return run(f, 400) })()`},
+	{name: "boundDefault", built: tier2.BoundCallsForTest, sites: 1, src: `(function(){ class C { constructor(){ this.n = 0 } bump(by = 1){ this.n += by; return this.n } }
+		function run(c, f, n){ let s = 0; for (let i = 0; i < n; i++) s += f() + c.bump(2); return s }
+		const c = new C(), f = c.bump.bind(c); run(c, f, 20); run(c, f, 20); return [run(c, f, 400), c.n] })()`},
 	{name: "boundSwap", built: tier2.BoundCallsForTest, src: `(function(){ "use strict"; function add(a, b){ return a + b } function sub(a, b){ return a - b }
 		function run(fs, n){ let f = fs[0], s = 0; for (let i = 0; i < n; i++) { if (i === 200) f = fs[1]; if (i === 300) f = fs[2]; if (i === 350) f = fs[3]; s += f(i) } return s }
 		const fs = [add.bind(null, 1), sub.bind(null, 2), add.bind(null), add]; run(fs, 20); run(fs, 20); return run(fs, 400) })()`},
@@ -95,6 +100,9 @@ func TestHotTierCalls(t *testing.T) {
 			}
 			if tc.built() == before {
 				t.Errorf("nothing inlined (declines %v)", st.Declines)
+			}
+			if st.Inlined < tc.sites {
+				t.Errorf("%d sites inlined, want %d", st.Inlined, tc.sites)
 			}
 			if tc.exits && st.FrameExits == 0 {
 				t.Errorf("no deopt inside an inlined body (deopts %v)", st.Deopts)
