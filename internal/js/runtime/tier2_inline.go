@@ -68,7 +68,7 @@ func (vm *VM) tier2Callees(root int, fb *baseline.Feedback) map[int]*baseline.Ti
 				info := &baseline.Tier2Callee{Offsets: f.Offsets, Resumes: l.resumes, Forwards: l.forwards, Entries: l.entries,
 					Slots: int(f.Code.FrameSlots())}
 				if cell, ok := t.cells[c]; ok {
-					info.Feedback = vm.tier2Feedback(p, m, cell)
+					info.Feedback = vm.tier2Feedback(root, p, m, cell)
 					next = append(next, info.Feedback)
 				}
 				out[c] = info
