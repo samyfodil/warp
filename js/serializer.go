@@ -231,6 +231,9 @@ func (s *ValueSerializer) SetTreatArrayBufferViewsAsHostObjects(on bool) { s.vie
 
 // WriteValue writes v.
 func (s *ValueSerializer) WriteValue(v Value) error {
+	if s.r.faultErr != nil {
+		return s.r.faultErr
+	}
 	if v.r != nil && v.r != s.r {
 		return &EngineError{ErrForeignValue}
 	}
@@ -967,6 +970,9 @@ func (d *ValueDeserializer) ReadRawBytes(n int) ([]byte, bool) {
 
 // ReadValue reads one value.
 func (d *ValueDeserializer) ReadValue() (Value, error) {
+	if d.r.faultErr != nil {
+		return Value{}, d.r.faultErr
+	}
 	start := d.pos
 	v, ok, err := d.readObject()
 	if err != nil {

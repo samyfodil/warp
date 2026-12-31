@@ -255,6 +255,9 @@ func (r *Runtime) SetFastPath(fn Value, fp FastPath, data FastPathData) error {
 
 // ClearFastPath takes host function fn's fast path away: its Go function answers every call.
 func (r *Runtime) ClearFastPath(fn Value) error {
+	if r.faultErr != nil {
+		return r.faultErr
+	}
 	f, err := r.raw(fn)
 	if err != nil {
 		return err
