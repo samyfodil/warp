@@ -81,6 +81,11 @@ var tier2BirthCases = []struct {
 		function mk(i){ return {p: new P(i), q: new Q(i)}; }
 		let t = 0, ok = true; for (let i = 0; i < 3000; i++) { const {p, q} = mk(i); t += p.i + q.i; ok = ok && Object.getPrototypeOf(p) === Object.prototype && q.tag === "fn"; }
 		return [t, ok].join(); })()`, false, false},
+	{"newtarget", `(function(){ function F(i){ this.i = i; this.own = new.target === F; } class B { constructor(i){ this.i = i; this.nt = new.target.name; } } class D extends B {}
+		function mk(i){ return {f: new F(i), b: new B(i), d: new D(i)}; }
+		let t = 0, ok = true; for (let i = 0; i < 3000; i++) { const {f, b, d} = mk(i); t += f.i + b.i + d.i;
+			ok = ok && f.own && b.nt === "B" && d.nt === "D" && Object.getPrototypeOf(f) === F.prototype && Object.getPrototypeOf(d) === D.prototype; }
+		return [t, ok].join(); })()`, false, false},
 	{"throwing", `(function(){ function P(a){ this.a = a; if (a % 1000 === 999) throw new Error("at " + a); this.b = a; }
 		function mk(a){ return new P(a); }
 		let t = 0, e = []; for (let i = 0; i < 3000; i++) { try { t += mk(i).b; } catch (x) { e.push(x.message); } }
