@@ -3,6 +3,7 @@ package tier2
 import (
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/samyfodil/warp/internal/bytecode"
@@ -468,10 +469,19 @@ func (fr *frame) state(ip int) *FrameState {
 	if fr.stIP == ip && fr.st != nil {
 		return fr.st
 	}
+	if fr.depth > 0 && slices.Contains(fr.fn.Forwards, int32(ip)) {
+		panic(abortInline{"a guard where baseline code reads a forwarded value"})
+	}
 	regs := make([]*Value, fr.nregs)
 	live := fr.live[ip]
+	// A sloppy function's legacy arguments read its parameters from its frame: an inlined frame a
+	// deoptimization builds holds them, live or not.
+	params := 0
+	if fr.depth > 0 && fr.fn.Proto.LegacyAccessors() {
+		params = int(fr.fn.Proto.NumParams)
+	}
 	for r := 0; r < fr.nregs; r++ {
-		if live.has(uint16(r)) {
+		if r < params || live.has(uint16(r)) {
 			if v := fr.readIn(fr.cur, uint16(r)); v != frameRes {
 				regs[r] = v
 			}
@@ -1004,7 +1014,7 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 // value.
 func (fr *frame) getOwn(ip int, a, b, c uint16) bool {
 	pf, ok := fr.b.fb.(PropFeedback)
-	if !ok || fr.depth > 0 || fr.fn.Art != fr.b.f.Fn.Art {
+	if !ok || fr.fn.Art != fr.b.f.Fn.Art {
 		return false
 	}
 	own, own2, ok := pf.Prop(fr.fn, ip)
@@ -1027,7 +1037,7 @@ func (fr *frame) getOwn(ip int, a, b, c uint16) bool {
 // no such feedback, an entry from limit on, or the register holds no tagged value.
 func (fr *frame) shaped(ip int, r uint16, limit int) (obj *Value, own int, ok bool) {
 	pf, ok := fr.b.fb.(PropFeedback)
-	if !ok || fr.depth > 0 || fr.fn.Art != fr.b.f.Fn.Art {
+	if !ok || fr.fn.Art != fr.b.f.Fn.Art {
 		return nil, 0, false
 	}
 	at, shape, own, ok := pf.Shaped(fr.fn, ip)
@@ -1075,7 +1085,7 @@ func (fr *frame) setShaped(ip int, a, b, c uint16) bool {
 // reports whether it did.
 func (fr *frame) getProto(ip int, a, b, c uint16) bool {
 	pf, ok := fr.b.fb.(PropFeedback)
-	if !ok || fr.depth > 0 || fr.fn.Art != fr.b.f.Fn.Art {
+	if !ok || fr.fn.Art != fr.b.f.Fn.Art {
 		return false
 	}
 	at, own, ok := pf.Proto(fr.fn, ip)
@@ -1100,7 +1110,7 @@ func (fr *frame) getProto(ip int, a, b, c uint16) bool {
 // tagged value.
 func (fr *frame) setOwn(ip int, a, b, c uint16) bool {
 	pf, ok := fr.b.fb.(PropFeedback)
-	if !ok || fr.depth > 0 || fr.fn.Art != fr.b.f.Fn.Art {
+	if !ok || fr.fn.Art != fr.b.f.Fn.Art {
 		return false
 	}
 	own, _, ok := pf.Prop(fr.fn, ip)

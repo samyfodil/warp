@@ -168,6 +168,37 @@ func TestBuildInline(t *testing.T) {
 	}
 }
 
+// TestBuildInlineOrigin: the values the passes make in an inlined body (floatArith's conversions)
+// are the callee's, of the call it was inlined for, as the builder's are: the perf map names their
+// code by them and the deopt counts take the call's instruction.
+func TestBuildInlineOrigin(t *testing.T) {
+	art := compile(t, `"use strict"; function f(x, y){ return x * x + (y | 0) } function g(a, b){ return f(a, b) + 1 }`)
+	g, f := fnNamed(t, art, "g"), fnNamed(t, art, "f")
+	calls := map[int]*Fn{}
+	for ip := 0; ip < g.Len(); ip++ {
+		if op, _, _, _ := g.Instr(ip); op == bytecode.OpCall {
+			calls[ip] = f
+		}
+	}
+	fn, err := Build(g, int32Feedback{calls}, DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Optimize(fn); err != nil {
+		t.Fatal(err)
+	}
+	if len(fn.Inlined) != 1 || count(fn, OpI32ToF64, RepNone) == 0 {
+		t.Fatalf("want f inlined with a conversion in it:\n%s", fn)
+	}
+	for _, b := range fn.Blocks {
+		for _, v := range b.Values {
+			if v.Op == OpI32ToF64 && (v.In != f || v.Call == 0) {
+				t.Errorf("v%d %s: from %v, call %d", v.ID, v.Op, v.In, v.Call)
+			}
+		}
+	}
+}
+
 // TestBuildCorpus builds every function of the bytecode corpus without feedback, optimizes and
 // checks it, and reports the build time per function against the budget.
 func TestBuildCorpus(t *testing.T) {

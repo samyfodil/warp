@@ -75,6 +75,13 @@ func IsYieldExit(code uint64) bool { return code&^0xFFFFFFF == amd64.YieldExitFl
 // YieldExitIndex is the yield site a yield exit code names.
 func YieldExitIndex(code uint64) int { return int(code &^ amd64.YieldExitFlag) }
 
+// IsDeoptExit reports whether an exit code is a guard of an inlined body leaving Go to push its
+// frames. IsYieldExit holds of it too: ask this first.
+func IsDeoptExit(code uint64) bool { return code&^0x7FFFFFF == amd64.DeoptExitFlag }
+
+// DeoptExitID is the deoptimization a deopt exit code names.
+func DeoptExitID(code uint64) int { return int(code & 0x7FFFFFF) }
+
 // IsParkExit reports whether an exit code is a generator's or async function's park.
 func IsParkExit(code uint64) bool { return code&^1 == amd64.ParkExitFlag }
 

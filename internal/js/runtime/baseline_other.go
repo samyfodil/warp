@@ -41,6 +41,7 @@ type tier2State struct{}
 // Tier2Stats counts a VM's second-tier events.
 type Tier2Stats struct {
 	Recording, Queued, Installed, Declined, Entries, OSR, Panics, Reverted, Reoptimized uint64
+	Inlined, FrameExits, Overflows                                                      uint64
 	Declines, Reverts, Deopts                                                           map[string]uint64
 }
 
@@ -52,6 +53,8 @@ func (vm *VM) Tier2Stats() (Tier2Stats, bool) { return Tier2Stats{}, false }
 func (vm *VM) tier2Counters(*bytecode.Artifact) (value.Value, error) { return value.Undefined, nil }
 
 func (vm *VM) tier2Yield(int, *shared.Fn, int) (*shared.Fn, int, bool) { return nil, 0, false }
+
+func (vm *VM) tier2Deopt(mem.Ref, int, int) (mem.Ref, int, int, int, error) { return 0, 0, 0, 0, nil }
 
 func (vm *VM) releaseFnCode(idx int) {
 	if idx < len(vm.nat.Fns) {

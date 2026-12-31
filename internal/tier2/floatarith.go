@@ -121,6 +121,7 @@ func floatArith(f *Func) {
 					w = f.newValue(b, OpF64CheckI32, RepInt32, int(v.PC), []*Value{a})
 					w.State = v.State
 				}
+				w.Call, w.In = v.Call, v.In
 				v.SetArg(k, w)
 				b.Values = slices.Insert(b.Values, i, w)
 				i++

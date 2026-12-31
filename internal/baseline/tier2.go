@@ -51,6 +51,54 @@ type Tier2Request struct {
 	// at zero it is set to StressEvery again and the guard's stub runs, the guard's deoptimization
 	// forced. 0: none.
 	Stress, StressEvery uint32
+	// Callees is, by flat id, the functions the compile may build into the function's calls, and into
+	// those bodies' calls: ones the recorded call sites named that need no more than a frame.
+	Callees map[int]*Tier2Callee
+	// DeoptBase is how many Deopts the function's earlier code names: the body's follow them.
+	DeoptBase int
+}
+
+// A Tier2Callee is what a compile reads of a function it may inline: what its sites recorded (nil:
+// nothing), its baseline code's instruction offsets and call resumes, the instructions whose code
+// there reads registers the one before left and has no entry that loads them (Linked.FwdIns), those
+// entries (Linked.FwdEntries), and its frame's window slots.
+type Tier2Callee struct {
+	Feedback *Feedback
+	Offsets  []int32
+	Resumes  []PCRange
+	Forwards []int32
+	Entries  []PCRange
+	Slots    int
+}
+
+// A Deopt is the frames of the bodies inlined where a guard of tier-2 code failed, which the code
+// leaves Go to push (docs/74), outermost first. The code wrote each frame's live slots where the
+// frame goes: the first's window a frame header past the stack top, each next one's past the frame
+// before it.
+type Deopt struct {
+	Frames []DeoptFrame
+	// Off is the offset in the innermost function's code where it goes on, PC the function's own
+	// call instruction the frames are under.
+	Off, PC int32
+}
+
+// A DeoptFrame is one frame of a Deopt: of flat function Fn, its window Slots slots, the Live ones
+// written. Its caller is the frame before it (the first's, the function's own), which calls it with
+// this in slot Base and the function in Base+1, and resumes at code offset Ret with its value in
+// slot Dst.
+type DeoptFrame struct {
+	Fn        int
+	Slots     int
+	Ret       int32
+	Dst, Base uint16
+	Live      []uint16
+}
+
+// An InlineRange is the code of instruction PC, of kind Op, of flat function Fn's body inlined,
+// from Off to the next PCRange.
+type InlineRange struct {
+	Off, Fn, PC int32
+	Op          bytecode.Op
 }
 
 // DeoptLimit is how many times the guards made from one instruction deoptimize before the code asks
@@ -212,6 +260,11 @@ type Tier2Code struct {
 	FwdIns               []FwdIn
 	Counts               []CountCheck
 	CallEntry, SiteEntry int32
+	// Inlined is how many calls the body has their callee built into, Deopts what its guards inside
+	// them leave Go (their exit codes count from Tier2Request.DeoptBase), Ranges its inlined code.
+	Inlined int
+	Deopts  []Deopt
+	Ranges  []InlineRange
 }
 
 // A PCRange is the code of instruction PC: from Off to the next range's Off.

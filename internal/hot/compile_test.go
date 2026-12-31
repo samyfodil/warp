@@ -45,7 +45,7 @@ func TestSiteFeedback(t *testing.T) {
 		{PC: 4, Op: bytecode.OpCall, Callee: 12 + 1},
 		{PC: 5, Op: bytecode.OpCall, Callee: baseline.CalleeMegamorphic},
 	}}}
-	fb := siteFeedback(src, req)
+	fb := siteFeedback(src, req.Self-req.Fi, req.Feedback)
 	if b, c := fb.Operands(src, 2); b != tier2.SeenInt32 || c != tier2.SeenString {
 		t.Errorf("operands at 2: %#x, %#x", b, c)
 	}
@@ -57,7 +57,7 @@ func TestSiteFeedback(t *testing.T) {
 	}
 	req.Feedback = nil
 	defer SetSpeculateForTest(tier2.SeenDouble)()
-	if b, _ := siteFeedback(src, req).Operands(src, 2); b != tier2.SeenDouble {
+	if b, _ := siteFeedback(src, req.Self-req.Fi, req.Feedback).Operands(src, 2); b != tier2.SeenDouble {
 		t.Errorf("no feedback: operands %#x, want the test speculation", b)
 	}
 }
