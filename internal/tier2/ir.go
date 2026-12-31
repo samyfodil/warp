@@ -322,7 +322,8 @@ func (o Op) HasEffect() bool {
 }
 
 // Fn is one function's bytecode: its module's artifact and its index there. Ref is the runtime's
-// packed function reference, for the runtime and the backend; the front end does not read it.
+// packed function reference, for the runtime and the backend; for a callee, the flat function id its
+// function objects hold, which the front end checks the callee against.
 type Fn struct {
 	Art   *bytecode.Artifact
 	Idx   int
@@ -331,7 +332,6 @@ type Fn struct {
 	// Forwards is, of an inlined callee, the instructions whose baseline code reads an operand from
 	// registers the instruction before left it in, with no entry that loads it: no guard of an inlined
 	// body deoptimizes into one.
-	// Ref is, for a callee, the flat function id its function objects hold.
 	Forwards []int32
 }
 

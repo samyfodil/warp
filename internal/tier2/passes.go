@@ -54,7 +54,7 @@ func floatCompares(f *Func) {
 					a.Rep, a.Aux = RepFloat64, int64(math.Float64bits(float64(int32(a.Aux))))
 				default:
 					w := f.newValue(b, OpI32ToF64, RepFloat64, int(v.PC), []*Value{a})
-					w.Uses = 1
+					w.Uses, w.Call, w.In = 1, v.Call, v.In
 					a.Uses--
 					v.Args[k] = w
 					b.Values = slices.Insert(b.Values, i, w)
@@ -359,7 +359,7 @@ func selectReps(f *Func) {
 			for _, v := range b.Values {
 				if cand[v] {
 					p := f.newValue(b, OpPhi, rep, int(v.PC), nil)
-					p.Aux = v.Aux
+					p.Aux, p.Call, p.In = v.Aux, v.Call, v.In
 					unboxed[v] = p
 				}
 			}
