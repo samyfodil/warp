@@ -77,6 +77,8 @@ type pyThread struct {
 	jumpErr        string
 	jumpAt         int
 	yielding       bool
+	// holdSignals keeps a wait from running the main thread's signal handlers (bufEnter).
+	holdSignals bool
 }
 
 // gil is the global interpreter lock. changed is closed and replaced at each take and release that
@@ -331,7 +333,8 @@ func (r *Runtime) block(ch <-chan struct{}, deadline time.Time) (bool, error) {
 	fin, wake := r.finalize, r.sigWake
 	if t.ident == 1 {
 		fin = nil
-	} else {
+	}
+	if t.ident != 1 || t.holdSignals {
 		wake = nil
 	}
 	tick := time.NewTicker(10 * time.Millisecond)

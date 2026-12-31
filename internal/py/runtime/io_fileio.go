@@ -88,10 +88,10 @@ func (r *Runtime) fdWrite(d *pyFD, data []byte) (int, error) {
 }
 
 // writeAll is write(2) of data to d: on a blocking descriptor the chunks fdIO cuts it into until all
-// is written, or until a signal is pending once some is, the partial count an interrupted write
-// returns; on a non-blocking one a single attempt. A write failing after some data gives that count,
-// as the system call does; a signal handler's exception raised while waiting propagates, the count
-// lost as in CPython.
+// is written, or in the main thread until a signal is pending once some is, the partial count an
+// interrupted write returns; on a non-blocking one a single attempt. A write failing after some data
+// gives that count, as the system call does; a signal handler's exception raised while waiting
+// propagates, the count lost as in CPython.
 func (r *Runtime) writeAll(d *pyFD, data []byte, write func([]byte) (int, error)) (int, error) {
 	total := 0
 	for {
@@ -111,7 +111,7 @@ func (r *Runtime) writeAll(d *pyFD, data []byte, write func([]byte) (int, error)
 			return total, nil
 		case err != nil:
 			return 0, err
-		case total >= len(data) || k == 0 || !d.blocking() || r.sigTripped.Load():
+		case total >= len(data) || k == 0 || !d.blocking() || r.cur.ident == 1 && r.sigTripped.Load():
 			return total, nil
 		}
 	}
