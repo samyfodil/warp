@@ -14,12 +14,8 @@ TEXT ·handGenResume(SB), NOSPLIT|NOFRAME, $0-0
 	CBZ  R20, handoff
 	MOVWU const_hkGenState(R8), R7
 	CMP  $const_hkGenSuspended, R7
-	BEQ  young
+	BEQ  fn
 	CBNZ R7, handoff
-young:
-	MOVBU const_hkGCFlags(R8), R7
-	TBZ  $const_hkOldBit, R7, fn
-	TBZ  $const_hkRememberedBit, R7, handoff
 fn:
 	// R6: the native table entry of the function (R5 its flat id), a sync generator of the running
 	// realm with code.
@@ -52,6 +48,8 @@ fn:
 	MOVD const_hkStackLimit(R1), R4
 	CMP  R4, R7
 	BHI  handoff
+	// The generator's state and frame are written: mem.Barrier of its cell.
+	REMEMBER(R19, R7, R4, handoff)
 	// Taken: the value in the yield's register (none at the start), and a delegating park's mode
 	// next (Number 0) in the register after it.
 	MOVWU const_hkGenState(R8), R7
@@ -193,10 +191,8 @@ hpark:
 	MOVD $const_hkGenCompleted, R7
 state:
 	MOVW R7, const_hkGenState(R6)
-	MOVBU const_hkGCFlags(R6), R9
-	TBZ  $const_hkOldBit, R9, realm
-	TBZ  $const_hkRememberedBit, R9, togo
-realm:
+	SUB  R1, R6, R9
+	REMEMBER(R9, R7, R10, togo)
 	MOVBU const_hkRealm(R1), R9
 	MOVBU const_hkACHStack+4(R4), R10
 	CMP  R9, R10
@@ -210,14 +206,11 @@ realm:
 	MOVD R22, R13
 	B    pop
 result:
-	// R13: the result object, R8 its address, which takes a reference while young or remembered.
+	// R13: the result object, R8 its address, which takes a reference.
 	MOVWU const_hkGCOut(R4), R13
 	CBZ  R13, togo
 	ADD  R13, R1, R8
-	MOVBU const_hkGCFlags(R8), R9
-	TBZ  $const_hkOldBit, R9, out
-	TBZ  $const_hkRememberedBit, R9, togo
-out:
+	REMEMBER(R13, R9, R7, togo)
 	STP  (R21, R22), const_hkEntValue(R8)
 	MOVD $1, R9
 	CBZ  R0, done

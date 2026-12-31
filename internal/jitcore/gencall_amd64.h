@@ -3,7 +3,7 @@
 // R12 the object the step's result goes in (0: none yet), R10 the record word1 of the consumer's call
 // (the resume's offset in its code and dst), R11 the resume address, X1 the value the resume
 // delivers. A sync generator of the running realm, with code its heap frame holds, parked at a yield (or at its start with the
-// code offset known), young or remembered, is entered at its park's code offset as a direct callee
+// code offset known), remembered when old, is entered at its park's code offset as a direct callee
 // is: its activation charged to the call stack by a frame that keeps the resume's state
 // (jitcore.AsyncCall* with GenCallFlag, GenCallOut), whose ref is its record's word1 next to the
 // sentinel naming its generator; running on its own handler stack (a spare when it has none), as
@@ -23,14 +23,9 @@ TEXT ·handGenResume(SB), NOSPLIT|NOFRAME, $0-0
 	JEQ  handoff
 	MOVL const_hkGenState(R8), AX
 	CMPL AX, $const_hkGenSuspended
-	JEQ  young
+	JEQ  fn
 	TESTL AX, AX
 	JNE  handoff
-young:
-	TESTB $const_hkOld, const_hkGCFlags(R8)
-	JEQ  fn
-	TESTB $const_hkRemembered, const_hkGCFlags(R8)
-	JEQ  handoff
 fn:
 	// R9: the native table entry of the function (DX its flat id), a sync generator of the running
 	// realm with code.
@@ -59,6 +54,8 @@ fn:
 	ADDQ $const_hkGenAcct, AX
 	CMPQ AX, const_hkStackLimit(SI)
 	JHI  handoff
+	// The generator's state and frame are written: mem.Barrier of its cell.
+	REMEMBER(R15, AX, handoff)
 	// Taken: the value in the yield's register (none at the start), and a delegating park's mode
 	// next (Number 0) in the register after it.
 	CMPL const_hkGenState(R8), $const_hkGenSuspended
@@ -160,10 +157,10 @@ handoff:
 // sentinel; the body's stack goes back in its generator (a spare when no handler is live) and the
 // consumer's is restored; the generator is suspended or completed. The step's value and done go in
 // the consumer's result object, which is the out slot's as the charge frame is popped and the consumer
-// resumes. A stack Go made (pinned, which only Go parks), a generator a collection made old and
-// nothing remembered since, a realm the body left switched and a result object neither young nor
-// remembered hand the end to Go through the instruction's handoff (mem.HostCallGen, the charge frame's
-// ref in HdrScratch0; genCallOp), the end's code and value in the charge frame.
+// resumes; the generator and the result object, when old, are remembered. A stack Go made (pinned,
+// which only Go parks), a realm the body left switched and a full remembered-set buffer hand the end
+// to Go through the instruction's handoff (mem.HostCallGen, the charge frame's ref in HdrScratch0;
+// genCallOp), the end's code and value in the charge frame.
 TEXT ·handGenEnd(SB), NOSPLIT|NOFRAME, $0-0
 	MOVL R10, R15
 	MOVQ AX, const_hkACCode(SI)(R15*1)
@@ -213,11 +210,9 @@ hpark:
 	MOVL $const_hkGenCompleted, BX
 state:
 	MOVL BX, const_hkGenState(R11)
-	TESTB $const_hkOld, const_hkGCFlags(R11)
-	JEQ  realm
-	TESTB $const_hkRemembered, const_hkGCFlags(R11)
-	JEQ  togo
-realm:
+	MOVQ R11, BX
+	SUBQ SI, BX
+	REMEMBER(BX, R10, togo)
 	MOVBLZX const_hkRealm(SI), BX
 	CMPB BL, const_hkACHStack+4(SI)(R15*1)
 	JNE  togo
@@ -233,15 +228,11 @@ realm:
 	MOVQ X0, R8
 	JMP  pop
 result:
-	// R8: the result object, which takes a reference while young or remembered.
+	// R8: the result object, which takes a reference.
 	MOVL const_hkGCOut(SI)(R15*1), R8
 	TESTL R8, R8
 	JEQ  togo
-	TESTB $const_hkOld, const_hkGCFlags(SI)(R8*1)
-	JEQ  out
-	TESTB $const_hkRemembered, const_hkGCFlags(SI)(R8*1)
-	JEQ  togo
-out:
+	REMEMBER(R8, BX, togo)
 	MOVOU X1, const_hkEntValue(SI)(R8*1)
 	MOVL $1, BX
 	TESTQ AX, AX

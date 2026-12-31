@@ -2,7 +2,10 @@
 
 package runtime
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 // genCallSrc resumes generators from machine code (handGenResume, docs/89) in every way a for-of,
 // next(v) (called, through call and apply) and yield* step them: plain yields, nested pipelines whose
@@ -125,15 +128,41 @@ func TestGenCallResumes(t *testing.T) {
 			if s != want {
 				t.Errorf("native=%v stress=%v:\n got %s\nwant %s", native, stress, s, want)
 			}
-			// Three runs step generators over 5,000 times, from for-of, next(v) and yield*.
-			t.Logf("native=%v stress=%v: %d resumes Go drove, %d ends Go made", native, stress, v.genBaselineRuns, v.genCallGoEnds)
-			if native && v.genBaselineRuns > 250 {
-				t.Errorf("native=%v stress=%v: Go drove %d resumes, want most in machine code", native, stress, v.genBaselineRuns)
-			}
-			// A generator's return ends its last step in machine code too (the return template).
-			if native && v.genCallGoEnds > 40 {
-				t.Errorf("native=%v stress=%v: Go made %d ends of resumes, want most in machine code", native, stress, v.genCallGoEnds)
+			if native {
+				checkGenSteps(t, v, fmt.Sprintf("stress=%v", stress))
 			}
 		}
+	}
+}
+
+// checkGenSteps checks that genCallSrc's steps, over 5,000 from for-of, next(v) and yield*, stayed
+// in machine code.
+func checkGenSteps(t *testing.T, v *VM, mode string) {
+	t.Helper()
+	t.Logf("%s: %d resumes Go drove, %d ends Go made", mode, v.genBaselineRuns, v.genCallGoEnds)
+	// Under ZZ_INC=verify a mark is under way at most safe points, so under collection stress no
+	// sweep refills the allocation buffer and a resume that runs out of it goes to Go.
+	if v.genBaselineRuns > 250 && !incVerifyForTest {
+		t.Errorf("%s: Go drove %d resumes, want most in machine code", mode, v.genBaselineRuns)
+	}
+	// A generator's return ends its last step in machine code too (the return template).
+	if v.genCallGoEnds > 40 {
+		t.Errorf("%s: Go made %d ends of resumes, want most in machine code", mode, v.genCallGoEnds)
+	}
+}
+
+// TestGenCallResumesRemembers: collections make old the generators, the steps' result objects and
+// the for-of's scratch result, and machine code remembers them (docs/95) instead of handing the
+// resume or its end to Go.
+//
+// Ablate: in handGenResume, handGenEnd or handIterNext, hand off an old unremembered cell where
+// REMEMBER is.
+func TestGenCallResumesRemembers(t *testing.T) {
+	for _, mode := range []struct {
+		name string
+		opt  Option
+	}{{"generational", WithGenerational()}, {"incremental", WithIncrementalMarking()}} {
+		v := drainVM(t, genCallSrc, true, true, mode.opt)
+		checkGenSteps(t, v, mode.name)
 	}
 }
