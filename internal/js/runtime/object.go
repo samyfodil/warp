@@ -640,16 +640,11 @@ func (vm *VM) exoticDataProp(objRef, keyRef uint32) (writable, found bool) {
 	return false, false
 }
 
-// boxedStringIndexValue returns the single-code-unit String at an IN-RANGE integer index of a String
-// exotic object — its StringGetOwnProperty own property, which lives in [[StringData]] and never in
-// the entry chain — and whether objRef/keyRef is that shape at all. "length" is an ordinary own
-// property on the wrapper and is deliberately not reported here.
-func (vm *VM) boxedStringIndexValue(objRef, keyRef uint32) (value.Value, bool) {
-	n, isStr := vm.boxedStringUnitLen(objRef)
-	if !isStr || vm.isSymbolKey(keyRef) {
-		return value.Undefined, false
-	}
-	if idx, ok := canonicalIndexString(vm.mem.ReadString(keyRef)); !ok || int(idx) >= n {
+// boxedStringOwnValue returns a String exotic object's own property that lives in [[StringData]] and
+// never in the entry chain ("length", or the code unit at an in-range index), and whether
+// objRef/keyRef is that shape at all.
+func (vm *VM) boxedStringOwnValue(objRef, keyRef uint32) (value.Value, bool) {
+	if _, isStr := vm.boxedStringUnitLen(objRef); !isStr {
 		return value.Undefined, false
 	}
 	return vm.exoticOwnValue(objRef, keyRef)
