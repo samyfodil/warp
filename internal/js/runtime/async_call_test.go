@@ -333,6 +333,7 @@ func censusCount(c map[string]int, prefix string) int {
 // and in the innermost of a chain of nested async calls: the caller's driver serves each exit, no
 // call hands off but for an object returned after one, and the log is the bytecode tier's.
 func TestAsyncCallExitsServed(t *testing.T) {
+	defer SetTier2ForTest("", 0)()
 	const src = `var log = [];
 var o = {}; Object.defineProperty(o, "g", {get: seven});
 function nested(x) { try { return twice(x); } finally { log.push("nf"); } }
