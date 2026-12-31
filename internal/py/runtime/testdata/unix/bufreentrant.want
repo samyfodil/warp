@@ -1,0 +1,172 @@
+write reentrant call inside <_io.BufferedWriter name='pipe'>
+flush reentrant call inside <_io.BufferedWriter name='pipe'>
+truncate reentrant call inside <_io.BufferedWriter name='pipe'>
+detach reentrant call inside <_io.BufferedWriter name='pipe'>
+close reentrant call inside <_io.BufferedWriter name='pipe'>
+1048576
+received 1048576 True
+BufferedWriter
+write reentrant call inside <_io.BufferedWriter name='raw'>
+write nothing reentrant call inside <_io.BufferedWriter name='raw'>
+flush reentrant call inside <_io.BufferedWriter name='raw'>
+truncate reentrant call inside <_io.BufferedWriter name='raw'>
+seek reentrant call inside <_io.BufferedWriter name='raw'>
+tell ok int
+detach reentrant call inside <_io.BufferedWriter name='raw'>
+close reentrant call inside <_io.BufferedWriter name='raw'>
+20
+write reentrant call inside <_io.BufferedWriter name='raw'>
+write nothing reentrant call inside <_io.BufferedWriter name='raw'>
+flush reentrant call inside <_io.BufferedWriter name='raw'>
+truncate reentrant call inside <_io.BufferedWriter name='raw'>
+seek reentrant call inside <_io.BufferedWriter name='raw'>
+tell ok int
+detach reentrant call inside <_io.BufferedWriter name='raw'>
+close reentrant call inside <_io.BufferedWriter name='raw'>
+write reentrant call inside <_io.BufferedWriter name='raw'>
+write nothing reentrant call inside <_io.BufferedWriter name='raw'>
+flush reentrant call inside <_io.BufferedWriter name='raw'>
+truncate reentrant call inside <_io.BufferedWriter name='raw'>
+seek reentrant call inside <_io.BufferedWriter name='raw'>
+tell ok int
+detach reentrant call inside <_io.BufferedWriter name='raw'>
+close reentrant call inside <_io.BufferedWriter name='raw'>
+escaping reentrant call inside <_io.BufferedWriter name='raw'>
+b'outerouterouteroutertailkept'
+True
+BufferedRandom
+write reentrant call inside <_io.BufferedRandom name='raw'>
+write nothing reentrant call inside <_io.BufferedRandom name='raw'>
+flush reentrant call inside <_io.BufferedRandom name='raw'>
+truncate reentrant call inside <_io.BufferedRandom name='raw'>
+seek reentrant call inside <_io.BufferedRandom name='raw'>
+tell ok int
+detach reentrant call inside <_io.BufferedRandom name='raw'>
+close reentrant call inside <_io.BufferedRandom name='raw'>
+20
+write reentrant call inside <_io.BufferedRandom name='raw'>
+write nothing reentrant call inside <_io.BufferedRandom name='raw'>
+flush reentrant call inside <_io.BufferedRandom name='raw'>
+truncate reentrant call inside <_io.BufferedRandom name='raw'>
+seek reentrant call inside <_io.BufferedRandom name='raw'>
+tell ok int
+detach reentrant call inside <_io.BufferedRandom name='raw'>
+close reentrant call inside <_io.BufferedRandom name='raw'>
+write reentrant call inside <_io.BufferedRandom name='raw'>
+write nothing reentrant call inside <_io.BufferedRandom name='raw'>
+flush reentrant call inside <_io.BufferedRandom name='raw'>
+truncate reentrant call inside <_io.BufferedRandom name='raw'>
+seek reentrant call inside <_io.BufferedRandom name='raw'>
+tell ok int
+detach reentrant call inside <_io.BufferedRandom name='raw'>
+close reentrant call inside <_io.BufferedRandom name='raw'>
+escaping reentrant call inside <_io.BufferedRandom name='raw'>
+b'outerouterouteroutertailkept'
+True
+reading
+BufferedReader
+read reentrant call inside <_io.BufferedReader name='raw'>
+read 5 reentrant call inside <_io.BufferedReader name='raw'>
+read 0 ok b''
+read1 reentrant call inside <_io.BufferedReader name='raw'>
+read1 0 ok b''
+readinto reentrant call inside <_io.BufferedReader name='raw'>
+readinto 0 reentrant call inside <_io.BufferedReader name='raw'>
+readinto1 reentrant call inside <_io.BufferedReader name='raw'>
+readline reentrant call inside <_io.BufferedReader name='raw'>
+readline 0 ok b''
+next reentrant call inside <_io.BufferedReader name='raw'>
+peek reentrant call inside <_io.BufferedReader name='raw'>
+seek reentrant call inside <_io.BufferedReader name='raw'>
+tell ok int
+close reentrant call inside <_io.BufferedReader name='raw'>
+b'lin'
+read reentrant call inside <_io.BufferedReader name='raw'>
+read 5 reentrant call inside <_io.BufferedReader name='raw'>
+read 0 ok b''
+read1 reentrant call inside <_io.BufferedReader name='raw'>
+read1 0 ok b''
+readinto reentrant call inside <_io.BufferedReader name='raw'>
+readinto 0 reentrant call inside <_io.BufferedReader name='raw'>
+readinto1 reentrant call inside <_io.BufferedReader name='raw'>
+readline reentrant call inside <_io.BufferedReader name='raw'>
+readline 0 ok b''
+next reentrant call inside <_io.BufferedReader name='raw'>
+peek reentrant call inside <_io.BufferedReader name='raw'>
+seek reentrant call inside <_io.BufferedReader name='raw'>
+tell ok int
+close reentrant call inside <_io.BufferedReader name='raw'>
+b'e one\n'
+read reentrant call inside <_io.BufferedReader name='raw'>
+read 5 reentrant call inside <_io.BufferedReader name='raw'>
+read 0 ok b''
+read1 reentrant call inside <_io.BufferedReader name='raw'>
+read1 0 ok b''
+readinto reentrant call inside <_io.BufferedReader name='raw'>
+readinto 0 reentrant call inside <_io.BufferedReader name='raw'>
+readinto1 reentrant call inside <_io.BufferedReader name='raw'>
+readline reentrant call inside <_io.BufferedReader name='raw'>
+readline 0 ok b''
+next reentrant call inside <_io.BufferedReader name='raw'>
+peek reentrant call inside <_io.BufferedReader name='raw'>
+seek reentrant call inside <_io.BufferedReader name='raw'>
+tell ok int
+close reentrant call inside <_io.BufferedReader name='raw'>
+b'line two\n'
+BufferedRandom
+read reentrant call inside <_io.BufferedRandom name='raw'>
+read 5 reentrant call inside <_io.BufferedRandom name='raw'>
+read 0 ok b''
+read1 reentrant call inside <_io.BufferedRandom name='raw'>
+read1 0 ok b''
+readinto reentrant call inside <_io.BufferedRandom name='raw'>
+readinto 0 reentrant call inside <_io.BufferedRandom name='raw'>
+readinto1 reentrant call inside <_io.BufferedRandom name='raw'>
+readline reentrant call inside <_io.BufferedRandom name='raw'>
+readline 0 ok b''
+next reentrant call inside <_io.BufferedRandom name='raw'>
+peek reentrant call inside <_io.BufferedRandom name='raw'>
+seek reentrant call inside <_io.BufferedRandom name='raw'>
+tell ok int
+close reentrant call inside <_io.BufferedRandom name='raw'>
+b'lin'
+read reentrant call inside <_io.BufferedRandom name='raw'>
+read 5 reentrant call inside <_io.BufferedRandom name='raw'>
+read 0 ok b''
+read1 reentrant call inside <_io.BufferedRandom name='raw'>
+read1 0 ok b''
+readinto reentrant call inside <_io.BufferedRandom name='raw'>
+readinto 0 reentrant call inside <_io.BufferedRandom name='raw'>
+readinto1 reentrant call inside <_io.BufferedRandom name='raw'>
+readline reentrant call inside <_io.BufferedRandom name='raw'>
+readline 0 ok b''
+next reentrant call inside <_io.BufferedRandom name='raw'>
+peek reentrant call inside <_io.BufferedRandom name='raw'>
+seek reentrant call inside <_io.BufferedRandom name='raw'>
+tell ok int
+close reentrant call inside <_io.BufferedRandom name='raw'>
+b'e one\n'
+read reentrant call inside <_io.BufferedRandom name='raw'>
+read 5 reentrant call inside <_io.BufferedRandom name='raw'>
+read 0 ok b''
+read1 reentrant call inside <_io.BufferedRandom name='raw'>
+read1 0 ok b''
+readinto reentrant call inside <_io.BufferedRandom name='raw'>
+readinto 0 reentrant call inside <_io.BufferedRandom name='raw'>
+readinto1 reentrant call inside <_io.BufferedRandom name='raw'>
+readline reentrant call inside <_io.BufferedRandom name='raw'>
+readline 0 ok b''
+next reentrant call inside <_io.BufferedRandom name='raw'>
+peek reentrant call inside <_io.BufferedRandom name='raw'>
+seek reentrant call inside <_io.BufferedRandom name='raw'>
+tell ok int
+close reentrant call inside <_io.BufferedRandom name='raw'>
+b'line two\n'
+pair
+write reentrant call inside <_io.BufferedWriter name='raw'>
+flush reentrant call inside <_io.BufferedWriter name='raw'>
+read ok b'abc'
+b'outerouterouterouter'
+690 True
+True
+alarm after the holder True
