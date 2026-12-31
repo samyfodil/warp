@@ -206,6 +206,19 @@ func (in *Interp) eval(f *Func, v *Value, vals []value.Value, h Host, writeBack 
 		return value.Value{Payload: uint64(evalF64(v.Op, arg(0).f(), arg(1).f()))}, true, nil
 	case OpNegF64:
 		return f64v(-arg(0).f()), true, nil
+	case OpAbsF64, OpFloorF64, OpCeilF64, OpTruncF64, OpRoundF64, OpSqrtF64, OpPowHalfF64:
+		return f64v(math1(v.Op, arg(0).f())), true, nil
+	case OpMinF64, OpMaxF64:
+		x, y := arg(0).f(), arg(1).f()
+		switch {
+		case math.IsNaN(x) || math.IsNaN(y):
+			return f64v(math.NaN()), true, nil
+		case v.Op == OpMinF64:
+			return f64v(math.Min(x, y)), true, nil
+		}
+		return f64v(math.Max(x, y)), true, nil
+	case OpImulI32:
+		return i32v(arg(0).i() * arg(1).i()), true, nil
 	case OpShrUF64:
 		return f64v(float64(uint32(arg(0).i()) >> (uint32(arg(1).i()) & 31))), true, nil
 	case OpI32ToF64:

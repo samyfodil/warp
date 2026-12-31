@@ -11,11 +11,12 @@ type (
 )
 
 const (
-	numFP     = amd64.HotFPRegs
-	scratchFP = amd64.HotScratch
-	gpScratch = 0
-	maxSlot   = amd64.HotMaxSlot
-	maxConst  = amd64.HotMaxConst
+	numFP      = amd64.HotFPRegs
+	scratchFP  = amd64.HotScratch
+	scratchFP2 = amd64.HotScratch2
+	gpScratch  = 0
+	maxSlot    = amd64.HotMaxSlot
+	maxConst   = amd64.HotMaxConst
 
 	edgeToNext   = amd64.EdgeToNext
 	edgeToTarget = amd64.EdgeToTarget
@@ -33,3 +34,5 @@ const (
 )
 
 var gpRegs = amd64.HotGPRegs
+
+var hotRounds = amd64.HotRounds

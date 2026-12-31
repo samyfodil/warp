@@ -478,8 +478,10 @@ const (
 	MathMaxID   = 5 // 2-arg: Math.max(a,b)
 	MathMinID   = 6 // 2-arg: Math.min(a,b)
 
-	MathTableSlots    = 8
-	MathTableBodySize = MathTableSlots * 4 // 8 × u32 method refs (5 unary + max/min + round)
+	MathImulID        = 8 // identities only: no fold opcode
+	MathPowID         = 9
+	MathTableSlots    = 10
+	MathTableBodySize = MathTableSlots * 4 // u32 method refs: 5 unary, max/min, round, imul, pow
 )
 
 // TagPredMethods cell body — the intrinsic predicate-method ref table, published at

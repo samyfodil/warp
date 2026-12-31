@@ -81,6 +81,33 @@ type PropFeedback interface {
 	ShapeOwn(fn *Fn, ip int, shape uint32, write bool) (own int, ok bool)
 }
 
+// ElemFeedback is Feedback that also has what receivers length and element accesses saw.
+type ElemFeedback interface {
+	// Length reports whether property read ip of fn, of "length", read arrays and strings only.
+	Length(fn *Fn, ip int) bool
+	// Dense reports whether element access ip of fn saw dense arrays only.
+	Dense(fn *Fn, ip int) bool
+}
+
+// BuiltinFeedback is Feedback that knows the globals and builtins of the module compiled.
+type BuiltinFeedback interface {
+	// Global reports whether the free global named by the module's const k reads from the global box
+	// cache, with no code run.
+	Global(k int) bool
+	// Builtin is the builtin function property name of the builtin holder ("Math", "floor"); ok
+	// false when the realm's is not known.
+	Builtin(holder, name string) (Builtin, bool)
+}
+
+// Builtin is a builtin function Fn, the value of the data property named Key in the builtin object
+// Holder's entry at arena ref At.
+type Builtin struct{ Holder, At, Key, Fn uint32 }
+
+// IntrinsicAux is an OpCheckIntrinsic's Aux and AuxV.
+func IntrinsicAux(b Builtin) (int64, value.Value) {
+	return int64(uint64(b.At) | uint64(b.Key)<<32), value.Value{Payload: uint64(b.Holder) | uint64(b.Fn)<<32}
+}
+
 // SiteFeedback is Feedback from per-site records, as a backend gathers them from the runtime's
 // snapshot: operand kinds and single callees by function and instruction. A callee is named by
 // its flat function id and resolved in the artifact of the function that calls it.

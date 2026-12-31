@@ -14,11 +14,16 @@ import (
 type unitFeedback struct {
 	byFn    map[*bytecode.FuncProto]tier2.Feedback
 	callees map[int]*baseline.Tier2Callee
+
+	sites    map[*bytecode.FuncProto]*baseline.Feedback
+	globals  map[int]bool
+	builtins map[string]baseline.Tier2Builtin
 }
 
 func newUnitFeedback(src *tier2.Fn, req *baseline.Tier2Request) *unitFeedback {
 	fnBase := req.Self - req.Fi
-	u := &unitFeedback{byFn: map[*bytecode.FuncProto]tier2.Feedback{}, callees: req.Callees}
+	u := &unitFeedback{byFn: map[*bytecode.FuncProto]tier2.Feedback{}, callees: req.Callees,
+		sites: map[*bytecode.FuncProto]*baseline.Feedback{}, globals: req.Globals, builtins: req.Builtins}
 	for id, c := range req.Callees {
 		fi := id - fnBase
 		if fi < 0 || fi >= len(req.Art.Funcs) {
@@ -26,8 +31,10 @@ func newUnitFeedback(src *tier2.Fn, req *baseline.Tier2Request) *unitFeedback {
 		}
 		fn := &tier2.Fn{Art: req.Art, Idx: fi, Ref: uint32(id), Proto: &req.Art.Funcs[fi]}
 		u.byFn[fn.Proto] = withProps(siteFeedback(fn, fnBase, c.Feedback), fn, c.Feedback)
+		u.sites[fn.Proto] = c.Feedback
 	}
 	u.byFn[src.Proto] = withProps(siteFeedback(src, fnBase, req.Feedback), src, req.Feedback)
+	u.sites[src.Proto] = req.Feedback
 	return u
 }
 

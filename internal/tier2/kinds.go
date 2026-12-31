@@ -154,6 +154,15 @@ func transfer(fn *Fn, ip int, op bytecode.Op, a, b, c uint16, get func(uint16) K
 		} else {
 			set(a, anyKind)
 		}
+	case bytecode.OpMathFloor, bytecode.OpMathCeil, bytecode.OpMathTrunc, bytecode.OpMathAbs, bytecode.OpMathSqrt,
+		bytecode.OpMathRound, bytecode.OpMathMax, bytecode.OpMathMin:
+		set(a, numKinds)
+	case bytecode.OpPow:
+		if num(get(b)) && num(get(c)) {
+			set(a, numKinds)
+		} else {
+			set(a, anyKind)
+		}
 	case bytecode.OpLt, bytecode.OpLte, bytecode.OpGt, bytecode.OpGte, bytecode.OpEq, bytecode.OpNeq,
 		bytecode.OpStrictEq, bytecode.OpStrictNeq, bytecode.OpNot, bytecode.OpTypeofIs, bytecode.OpNullishTest:
 		set(a, SeenBool)

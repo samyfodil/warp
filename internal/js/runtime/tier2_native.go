@@ -404,6 +404,7 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 		}
 		j.req.Generic = slices.Clone(t.generic[idx])
 		j.req.Callees, j.req.DeoptBase = vm.tier2Callees(idx, j.req.Feedback), len(t.exits[idx])
+		j.req.Globals, j.req.Builtins = vm.tier2Builtins(idx, j.req.Callees)
 		if t.stress != 0 {
 			if cell, err := vm.tier2StressCell(); err == nil {
 				j.req.Stress, j.req.StressEvery = uint32(cell)+mem.CellHeaderSize, t.stress
@@ -622,6 +623,9 @@ func (vm *VM) tier2Feedback(idx int, fn *bytecode.FuncProto, m *module, cell mem
 			s.Callee = vm.mem.ReadUint32(e)
 		case baseline.KindSite(op):
 			s.Kinds = [2]uint32{vm.mem.ReadUint32(e), vm.mem.ReadUint32(e + 4)}
+			if baseline.ElemSite(op) {
+				s.Recv = vm.mem.ReadUint32(e + baseline.ElemRecv)
+			}
 		default:
 			for w := range s.IC {
 				s.IC[w] = vm.mem.ReadUint32(e + mem.Ref(w)*4)

@@ -85,10 +85,13 @@ type frame struct {
 	entryIP  int    // the instruction the frame is entered at (Options.OSR, else 0)
 	leader   []bool
 	reach    []bool
-	cur      *Block
-	stIP     int
-	st       *FrameState
-	rets     []retEdge
+	// proven is, at a METHODGUARD's jump, that the guard before it proves the builtin: the jump is
+	// always taken.
+	proven []bool
+	cur    *Block
+	stIP   int
+	st     *FrameState
+	rets   []retEdge
 }
 
 type retEdge struct {
@@ -175,6 +178,8 @@ func (b *builder) newFrame(fn *Fn, depth int) (*frame, string) {
 	if op, _, _, _ := fn.Instr(n - 1); !op.EndsBlock() {
 		return nil, "the body falls off its end"
 	}
+	fr.leader = leader
+	fr.proveGuards()
 	// Reachable blocks and their predecessor counts, from the entry.
 	reach := make([]bool, n)
 	work := []int{start}
@@ -182,7 +187,7 @@ func (b *builder) newFrame(fn *Fn, depth int) (*frame, string) {
 	for len(work) > 0 {
 		ip := work[len(work)-1]
 		work = work[:len(work)-1]
-		for _, s := range succIPs(fn, leader, ip) {
+		for _, s := range fr.succs(ip) {
 			if !reach[s] {
 				reach[s] = true
 				work = append(work, s)
@@ -288,13 +293,13 @@ func (fr *frame) runGuarded(entry *Block) (why string) {
 // run fills the blocks reachable from entry (whose defs are set), in instruction order: entry
 // falls into instruction 0's block.
 func (fr *frame) run(entry *Block) (why string) {
-	fn, leader := fr.fn, fr.leader
+	leader := fr.leader
 	entry.bst().sealed, entry.bst().filled = true, true
 	first := fr.blockFor(fr.entryIP)
 	first.bst().pending++
 	for ip := 0; ip < fr.n; ip++ {
 		if leader[ip] && fr.reach[ip] {
-			for _, s := range succIPs(fn, leader, ip) {
+			for _, s := range fr.succs(ip) {
 				fr.blockFor(s).bst().pending++
 			}
 		}
@@ -678,7 +683,10 @@ func genericOp(op bytecode.Op) bool {
 		bytecode.OpCall, bytecode.OpAdd, bytecode.OpSub, bytecode.OpMul, bytecode.OpDiv, bytecode.OpMod,
 		bytecode.OpBitAnd, bytecode.OpBitOr, bytecode.OpBitXor, bytecode.OpShl, bytecode.OpShr, bytecode.OpUShr,
 		bytecode.OpEq, bytecode.OpNeq, bytecode.OpStrictEq, bytecode.OpStrictNeq, bytecode.OpLt, bytecode.OpLte,
-		bytecode.OpGt, bytecode.OpGte, bytecode.OpToPropertyKey:
+		bytecode.OpGt, bytecode.OpGte, bytecode.OpToPropertyKey, bytecode.OpGetGlobal, bytecode.OpGetGlobalLex,
+		bytecode.OpMethodGuard, bytecode.OpMathFloor, bytecode.OpMathCeil, bytecode.OpMathTrunc, bytecode.OpMathAbs,
+		bytecode.OpMathSqrt, bytecode.OpMathRound, bytecode.OpMathMax, bytecode.OpMathMin, bytecode.OpPow,
+		bytecode.OpGetIndex, bytecode.OpSetIndex:
 		return true
 	}
 	return false
@@ -907,6 +915,11 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 	case bytecode.OpJumpIfTrue, bytecode.OpJumpIfFalse, bytecode.OpJumpIfNotNullish,
 		bytecode.OpJumpIfNotLt, bytecode.OpJumpIfNotLte, bytecode.OpJumpIfNotGt, bytecode.OpJumpIfNotGte,
 		bytecode.OpJumpIfStrictEq, bytecode.OpJumpIfStrictNeq:
+		if fr.proven != nil && fr.proven[ip] {
+			fr.cur.Kind = BlockPlain
+			fr.edge(fr.cur, fr.blockFor(fr.fn.Target(ip)))
+			return true, ""
+		}
 		// jumped is true when the instruction takes its target.
 		var jumped *Value
 		switch op {
@@ -982,12 +995,43 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 		fr.cur.Kind = BlockThrow
 		return true, ""
 	case bytecode.OpCall:
-		if fr.inlineCall(ip, a, b, c) {
+		if fr.builtinCall(ip, a, b, c) || fr.inlineCall(ip, a, b, c) {
 			return false, ""
 		}
 		fr.generic(ip, op, a, b, c)
+	case bytecode.OpGetGlobal, bytecode.OpGetGlobalLex:
+		if !fr.loadGlobal(ip, a, b) {
+			fr.generic(ip, op, a, b, c)
+		}
+	case bytecode.OpMethodGuard:
+		if fr.proven != nil && fr.proven[ip+1] {
+			row := bytecode.MethodGuardRows()[c]
+			bi, _ := fr.builtin(row.Holder, row.Method)
+			fr.write(a, fr.checkBuiltin(ip, fr.use(b, ip), bi))
+		} else {
+			// Unproven, as the baseline code answers: the property read after it runs.
+			fr.write(a, fr.constTagged(value.Undefined, ip))
+		}
+	case bytecode.OpMathFloor, bytecode.OpMathCeil, bytecode.OpMathTrunc, bytecode.OpMathAbs, bytecode.OpMathSqrt,
+		bytecode.OpMathRound, bytecode.OpMathMax, bytecode.OpMathMin:
+		if !fr.mathFold(ip, op, a, b) {
+			fr.generic(ip, op, a, b, c)
+		}
+	case bytecode.OpPow:
+		if !fr.power(ip, a, fr.use(b, ip), fr.use(c, ip)) {
+			fr.generic(ip, op, a, b, c)
+		}
 	case bytecode.OpGetProp:
-		if !fr.getShaped(ip, a, b, c) && !fr.getOwn(ip, a, b, c) && !fr.getProto(ip, a, b, c) {
+		if !fr.builtinRead(ip, a, b, c) && !fr.getLength(ip, a, b, c) && !fr.getShaped(ip, a, b, c) && !fr.getOwn(ip, a, b, c) &&
+			!fr.getProto(ip, a, b, c) {
+			fr.generic(ip, op, a, b, c)
+		}
+	case bytecode.OpGetIndex:
+		if !fr.getElem(ip, a, b, c) {
+			fr.generic(ip, op, a, b, c)
+		}
+	case bytecode.OpSetIndex:
+		if !fr.setElem(ip, a, b, c) {
 			fr.generic(ip, op, a, b, c)
 		}
 	case bytecode.OpSetProp:
@@ -1216,7 +1260,9 @@ func exactWrites(op bytecode.Op) bool {
 		bytecode.OpDefineProp, bytecode.OpDefineIndex, bytecode.OpArrayPush, bytecode.OpIsArray,
 		bytecode.OpIsInteger, bytecode.OpIsFinite, bytecode.OpIsNaN, bytecode.OpNewCtx, bytecode.OpGetCtx,
 		bytecode.OpSetCtx, bytecode.OpLoadClosureCtx, bytecode.OpLoadUpvals, bytecode.OpThrow, bytecode.OpThrowTypeError,
-		bytecode.OpThrowReferenceError, bytecode.OpTemplateObject, bytecode.OpPushHandler, bytecode.OpPopHandler:
+		bytecode.OpThrowReferenceError, bytecode.OpTemplateObject, bytecode.OpPushHandler, bytecode.OpPopHandler,
+		bytecode.OpMethodGuard, bytecode.OpMathFloor, bytecode.OpMathCeil, bytecode.OpMathTrunc, bytecode.OpMathAbs,
+		bytecode.OpMathSqrt, bytecode.OpMathRound, bytecode.OpMathMax, bytecode.OpMathMin:
 		return true
 	}
 	return false

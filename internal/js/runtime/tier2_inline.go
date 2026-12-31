@@ -79,6 +79,9 @@ func (vm *VM) tier2Callees(root int, fb *baseline.Feedback) map[int]*baseline.Ti
 	return out
 }
 
+// tier2BindFault, set by a test, fails a deopt's this binding as an allocation failure would.
+var tier2BindFault func(*VM) error
+
 // tier2Deopt pushes the frames of deoptimization id of the tier-2 code of flat function idx, running
 // in frame: the bodies inlined where a guard failed, whose live registers the code wrote where the
 // frames go (baseline.Deopt), with the call records, this, functions and dead registers a call would
@@ -97,6 +100,13 @@ func (vm *VM) tier2Deopt(frame mem.Ref, idx, id int) (mem.Ref, int, int, int, er
 		return frame, idx, 0, int(d.PC), vm.throwStackOverflow(mem.ErrStackOverflow)
 	}
 	caller, callerFn := frame, idx
+	top, current := vm.mem.ReadUint64(mem.HdrStackSP), vm.mem.ReadUint64(mem.HdrCurrent)
+	// The frames pushed go again: the error unwinds from the state the deopt began with.
+	undo := func(err error) (mem.Ref, int, int, int, error) {
+		vm.mem.WriteUint64(mem.HdrStackSP, top)
+		vm.mem.WriteUint64(mem.HdrCurrent, current)
+		return frame, idx, 0, int(d.PC), err
+	}
 	type sloppy struct {
 		frame mem.Ref
 		regs  uint16
@@ -108,7 +118,7 @@ func (vm *VM) tier2Deopt(frame mem.Ref, idx, id int) (mem.Ref, int, int, int, er
 		f := vm.nat.Fns[df.Fn]
 		ref, err := vm.mem.PushFrameNoZero(uint32(df.Slots))
 		if err != nil {
-			return frame, idx, 0, int(d.PC), vm.throwStackOverflow(err)
+			return undo(vm.throwStackOverflow(err))
 		}
 		win := vm.mem.WindowSlots(ref, df.Slots)
 		live := df.Live
@@ -133,8 +143,11 @@ func (vm *VM) tier2Deopt(frame mem.Ref, idx, id int) (mem.Ref, int, int, int, er
 	vm.mem.WriteUint64(mem.HdrCurrent, uint64(uint32(caller))|uint64(uint32(callerFn))<<32)
 	for _, b := range binds {
 		this, err := vm.bindThisArg(false, b.this, b.fn)
+		if tier2BindFault != nil {
+			err = tier2BindFault(vm)
+		}
 		if err != nil {
-			return frame, idx, 0, int(d.PC), err
+			return undo(err)
 		}
 		vm.writeNativeThis(b.frame, b.regs, this.Payload, uint64(this.Kind))
 	}

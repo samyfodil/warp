@@ -744,7 +744,8 @@ type gvnKey struct {
 // do not (a safe point between can change the object).
 func gvnable(v *Value) bool {
 	switch v.Op {
-	case OpPhi, OpLoadReg, OpParam, OpLoadField, OpLoadProto, OpLoadSlot, OpLoadHolder, OpCheckToken, OpCopy, OpLoadBox:
+	case OpPhi, OpLoadReg, OpParam, OpLoadField, OpLoadProto, OpLoadSlot, OpLoadHolder, OpCheckToken, OpCopy, OpLoadBox,
+		OpLoadGlobal, OpLoadLength, OpLoadElem:
 		return false
 	case OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool, OpCheckInit:
 		return true // checking an equal value again is checking nothing
