@@ -43,9 +43,14 @@ func (vm *VM) tier2Builtins(root int, callees map[int]*baseline.Tier2Callee) (ma
 				}
 			case bytecode.OpGetProp:
 				name := vm.tier2ConstName(m, uint32(c))
-				id, known := map[string]int{"imul": value.MathImulID, "pow": value.MathPowID}[name]
-				if !known {
-					break
+				var id int
+				switch name {
+				case "imul":
+					id = value.MathImulID
+				case "pow":
+					id = value.MathPowID
+				default:
+					continue
 				}
 				if bi, ok := vm.tier2MathBuiltin(name, id); ok {
 					builtins["Math."+name] = bi
