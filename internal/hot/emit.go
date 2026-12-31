@@ -22,6 +22,14 @@ import (
 // ErrDeclined is a function the back end does not take: it keeps its baseline code.
 var ErrDeclined = errors.New("hot: function declined")
 
+// inlineDeclined is a decline for a value of the inlined body of flat function callee.
+type inlineDeclined struct {
+	error
+	callee int
+}
+
+func (e *inlineDeclined) Unwrap() error { return e.error }
+
 // Values live in registers between safe points: int32s, booleans and box refs in general registers,
 // float64s and box values (tagged, whole) in FP registers. Other tagged values live in window slots:
 // a register's value read at entry or after a safe point (LoadReg), a tagged phi (in its register's
@@ -77,6 +85,9 @@ type store struct {
 	// holds it.
 	remat *tier2.Value
 	rslot uint16
+	// frame is 0 for the function's own frame, k for the k-th inlined frame a deoptimization pushes
+	// (baseline.Deopt), whose slot r is.
+	frame uint8
 }
 
 // A blockCode is a block's code: its entry registers, once fixed, and the branch sites to it.
@@ -116,6 +127,8 @@ type stub struct {
 	// poll is a back edge's poll that fired: after giving Go the goroutine, the loop goes on in the
 	// body, at pc's OSR entry.
 	poll bool
+	// state is a guard's frame state.
+	state *tier2.FrameState
 }
 
 // emitter emits a tier2.Func's body.
@@ -140,6 +153,14 @@ type emitter struct {
 	deopts, deoptFlag uint32
 	// stressAt is baseline.Tier2Request.Stress, stressEvery its StressEvery.
 	stressAt, stressEvery uint32
+	// callees is baseline.Tier2Request.Callees, resumes the baseline code's call resumes; exits is the
+	// deoptimizations of the inlined bodies' guards, numbered from deoptBase, and ranges the inlined
+	// bodies' code.
+	callees   map[int]*baseline.Tier2Callee
+	resumes   []baseline.PCRange
+	deoptBase int
+	exits     []baseline.Deopt
+	ranges    []baseline.InlineRange
 
 	order   []*tier2.Block
 	pos     []int // by block ID: its place in order, -1 when unreachable
@@ -156,6 +177,7 @@ type emitter struct {
 	code    []blockCode
 	stubs   []stub
 	pcs     []uint64
+	lastIn  baseline.InlineRange
 	// osr is, per instruction, where the body takes over an activation stopped there with its frame in
 	// its slots (-1: nowhere); polls is the back edges that can be such places.
 	osr   []int32
@@ -219,108 +241,114 @@ func isFP(v *tier2.Value) bool { return v.Rep == tier2.RepFloat64 || inVec(v) }
 // made where they are used.
 func inReg(v *tier2.Value) bool { return isGP(v) || isFP(v) }
 
-// root is v past its copies.
+// root is v past its copies and checks that it is a callee: the value v holds.
 func root(v *tier2.Value) *tier2.Value {
-	for v != nil && v.Op == tier2.OpCopy {
+	for v != nil && (v.Op == tier2.OpCopy || v.Op == tier2.OpCheckCallee) {
 		v = v.Args[0]
 	}
 	return v
 }
 
 // unsupported is what of f the back end has no code for, "" for nothing.
-func unsupported(f *tier2.Func) string {
-	if len(f.Inlined) > 0 {
-		return "inlined callees"
-	}
+func unsupported(f *tier2.Func) (string, *tier2.Value) {
 	for _, b := range f.Blocks {
-		if b.State != nil && b.State.Outer != nil {
-			return "an inlined frame state"
-		}
 		for _, v := range b.Values {
-			if v.State != nil && v.State.Outer != nil {
-				return "an inlined frame state"
+			if why := unsupportedValue(b, v); why != "" {
+				return why, v
 			}
-			switch v.Op {
-			case tier2.OpConst, tier2.OpLoadReg, tier2.OpCheckI32, tier2.OpCheckF64, tier2.OpCheckBool,
-				tier2.OpF64CheckI32, tier2.OpAddI32, tier2.OpSubI32, tier2.OpMulI32, tier2.OpNegI32, tier2.OpModI32,
-				tier2.OpAndI32, tier2.OpOrI32, tier2.OpXorI32, tier2.OpShlI32, tier2.OpSarI32, tier2.OpNotI32,
-				tier2.OpAddF64, tier2.OpSubF64, tier2.OpMulF64, tier2.OpDivF64, tier2.OpI32ToF64, tier2.OpNegF64,
-				tier2.OpShrUF64,
-				tier2.OpBoxI32, tier2.OpBoxF64, tier2.OpBoxBool, tier2.OpNot, tier2.OpGeneric,
-				tier2.OpGenericTest, tier2.OpPoll, tier2.OpCopy, tier2.OpThis, tier2.OpFuncObj, tier2.OpKindIs,
-				tier2.OpIsNullish:
-			case tier2.OpLoadConst:
-				if v.Aux > maxConst {
-					return "a constant past the pool's reach"
-				}
-			case tier2.OpUpvalBox:
-				if root(v.Args[0]).Op != tier2.OpFuncObj {
-					return "an upvalue of a closure other than the running function"
-				}
-			case tier2.OpLoadBox:
-				if a := root(v.Args[0]); a.Op != tier2.OpUpvalBox && !inSlot(a) {
-					return "a box read of " + a.Op.String()
-				}
-			case tier2.OpStoreBox:
-				if a := root(v.Args[0]); a.Op != tier2.OpUpvalBox && !inSlot(a) {
-					return "a box store into " + a.Op.String()
-				}
-				if c := content(v.Args[1]); !(inReg(c) && c.Op != tier2.OpUpvalBox && c.Op != tier2.OpCheckPlain || (inSlot(c) || inVec(c)) && v.State != nil ||
-					c.Op == tier2.OpConst && jitcore.PlainKinds&^(1<<value.KindString|1<<value.KindBigInt)&(1<<constTagged(c).Kind) != 0) {
-					return "a box store of " + c.Op.String() + " (or with no frame state for the barrier)"
-				}
-			case tier2.OpStrictEq:
-				if v.State == nil || !eqOperand(root(v.Args[0])) || !eqOperand(root(v.Args[1])) {
-					return "a StrictEq of " + root(v.Args[0]).Op.String() + " and " + root(v.Args[1]).Op.String() + " (or with no frame state)"
-				}
-			case tier2.OpTruthy:
-				if a := root(v.Args[0]); !inSlot(a) && !inVec(a) && !isBox(a) || v.State == nil {
-					return "a ToBoolean of " + root(v.Args[0]).Op.String() + " (or with no frame state)"
-				}
-			case tier2.OpCheckInit:
-				if a := root(v.Args[0]); !inVec(a) && !inSlot(a) {
-					return "a dead-zone check of " + root(v.Args[0]).Op.String()
-				}
-			case tier2.OpCheckPlain:
-				if a := root(v.Args[0]); !inSlot(a) && !inVec(a) {
-					return "a plain object check of " + a.Op.String()
-				}
-			case tier2.OpLoadField:
-				if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst {
-					return "a field load of " + root(v.Args[0]).Op.String() + " (or a name past the pool's reach)"
-				}
-			case tier2.OpLoadProto:
-				if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst || v.AuxV.Payload >= 1<<31-value.ICWaySize {
-					return "a prototype load of " + root(v.Args[0]).Op.String() + " (or a name or shape past reach)"
-				}
-			case tier2.OpCheckShape, tier2.OpLoadSlot:
-				if root(v.Args[0]).Op != tier2.OpCheckPlain || v.AuxV.Payload >= 1<<31 {
-					return "a shaped access of " + root(v.Args[0]).Op.String() + " (or a shape past reach)"
-				}
-			case tier2.OpStoreField, tier2.OpStoreSlot:
-				if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst {
-					return "a field store into " + root(v.Args[0]).Op.String() + " (or a name past the pool's reach)"
-				}
-				if c := content(v.Args[1]); !(inReg(c) && c.Op != tier2.OpUpvalBox && c.Op != tier2.OpCheckPlain || inSlot(c) ||
-					c.Op == tier2.OpConst && jitcore.PlainKinds&^(1<<value.KindString|1<<value.KindBigInt)&(1<<constTagged(c).Kind) != 0) {
-					return "a field store of " + c.Op.String()
-				}
-			case tier2.OpLtI32, tier2.OpLeI32, tier2.OpGtI32, tier2.OpGeI32, tier2.OpEqI32, tier2.OpNeI32,
-				tier2.OpLtF64, tier2.OpLeF64, tier2.OpGtF64, tier2.OpGeF64, tier2.OpEqF64, tier2.OpNeF64:
-			case tier2.OpPhi:
-			default:
-				return v.Op.String()
-			}
-			switch v.Op {
-			case tier2.OpCheckI32, tier2.OpCheckF64, tier2.OpCheckBool, tier2.OpKindIs, tier2.OpIsNullish:
-				if a := root(v.Args[0]); !inSlot(a) && !inVec(a) {
-					return "a " + v.Op.String() + " of " + root(v.Args[0]).Op.String()
-				}
-			case tier2.OpGenericTest:
-				if b.Kind != tier2.BlockIf || root(b.Control) != v || b.Values[len(b.Values)-1] != v {
-					return "a generic test that is not its block's branch"
-				}
-			}
+		}
+	}
+	return "", nil
+}
+
+func unsupportedValue(b *tier2.Block, v *tier2.Value) string {
+	switch v.Op {
+	case tier2.OpConst, tier2.OpLoadReg, tier2.OpCheckI32, tier2.OpCheckF64, tier2.OpCheckBool,
+		tier2.OpF64CheckI32, tier2.OpAddI32, tier2.OpSubI32, tier2.OpMulI32, tier2.OpNegI32, tier2.OpModI32,
+		tier2.OpAndI32, tier2.OpOrI32, tier2.OpXorI32, tier2.OpShlI32, tier2.OpSarI32, tier2.OpNotI32,
+		tier2.OpAddF64, tier2.OpSubF64, tier2.OpMulF64, tier2.OpDivF64, tier2.OpI32ToF64, tier2.OpNegF64,
+		tier2.OpShrUF64,
+		tier2.OpBoxI32, tier2.OpBoxF64, tier2.OpBoxBool, tier2.OpNot, tier2.OpGeneric,
+		tier2.OpGenericTest, tier2.OpPoll, tier2.OpCopy, tier2.OpThis, tier2.OpFuncObj, tier2.OpKindIs,
+		tier2.OpIsNullish:
+	case tier2.OpLoadConst:
+		if v.Aux > maxConst {
+			return "a constant past the pool's reach"
+		}
+	case tier2.OpCheckCallee:
+		if a := root(v.Args[0]); v.State == nil || !inSlot(a) && !inVec(a) {
+			return "a callee check of " + root(v.Args[0]).Op.String()
+		}
+	case tier2.OpUpvalBox:
+		if root(v.Args[0]).Op != tier2.OpFuncObj && checkedCallee(v.Args[0]) == nil {
+			return "an upvalue of a closure other than the running function"
+		}
+	case tier2.OpLoadBox:
+		if a := root(v.Args[0]); a.Op != tier2.OpUpvalBox && !inSlot(a) {
+			return "a box read of " + a.Op.String()
+		}
+	case tier2.OpStoreBox:
+		if a := root(v.Args[0]); a.Op != tier2.OpUpvalBox && !inSlot(a) {
+			return "a box store into " + a.Op.String()
+		}
+		if c := content(v.Args[1]); !(inReg(c) && c.Op != tier2.OpUpvalBox && c.Op != tier2.OpCheckPlain || (inSlot(c) || inVec(c)) && v.State != nil ||
+			c.Op == tier2.OpConst && jitcore.PlainKinds&^(1<<value.KindString|1<<value.KindBigInt)&(1<<constTagged(c).Kind) != 0) {
+			return "a box store of " + c.Op.String() + " (or with no frame state for the barrier)"
+		}
+	case tier2.OpStrictEq:
+		if v.State == nil || !eqOperand(root(v.Args[0])) || !eqOperand(root(v.Args[1])) {
+			return "a StrictEq of " + root(v.Args[0]).Op.String() + " and " + root(v.Args[1]).Op.String() + " (or with no frame state)"
+		}
+	case tier2.OpTruthy:
+		if a := root(v.Args[0]); !inSlot(a) && !inVec(a) && !isBox(a) || v.State == nil {
+			return "a ToBoolean of " + root(v.Args[0]).Op.String() + " (or with no frame state)"
+		}
+	case tier2.OpCheckInit:
+		if a := root(v.Args[0]); !inVec(a) && !inSlot(a) {
+			return "a dead-zone check of " + root(v.Args[0]).Op.String()
+		}
+	case tier2.OpCheckPlain:
+		if a := root(v.Args[0]); !inSlot(a) && !inVec(a) {
+			return "a plain object check of " + a.Op.String()
+		}
+	case tier2.OpLoadField:
+		if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst {
+			return "a field load of " + root(v.Args[0]).Op.String() + " (or a name past the pool's reach)"
+		}
+	case tier2.OpLoadProto:
+		if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst || v.AuxV.Payload >= 1<<31-value.ICWaySize {
+			return "a prototype load of " + root(v.Args[0]).Op.String() + " (or a name or shape past reach)"
+		}
+	case tier2.OpCheckShape, tier2.OpLoadSlot:
+		if root(v.Args[0]).Op != tier2.OpCheckPlain || v.AuxV.Payload >= 1<<31 {
+			return "a shaped access of " + root(v.Args[0]).Op.String() + " (or a shape past reach)"
+		}
+	case tier2.OpStoreField, tier2.OpStoreSlot:
+		if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst {
+			return "a field store into " + root(v.Args[0]).Op.String() + " (or a name past the pool's reach)"
+		}
+		if c := content(v.Args[1]); !(inReg(c) && c.Op != tier2.OpUpvalBox && c.Op != tier2.OpCheckPlain || inSlot(c) ||
+			c.Op == tier2.OpConst && jitcore.PlainKinds&^(1<<value.KindString|1<<value.KindBigInt)&(1<<constTagged(c).Kind) != 0) {
+			return "a field store of " + c.Op.String()
+		}
+	case tier2.OpLtI32, tier2.OpLeI32, tier2.OpGtI32, tier2.OpGeI32, tier2.OpEqI32, tier2.OpNeI32,
+		tier2.OpLtF64, tier2.OpLeF64, tier2.OpGtF64, tier2.OpGeF64, tier2.OpEqF64, tier2.OpNeF64:
+	case tier2.OpPhi:
+		// A tagged phi lives in its register's slot, and an inlined frame has none.
+		if !inReg(v) && b.Depth > 0 {
+			return "a tagged merge inside an inlined body"
+		}
+	default:
+		return v.Op.String()
+	}
+	switch v.Op {
+	case tier2.OpCheckI32, tier2.OpCheckF64, tier2.OpCheckBool, tier2.OpKindIs, tier2.OpIsNullish:
+		if a := root(v.Args[0]); !inSlot(a) && !inVec(a) {
+			return "a " + v.Op.String() + " of " + root(v.Args[0]).Op.String()
+		}
+	case tier2.OpGenericTest:
+		if b.Kind != tier2.BlockIf || root(b.Control) != v || b.Values[len(b.Values)-1] != v {
+			return "a generic test that is not its block's branch"
 		}
 	}
 	return ""
@@ -406,7 +434,7 @@ func (e *emitter) slotted(v *tier2.Value, s *tier2.FrameState) int {
 	if q := e.slotOf(v); q >= 0 {
 		return q
 	}
-	for r, x := range s.Regs {
+	for r, x := range s.Root().Regs {
 		if x != nil && content(x) == v {
 			e.storeReg(uint16(r), e.use(v), held(v))
 			e.mem[r] = v
@@ -505,8 +533,8 @@ func uses(v *tier2.Value, use func(*tier2.Value)) {
 	for _, a := range v.Args {
 		useOf(a, use)
 	}
-	if v.State != nil {
-		for _, r := range v.State.Regs {
+	for s := v.State; s != nil; s = s.Outer {
+		for _, r := range s.Regs {
 			if r != nil {
 				useOf(r, use)
 			}
@@ -666,7 +694,7 @@ func (e *emitter) copySlot(v *tier2.Value, free func(int) bool) int {
 			if x.State == nil {
 				continue
 			}
-			for r, s := range x.State.Regs {
+			for r, s := range x.State.Root().Regs {
 				if s != nil && content(s) == v && r < e.nregs && free(r) {
 					return r
 				}
@@ -776,8 +804,12 @@ func (e *emitter) slotOf(v *tier2.Value) int {
 
 // run emits the body.
 func (e *emitter) run() error {
-	if why := unsupported(e.f); why != "" {
-		return fmt.Errorf("%w: %s", ErrDeclined, why)
+	if why, v := unsupported(e.f); why != "" {
+		err := fmt.Errorf("%w: %s", ErrDeclined, why)
+		if v.In != nil {
+			return &inlineDeclined{err, int(v.In.Ref)}
+		}
+		return err
 	}
 	e.nv = e.f.NumValues()
 	e.byID = make([]*tier2.Value, e.nv)
@@ -831,6 +863,17 @@ func (e *emitter) run() error {
 				return true
 			}
 			count(s.origin, 1, true)
+			if s.state != nil && s.state.Outer != nil {
+				if !e.deoptExit(&s) {
+					return ErrDeclined
+				}
+				for _, site := range s.sites {
+					if !e.h.Patch(site, at) {
+						return ErrDeclined
+					}
+				}
+				continue
+			}
 			// A failed OSR check leaves the counter: its next tick is when the loop tries again,
 			// not at every back edge while the compile it asks for runs.
 			for _, pc := range s.generic {
@@ -886,31 +929,31 @@ func (e *emitter) toBaseline(pc int) bool {
 	return e.h.Patch(e.h.Jump(), int(e.offsets[at])-e.base)
 }
 
-// baselineAt is the instruction whose code the baseline code continues an activation at instruction
-// pc at: pc, or, for an instruction inside a switch chain (whose code is all at the chain's first
-// instruction, and whose later instructions' offsets are the chain's end), the chain's first
-// instruction, which tests the cases again (pure: a small integer loaded, compared with the
-// discriminant).
-func (e *emitter) baselineAt(pc int) int {
-	off := e.offsets[pc]
-	if off != e.offsets[pc+1] || !e.inChain(pc) {
+func (e *emitter) baselineAt(pc int) int { return baselineAt(e.art, e.fi, e.offsets, pc) }
+
+// baselineAt is the instruction whose code the baseline code of art's function fi (its instruction
+// offsets offsets) continues an activation at instruction pc at: pc, or, for an instruction inside
+// a switch chain (whose code is all at the chain's first instruction, and whose later
+// instructions' offsets are the chain's end), the chain's first instruction, which tests the cases
+// again (pure: a small integer loaded, compared with the discriminant). A chain is made of
+// LOADSMALLINTs, JUMPIFSTRICTEQs and JUMPIFSTRICTNEQs: other instructions whose code is empty are
+// not in one.
+func baselineAt(art *bytecode.Artifact, fi int, offsets []int32, pc int) int {
+	inChain := func(pc int) bool {
+		op, _, _, _ := bytecode.DecodeAt(art.Code, int(art.Funcs[fi].Entry)+pc*bytecode.InstrSize)
+		return op == bytecode.OpLoadSmallInt || op == bytecode.OpJumpIfStrictEq || op == bytecode.OpJumpIfStrictNeq
+	}
+	off := offsets[pc]
+	if off != offsets[pc+1] || !inChain(pc) {
 		return pc
 	}
-	for pc > 0 && e.offsets[pc-1] == off && e.inChain(pc-1) {
+	for pc > 0 && offsets[pc-1] == off && inChain(pc-1) {
 		pc--
 	}
 	if pc > 0 {
 		return pc - 1
 	}
 	return pc
-}
-
-// inChain reports whether instruction pc is one a switch chain is made of: a LOADSMALLINT, or a
-// JUMPIFSTRICTEQ or JUMPIFSTRICTNEQ. Other instructions whose code is empty are not in one.
-func (e *emitter) inChain(pc int) bool {
-	fn := e.art.Funcs[e.fi]
-	op, _, _, _ := bytecode.DecodeAt(e.art.Code, int(fn.Entry)+pc*bytecode.InstrSize)
-	return op == bytecode.OpLoadSmallInt || op == bytecode.OpJumpIfStrictEq || op == bytecode.OpJumpIfStrictNeq
 }
 
 // forget gives up every register.
@@ -1029,9 +1072,15 @@ func (e *emitter) remat(v *tier2.Value, r int, q uint16) {
 	}
 }
 
-// upvalBox makes upvalue box v into general register r from the closure's slot.
+// upvalBox makes upvalue box v into general register r from the closure: the register or slot
+// holding it.
 func (e *emitter) upvalBox(v *tier2.Value, r int) {
-	fn := e.slotOf(root(v.Args[0]))
+	a := root(v.Args[0])
+	if x := e.reg[a.ID]; x >= 0 && inVec(a) {
+		e.h.UpvalBoxVec(r, x, uint16(v.Aux))
+		return
+	}
+	fn := e.slotOf(a)
 	if fn < 0 {
 		e.fail("an upvalue of a closure no slot holds")
 		return
@@ -1105,10 +1154,11 @@ func (e *emitter) def(v *tier2.Value) int {
 	return r
 }
 
-// stores is the write-back of frame state s: each live register whose slot does not hold its value.
+// stores is the write-back of frame state s: each live register of the function's own frame whose
+// slot does not hold its value, and, under an inlined body, each inlined frame's live registers.
 func (e *emitter) stores(s *tier2.FrameState) []store {
 	var out []store
-	for r, x := range s.Regs {
+	for r, x := range s.Root().Regs {
 		if x == nil {
 			continue
 		}
@@ -1118,6 +1168,17 @@ func (e *emitter) stores(s *tier2.FrameState) []store {
 		}
 		if st, ok := e.storeOf(uint16(r), src); ok {
 			out = append(out, st)
+		}
+	}
+	for k, f := range frameChain(s) {
+		for r, x := range f.Regs {
+			if x == nil {
+				continue
+			}
+			if st, ok := e.storeOf(uint16(r), content(x)); ok {
+				st.frame = uint8(k + 1)
+				out = append(out, st)
+			}
 		}
 	}
 	return out
@@ -1168,8 +1229,13 @@ func constTagged(v *tier2.Value) value.Value {
 const fromScratch = -2
 
 // writeBack emits stores: the slot copies in an order that reads each slot before it is
-// overwritten, a cycle broken through the scratch FP register, then the rest.
+// overwritten, a cycle broken through the scratch FP register, then the rest. Stores into inlined
+// frames are deoptExit's.
 func (e *emitter) writeBack(sts []store) {
+	inlined := func(st store) bool { return st.frame != 0 }
+	if slices.ContainsFunc(sts, inlined) {
+		sts = slices.DeleteFunc(slices.Clone(sts), inlined)
+	}
 	var pending []store
 	for _, st := range sts {
 		if st.from >= 0 && st.from != int(st.r) {
@@ -1640,9 +1706,7 @@ func (e *emitter) block(b *tier2.Block, i int) {
 			continue
 		}
 		if v.PC >= 0 {
-			if n := len(e.pcs); n == 0 || int32(uint32(e.pcs[n-1])) != v.PC {
-				e.pcs = append(e.pcs, uint64(e.base+e.h.Len())<<32|uint64(uint32(v.PC)))
-			}
+			e.mark(v)
 		}
 		e.value(b, i, j, v, next)
 		if e.err != nil {
@@ -1679,6 +1743,29 @@ func (e *emitter) block(b *tier2.Block, i int) {
 			e.fail("a deopt out of reach")
 		}
 	case tier2.BlockThrow:
+	}
+}
+
+// mark records that the code from here is v's instruction's: the function's own, or, for a value of
+// an inlined body, the call it was inlined for, and the body's in ranges.
+func (e *emitter) mark(v *tier2.Value) {
+	off, pc := int32(e.base+e.h.Len()), v.Origin()
+	var in baseline.InlineRange
+	if v.In != nil {
+		op, _, _, _ := v.In.Instr(int(v.PC))
+		in = baseline.InlineRange{Fn: int32(v.In.Ref), PC: v.PC, Op: op}
+	}
+	if n := len(e.pcs); n > 0 && int32(uint32(e.pcs[n-1])) == pc && in == e.lastIn {
+		return
+	}
+	e.lastIn = in
+	e.pcs = append(e.pcs, uint64(off)<<32|uint64(uint32(pc)))
+	if n := len(e.ranges); n > 0 && e.ranges[n-1].Off == off {
+		e.ranges = e.ranges[:n-1]
+	}
+	if v.In != nil {
+		in.Off = off
+		e.ranges = append(e.ranges, in)
 	}
 }
 
@@ -1721,7 +1808,8 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		// A poll is no guard: it does not deoptimize, and Go's preemption already makes it fire.
 		if e.stressAt != 0 && v.Op != tier2.OpPoll {
 			// Ahead of the guard's code: its stub's write-back, without the guard's undo.
-			e.stubs = append(e.stubs, stub{sites: []int{e.h.Stress(e.stressAt, e.stressEvery)}, stores: st, pc: v.State.PC, origin: v.PC})
+			e.stubs = append(e.stubs, stub{sites: []int{e.h.Stress(e.stressAt, e.stressEvery)}, stores: st, pc: v.State.PC,
+				origin: v.Origin(), state: v.State})
 		}
 	}
 	deoptUndo := func(sites []int, undo func()) {
@@ -1729,7 +1817,7 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 			if undo != nil {
 				overflowUndos.Add(1)
 			}
-			e.stubs = append(e.stubs, stub{sites: sites, stores: st, pc: v.State.PC, origin: v.PC, undo: undo})
+			e.stubs = append(e.stubs, stub{sites: sites, stores: st, pc: v.State.PC, origin: v.Origin(), state: v.State, undo: undo})
 		}
 	}
 	deopt := func(sites []int) { deoptUndo(sites, nil) }
@@ -1756,6 +1844,21 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		}
 		e.release(i, j, v)
 		e.h.KindIn(e.def(v), uint16(q), mask)
+	case tier2.OpCheckCallee:
+		a, want := root(v.Args[0]), uint32(v.Aux)+1
+		if inVec(a) {
+			x := e.use(a)
+			e.release(i, j, v)
+			deopt(e.h.CheckCalleeVec(x, want))
+			return
+		}
+		q := e.slotOf(a)
+		if q < 0 {
+			e.fail("a callee check of a value no slot holds")
+			return
+		}
+		e.release(i, j, v)
+		deopt(e.h.CheckCallee(uint16(q), want))
 	case tier2.OpUpvalBox:
 		e.upvalBox(v, e.def(v))
 	case tier2.OpLoadBox:
@@ -2126,14 +2229,17 @@ func (e *emitter) osrEntries() {
 				}
 			}
 		}
-		at := func(v *tier2.Value) int {
+		var at func(*tier2.Value) int
+		at = func(v *tier2.Value) int {
 			if v.Op == tier2.OpPhi && v.Block == p.header {
 				return int(v.Aux) // its register holds the back edge's input there
 			}
 			if have[v] == 0 {
 				switch v.Op {
 				case tier2.OpCheckPlain, tier2.OpCheckI32, tier2.OpCheckF64, tier2.OpCheckBool:
-					return have[content(v.Args[0])] - 1 // checked again from its argument's slot
+					return at(content(v.Args[0])) // checked again from its argument's slot
+				case tier2.OpThis:
+					return e.nregs + 1
 				}
 			}
 			return have[v] - 1
@@ -2171,6 +2277,12 @@ func (e *emitter) osrEntries() {
 			}
 			src := at(v)
 			if src < 0 {
+				// A constant in a dead register, say the undefined this of an inlined call, whose
+				// deoptimization reads it there.
+				if v.Op == tier2.OpConst && (q >= len(p.state.Regs) || p.state.Regs[q] == nil) {
+					copies = append(copies, store{r: uint16(q), reg: -1, from: -1, pool: -1, k: constTagged(v)})
+					continue
+				}
 				ok = false
 				break
 			}
@@ -2188,6 +2300,9 @@ func (e *emitter) osrEntries() {
 			q := at(v)
 			if v.Op == tier2.OpUpvalBox {
 				q = e.nregs + 2 // made again from the running function
+				if root(v.Args[0]).Op != tier2.OpFuncObj {
+					ok = false // a checked callee's: nothing here checks the callee again
+				}
 			}
 			if q < 0 || q >= e.nregs+3 {
 				ok = false
@@ -2203,11 +2318,11 @@ func (e *emitter) osrEntries() {
 		var shapes []shape
 		for _, s := range p.header.Rechecks {
 			q := at(root(s.Args[0]))
-			if q < 0 || q >= e.nregs {
+			if q < 0 || q >= e.nregs+3 {
 				ok = false
 				break
 			}
-			shapes = append(shapes, shape{uint16(q), uint32(s.AuxV.Payload), s.PC})
+			shapes = append(shapes, shape{uint16(q), uint32(s.AuxV.Payload), s.Origin()})
 		}
 		if !ok {
 			continue
@@ -2297,8 +2412,8 @@ func makers(v *tier2.Value) []int32 {
 			}
 		case tier2.OpConst, tier2.OpLoadConst:
 		default:
-			if v.PC >= 0 && !slices.Contains(pcs, v.PC) {
-				pcs = append(pcs, v.PC)
+			if pc := v.Origin(); pc >= 0 && !slices.Contains(pcs, pc) {
+				pcs = append(pcs, pc)
 			}
 		}
 	}

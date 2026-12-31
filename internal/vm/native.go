@@ -69,6 +69,15 @@ type Tier2Body struct {
 	PCOffs       []int32
 	PCs          []int32
 	Src          any
+	// Inlined is the code of inlined bodies, ascending, each from a PCOffs offset to the next: what
+	// the perf map names it by.
+	Inlined []InlinedPC
+}
+
+// InlinedPC is the code at Off of instruction PC, named Op, of flat function Fn's body inlined.
+type InlinedPC struct {
+	Off, Fn, PC int32
+	Op          string
 }
 
 // CodeBytes is the machine code this runtime has installed, in mapped bytes.

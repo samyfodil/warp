@@ -75,6 +75,60 @@ globalThis.run = function () { var r = 0;
 	}
 }
 
+// TestTier2InstallDuringHostCall: a's activation calls itself through a host function its code calls
+// in place, where the nested activation installs a's newer code. The outer activation goes on past
+// the host call and then calls through a builtin, whose record names the resume by its offset in the
+// code the native table names: the newer code, which the activation must have moved to.
+func TestTier2InstallDuringHostCall(t *testing.T) {
+	for _, calls := range []uint32{1, 2, 3} {
+		for _, hot := range []uint32{0, 2, 4, 8} {
+			t.Run(fmt.Sprintf("%d/%d", calls, hot), func(t *testing.T) {
+				defer SetTier2ForTest("b", calls)()
+				defer SetTier2HotForTest(hot)()
+				v := drainVM(t, `function g(x) { return x + 1; }
+var o = { n: 0, get v() { return this.n + 1; } };
+function a(n, inner) {
+	var s = 0;
+	for (var i = 0; i < n; i++) s += i;
+	if (inner) s += via(a, n + 1);
+	o.n = n;
+	return s + Array.from([n], g)[0] + g.call(null, n) + o.v;
+}
+globalThis.run = function () {
+	var r = 0;
+	for (var k = 0; k < 100; k++) r += a(k % 9, true);
+	return r;
+};`, true, false)
+				via, err := v.DefineHostFunc(func(vm *VM, _ value.Value, args []value.Value) (value.Value, error) {
+					return vm.Call(args[0], value.Undefined, []value.Value{args[1], value.False})
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := v.DefineGlobal("via", via); err != nil {
+					t.Fatal(err)
+				}
+				run, err := v.getMember(v.GlobalThis().Ref(), "run")
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := v.Call(run, value.Undefined, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want := 0
+				for k := range 100 {
+					n := k % 9
+					want += n*(n-1)/2 + (n+1)*n/2 + 3*(n+1) + 3*(n+2)
+				}
+				if s := v.ToString(got); s != fmt.Sprint(want) {
+					t.Fatalf("run() = %s, want %d", s, want)
+				}
+			})
+		}
+	}
+}
+
 // TestTier2CellsReleased: a collected realm's functions give back the cells the second tier pinned for
 // them, their deopt counts and the copies of their feedback cells.
 //

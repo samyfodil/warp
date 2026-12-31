@@ -322,12 +322,17 @@ func (o Op) HasEffect() bool {
 }
 
 // Fn is one function's bytecode: its module's artifact and its index there. Ref is the runtime's
-// packed function reference, for the runtime and the backend; the front end does not read it.
+// packed function reference, for the runtime and the backend; for a callee, the flat function id its
+// function objects hold, which the front end checks the callee against.
 type Fn struct {
 	Art   *bytecode.Artifact
 	Idx   int
 	Ref   uint32
 	Proto *bytecode.FuncProto
+	// Forwards is, of an inlined callee, the instructions whose baseline code reads an operand from
+	// registers the instruction before left it in, with no entry that loads it: no guard of an inlined
+	// body deoptimizes into one.
+	Forwards []int32
 }
 
 // Instr decodes instruction ip (an instruction index) of f.
@@ -361,6 +366,26 @@ type FrameState struct {
 	visit  uint32 // the pass epoch that last visited the state
 }
 
+// Root is the state of the function's own frame under s: s itself, or past its Outers.
+func (s *FrameState) Root() *FrameState {
+	for s.Outer != nil {
+		s = s.Outer
+	}
+	return s
+}
+
+// Origin is the instruction of the function's own frame v came from: PC, or the call its body was
+// inlined for.
+func (v *Value) Origin() int32 {
+	if v.Call != 0 {
+		return v.Call - 1
+	}
+	if v.State != nil && v.State.Outer != nil {
+		return int32(v.State.Root().PC)
+	}
+	return v.PC
+}
+
 // Depth is the number of inlined frames above the function's own (0 for the outermost).
 func (s *FrameState) Depth() int {
 	d := 0
@@ -381,6 +406,11 @@ type Value struct {
 	Block *Block
 	// PC is the bytecode instruction (of the innermost frame) the value came from, -1 for none.
 	PC int32
+	// Call is, for a value of an inlined body, 1 + the function's own call instruction the body was
+	// inlined for, 0 for one of the function's own frame. In is the callee whose code a value of an
+	// inlined body came from, nil for the function's own.
+	Call int32
+	In   *Fn
 	// State is the frame a guard deopts to or a safe point runs on; nil otherwise.
 	State *FrameState
 	// Uses counts the references from other values' Args, frame states and block controls; the

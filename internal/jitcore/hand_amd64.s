@@ -3405,8 +3405,8 @@ handoff:
 // handGoCall makes in place the call of a host function, entered from handCall with the function
 // cell and the operands where a host call's exit leaves them (HdrScratch0 and HdrScratch1), or from
 // handConstruct, handCallJS and handGetterCall with theirs (GoCallLayouts). goCall makes it, told
-// the arena and the exit's handoff: past an answer the code goes on at R11, the window and the
-// constant pool moved with the arena; past a decline it takes the exit, the host call mark set where
+// the arena and the exit's handoff: past an answer the code goes on at R11, moved on as the running
+// function's code moved, the window and the constant pool moved with the arena; past a decline it takes the exit, the host call mark set where
 // the exit makes the call or ends it. The word above the pushes is the return into the trampoline
 // that entered the code, so Go's unwinder walks from goCall through this frame to the trampoline's.
 TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
@@ -3415,6 +3415,7 @@ TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
 	PUSHQ DX
 	PUSHQ DI
 	PUSHQ SI
+	PUSHQ $0
 	PUSHQ $0
 	PUSHQ $0
 	MOVQ R11, AX
@@ -3426,10 +3427,12 @@ TEXT ·handGoCall(SB), NOSPLIT|NOFRAME, $0-0
 	POPQ AX
 	POPQ SI
 	POPQ AX
+	POPQ R13
 	POPQ R12
 	POPQ DI
 	POPQ DX
 	POPQ R11
+	ADDQ R13, R11
 	MOVQ SI, R13
 	SUBQ R12, R13
 	ADDQ R13, DI

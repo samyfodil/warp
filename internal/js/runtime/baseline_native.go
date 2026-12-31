@@ -231,6 +231,9 @@ func (vm *VM) baselineLink(idx int) *shared.Fn {
 		}
 	}
 	vm.fillNativeTabEntry(idx)
+	if vm.t2 != nil {
+		vm.t2.linked(idx, l)
+	}
 	if vm.perfMapHost != nil {
 		vm.perfMapNote(idx, f, cf.EntryAddr(), cf.MappedBytes(), "b")
 	}
@@ -266,6 +269,8 @@ func (vm *VM) releaseFnCode(idx int) {
 			delete(t.deopts, idx)
 		}
 		delete(t.returns, idx)
+		delete(t.links, idx)
+		delete(t.exits, idx)
 		if idx < len(t.state) {
 			t.state[idx] = t2Declined
 		}

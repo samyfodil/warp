@@ -520,12 +520,12 @@ func (r *Runtime) HostExit(h *load.HostHook) {
 
 // GoCall is jitcore.GoCallee's: goCall made in place by the code (jitcore's handGoCall). Where the
 // code cannot go on past it, the exit is the host call's (mem.HdrHostCall), its hook HostExit.
-func (r *Runtime) GoCall(base unsafe.Pointer, code uint64) (unsafe.Pointer, bool) {
+func (r *Runtime) GoCall(base unsafe.Pointer, code uint64, _ uintptr) (unsafe.Pointer, bool, uintptr) {
 	base, ok := r.goCall(base, code)
 	if !ok {
 		*(*uint8)(unsafe.Add(base, mem.HdrHostCall)) = 1
 	}
-	return base, ok
+	return base, ok, 0
 }
 
 // goCall is GoCall's and HostExit's: the call of a host function the exit with code at the

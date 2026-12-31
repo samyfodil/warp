@@ -677,6 +677,11 @@ func (h *HotAsm) LoadBox(x, g int) {
 func (h *HotAsm) UpvalBox(g int, fn, b uint16) {
 	h.a.emit(0x8B, 0x87) // mov eax, [rdi+fn payload]
 	h.a.u32(slot(fn) + payloadOff)
+	h.upvalOf(g, b)
+}
+
+// upvalOf is general register g = the ref of upvalue b's box of the closure whose ref RAX holds.
+func (h *HotAsm) upvalOf(g int, b uint16) {
 	for _, off := range []uint32{uint32(mem.CellHeaderSize) + value.ObjInternalOff, uint32(mem.CellHeaderSize) + value.FuncUpvalsOff,
 		uint32(mem.CellHeaderSize) + 4*uint32(b)} {
 		h.a.emit(0x8B, 0x84, 0x06) // mov eax, [rsi+rax+off]

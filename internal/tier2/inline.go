@@ -45,7 +45,7 @@ func (fr *frame) inlineCall(ip int, a, base, argc uint16) bool {
 		args[i] = fr.use(base+2+uint16(i), ip)
 	}
 	call := fr.cur
-	nVals, nBlocks, saved := len(call.Values), len(b.f.Blocks), b.inlined
+	nVals, nBlocks, saved, inlined := len(call.Values), len(b.f.Blocks), b.inlined, len(b.f.Inlined)
 	chk := fr.val(OpCheckCallee, RepTagged, ip, fv)
 	chk.Aux, chk.State = int64(callee.Ref), st
 	done := func() (ok bool) {
@@ -104,6 +104,22 @@ func (fr *frame) inlineCall(ip int, a, base, argc uint16) bool {
 		cs.defs, cs.sealed, cs.filled, cs.varPred = make([]*Value, fr.nregs), true, true, call
 		fr.cur, fr.stIP = cont, -1
 		fr.write(a, res)
+		// A nested inline marked its own callee's values already.
+		for _, blk := range b.f.Blocks[nBlocks:] {
+			for _, v := range blk.Values {
+				if blk != cont && v.In == nil {
+					v.In = callee
+				}
+				if fr.depth == 0 && blk != cont {
+					v.Call = int32(ip) + 1
+				}
+			}
+		}
+		if fr.depth == 0 {
+			for _, v := range call.Values[nVals:] {
+				v.Call = int32(ip) + 1
+			}
+		}
 		b.f.Inlined = append(b.f.Inlined, callee)
 		return true
 	}()
@@ -112,6 +128,7 @@ func (fr *frame) inlineCall(ip int, a, base, argc uint16) bool {
 		call.Succs = nil
 		b.f.Blocks = b.f.Blocks[:nBlocks]
 		b.inlined = saved
+		b.f.Inlined = b.f.Inlined[:inlined]
 	}
 	return done
 }
