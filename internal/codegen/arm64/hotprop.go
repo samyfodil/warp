@@ -57,12 +57,13 @@ func (h *HotAsm) CheckPlainVec(g, x int) []int {
 	return []int{kind, h.plain(g)}
 }
 
-// plain is the branch site taken when the object whose ref W g holds has an internal cell.
+// plain is the branch site taken when the object whose ref W g holds has an internal cell. g is
+// kept, X9 included: an OSR entry checks the object's shape from it next.
 func (h *HotAsm) plain(g int) int {
-	h.arenaAddr(g)
-	h.a.ldrW(9, 9, mem.CellHeaderSize+value.ObjInternalOff)
+	h.addr(16, byte(g))
+	h.a.ldrW(16, 16, mem.CellHeaderSize+value.ObjInternalOff)
 	at := len(h.a.buf)
-	h.a.emit32(0x35000000 | 9) // cbnz w9
+	h.a.emit32(0x35000000 | 16) // cbnz w16
 	return at
 }
 
