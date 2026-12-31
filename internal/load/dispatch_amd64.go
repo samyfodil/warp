@@ -83,7 +83,7 @@ func IsDeoptExit(code uint64) bool { return code&^0x7FFFFFF == amd64.DeoptExitFl
 func DeoptExitID(code uint64) int { return int(code & 0x7FFFFFF) }
 
 // IsBirthExit reports whether an exit code is an inline birth leaving Go to make its object.
-// IsYieldExit holds of it too: ask this first.
+// IsYieldExit holds of it too: ask this before taking it for a yield.
 func IsBirthExit(code uint64) bool { return code&^0x3FFFFFF == amd64.BirthExitFlag }
 
 // BirthExitID is the birth a birth exit code names.
