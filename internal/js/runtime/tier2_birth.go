@@ -154,7 +154,8 @@ func (vm *VM) birth(b *baseline.Birth, m *module, spill mem.Ref) uint32 {
 	if len(sets) > 0 && !vm.absentOnChain(proto, sets) {
 		return 0
 	}
-	// A literal's object starts unshaped, as handNewObject leaves it.
+	// A literal is born unshaped, as handNewObject leaves it; its first append takes the root, as
+	// handDefineProp's does.
 	root := vm.shapeRootFor(proto, b.Cap)
 	shapes := make([]uint32, len(b.Appends))
 	for i, a := range b.Appends {
