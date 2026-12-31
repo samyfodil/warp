@@ -35,7 +35,7 @@ compare() {
   sort -u "$out/dive$1.txt" "$out/divn$1.txt" > "$out/div$1.txt"
 }
 
-jitstats() { cat "$1"/*.err | awk -F'[= ]' '/^warp jit:/ {c += $4; n += $6} END {printf "%d functions linked, %d native entries", c, n}'; }
+jitstats() { cat "$1"/*.err | awk -F'[= ]' '/^warp jit: compiled=/ {c += $4; n += $6} END {printf "%d functions linked, %d native entries", c, n}'; }
 
 legs ""
 echo "   interpreter leg: $(ls "$out/py-base" | grep -c '\.err$') modules  $(date +%T)"
