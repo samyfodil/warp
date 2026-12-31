@@ -38,6 +38,18 @@ const KindNotInt32 = 1 << 31
 // CalleeMegamorphic is a callee word whose site called more than one function, or one with no flat id.
 const CalleeMegamorphic = 0xFFFFFFFF
 
+// CalleeBound marks a callee word of bound functions of one function: their bound argument count, at
+// most CalleeMaxArgs (with every flat id, under CalleeMegamorphic), is CalleeArgsShift up.
+const (
+	CalleeBound     = 1 << 31
+	CalleeArgsShift = 24
+	CalleeMaxArgs   = 126
+)
+
+// CalleeEvery is RecordEvery for a call site, coprime to it: a site alternating callees records
+// each.
+const CalleeEvery = 7
+
 // SiteTemplate is Template for instruction op recording at site s.
 func (b *TemplateBuf) SiteTemplate(op bytecode.Op, x, y, z, w, numRegs uint16, u jitcore.Unit, s Site) (Template, bool) {
 	t := b.reset()
@@ -86,9 +98,11 @@ func (t *tmpl) icRef(r byte, nameIC uint32, name uint16) {
 	}
 }
 
-// recordCallee notes in the u32 callee word at ref fb the flat function the call at base calls,
-// plus one: kept while the site calls that one, CalleeMegamorphic once it calls another or a function
-// with no flat id; once in RecordEvery runs, counted down at fb+4.
+// recordCallee notes in the u32 callee words at ref fb and fb+8 the functions the call at base
+// calls, each the flat function id plus one, or, for a bound function, that of its target with
+// CalleeBound and its bound argument count: the first in fb, a second in fb+8, CalleeMegamorphic in
+// fb once it calls a third or a function with no flat id; once in CalleeEvery runs, counted down at
+// fb+4.
 func (t *tmpl) recordCallee(base uint16, fb uint32) {
 	t.a.movImm64(11, uint64(fb))
 	t.a.addX(11, 11, regArena)
@@ -101,29 +115,73 @@ func (t *tmpl) recordCallee(base uint16, fb uint32) {
 }
 
 func (t *tmpl) recordCalleeCold(base uint16, fb uint32, back int) {
-	t.a.movz(12, RecordEvery-1, 0)
+	t.a.movz(12, CalleeEvery-1, 0)
 	t.a.emit32(0xB9000400 | 11<<5 | 12) // str w12, [x11, #4]
 	t.ldrAbs(9, regWindow, t.slot(base+1))
 	t.a.movz(10, 0, 0)
 	t.a.cmpXImm(9, value.KindFunction)
-	other := t.a.bCond(condNE)
+	have := []int{t.a.bCond(condNE)}
+	var zero []int // cbz and cbnz, patched as have
+	cbz := func(at *[]int, op uint32) {
+		*at = append(*at, len(t.a.buf))
+		t.a.emit32(op)
+	}
 	t.ldrWAt(10, regWindow, t.slot(base+1)+payloadOff)
-	t.a.addX(10, 10, regArena)
-	t.a.ldrW(10, 10, mem.CellHeaderSize+value.ObjFlagsOff)
+	t.a.addX(9, 10, regArena)
+	t.a.ldrW(10, 9, mem.CellHeaderSize+value.ObjFlagsOff)
 	t.a.emit32(0x53000000 | value.ObjFuncIDShift<<16 | 31<<10 | 10<<5 | 10) // lsr w10, w10, #FuncIDShift
-	t.a.patchBCond(other, len(t.a.buf))
+	cbz(&zero, 0x35000000|10)                                               // cbnz w10
+	t.a.ldrW(13, 9, mem.CellHeaderSize+value.ObjInternalOff)
+	cbz(&zero, 0x34000000|13) // cbz w13
+	t.a.addX(13, 13, regArena)
+	t.a.emit32(0x39400000 | 13<<5 | 16)                         // ldrb w16, [x13]: the cell's tag
+	t.a.emit32(0x7100001F | uint32(value.TagBound)<<10 | 16<<5) // cmp w16, #TagBound
+	have = append(have, t.a.bCond(condNE))
+	t.a.ldrW(16, 13, mem.CellHeaderSize+value.BoundArgsOff)
+	t.a.addX(16, 16, regArena)
+	t.a.ldrW(16, 16, mem.CellHeaderSize+value.ElemLengthOff)
+	t.a.emit32(0x7100001F | CalleeMaxArgs<<10 | 16<<5) // cmp w16, #CalleeMaxArgs
+	have = append(have, t.a.bCond(8))                  // b.hi
+	t.a.ldrW(17, 13, mem.CellHeaderSize+value.BoundTargetOff)
+	t.a.addX(17, 17, regArena)
+	t.a.ldrW(17, 17, mem.CellHeaderSize+value.ObjFlagsOff)
+	t.a.emit32(0x53000000 | value.ObjFuncIDShift<<16 | 31<<10 | 17<<5 | 17) // lsr w17: 20 bits, under CalleeArgsShift
+	cbz(&zero, 0x34000000|17)                                               // cbz w17
+	t.a.emit32(0x2A000000 | 16<<16 | CalleeArgsShift<<10 | 17<<5 | 10)      // orr w10, w17, w16, lsl #CalleeArgsShift
+	t.a.movz(9, CalleeBound>>16, 1)
+	t.a.emit32(0x2A000000 | 9<<16 | 10<<5 | 10) // orr w10, w10, w9
+	for _, s := range have {
+		t.a.patchBCond(s, len(t.a.buf))
+	}
+	for _, s := range zero {
+		t.a.patchCbz(s, len(t.a.buf))
+	}
 	t.a.ldrW(12, 11, 0)
 	t.a.emit32(0x7100015F) // cmp w10, #0
-	mega := t.a.bCond(condEQ)
+	mega := []int{t.a.bCond(condEQ)}
 	t.a.emit32(0x6B0A019F) // cmp w12, w10
-	done := t.a.bCond(condEQ)
+	done := []int{t.a.bCond(condEQ)}
 	first := len(t.a.buf)
-	t.a.emit32(0x34000000 | 12) // cbz w12, .store
-	t.a.patchBCond(mega, len(t.a.buf))
+	t.a.emit32(0x34000000 | 12)    // cbz w12, .store
+	t.a.emit32(0x3100041F | 12<<5) // cmn w12, #1: CalleeMegamorphic
+	done = append(done, t.a.bCond(condEQ))
+	t.a.ldrW(12, 11, 8)
+	t.a.emit32(0x6B0A019F) // cmp w12, w10
+	done = append(done, t.a.bCond(condEQ))
+	var other []int
+	cbz(&other, 0x35000000|12)          // cbnz w12: a third
+	t.a.emit32(0xB9000800 | 11<<5 | 10) // str w10, [x11, #8]
+	t.jmpTo(back)
+	for _, s := range mega {
+		t.a.patchBCond(s, len(t.a.buf))
+	}
+	t.a.patchCbz(other[0], len(t.a.buf))
 	t.a.emit32(0x1280000A) // movn w10, #0: CalleeMegamorphic
 	t.a.patchCbz(first, len(t.a.buf))
 	t.a.emit32(0xB9000000 | 11<<5 | 10) // .store: str w10, [x11]
-	t.a.patchBCond(done, len(t.a.buf))
+	for _, s := range done {
+		t.a.patchBCond(s, len(t.a.buf))
+	}
 	t.jmpTo(back)
 }
 

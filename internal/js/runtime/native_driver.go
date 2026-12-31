@@ -247,6 +247,9 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 			if vm.census != nil {
 				vm.countHandoff(frame, funcIdx, pc)
 			}
+			if vm.t2 != nil {
+				vm.tier2RecordSetter(frame, funcIdx, pc)
+			}
 			var saved, next uint32
 			var v value.Value
 			var err error

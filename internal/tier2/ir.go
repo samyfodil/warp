@@ -196,6 +196,22 @@ const (
 	OpCallDirect
 	OpCallKernel
 
+	// Calls with no call protocol (docs/92). OpIsCallee (bool) is whether its argument is a JS
+	// function whose code is flat function Aux; OpProvenCallee is its argument, a function a test or
+	// an OpCheckBound proved runs flat function Aux. OpCheckBound deopts unless its argument is a
+	// bound function of a JS function whose code is flat function uint32(Aux), with Aux>>32 bound
+	// arguments, and returns that target; OpBoundThis and OpBoundArg are the bound this and bound
+	// argument Aux of such a function, checked by an OpCheckBound before them. OpLoadAccessor is the
+	// getter (PropSetter: the setter) of an accessor the prototype of the plain object Args[0] (an
+	// OpCheckPlain) checked holds, found as OpLoadProto finds a data property: it deopts unless the
+	// object's shape is the way's and the prototype's entry is an accessor of the name.
+	OpIsCallee
+	OpProvenCallee
+	OpCheckBound
+	OpBoundThis
+	OpBoundArg
+	OpLoadAccessor
+
 	// Allocation: a fresh empty ordinary object (OpNewObject). A safe point.
 	OpNewObject
 
@@ -304,6 +320,8 @@ var opNames = [...]string{
 	OpAbsF64: "AbsF64", OpFloorF64: "FloorF64", OpCeilF64: "CeilF64", OpTruncF64: "TruncF64", OpRoundF64: "RoundF64",
 	OpSqrtF64: "SqrtF64", OpPowHalfF64: "PowHalfF64", OpMinF64: "MinF64", OpMaxF64: "MaxF64", OpImulI32: "ImulI32",
 	OpCheckCallee: "CheckCallee", OpCallDirect: "CallDirect", OpCallKernel: "CallKernel",
+	OpIsCallee: "IsCallee", OpProvenCallee: "ProvenCallee", OpCheckBound: "CheckBound", OpBoundThis: "BoundThis",
+	OpBoundArg: "BoundArg", OpLoadAccessor: "LoadAccessor",
 	OpNewObject: "NewObject", OpPoll: "Poll", OpFuncObj: "FuncObj", OpUpvalBox: "UpvalBox", OpLoadBox: "LoadBox",
 	OpStoreBox: "StoreBox", OpCheckInit: "CheckInit", OpPhi: "Phi", OpCopy: "Copy",
 	OpKArgc: "KArgc", OpKArgKind: "KArgKind", OpKArgPayload: "KArgPayload", OpKLoad8: "KLoad8", OpKLoad16: "KLoad16",
@@ -322,7 +340,8 @@ func (o Op) IsGuard() bool {
 	switch o {
 	case OpAddI32, OpSubI32, OpMulI32, OpNegI32, OpModI32, OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool,
 		OpCheckToken, OpCheckPlain, OpLoadField, OpStoreField, OpLoadProto, OpCheckShape, OpStoreSlot, OpCheckEpoch,
-		OpCheckCallee, OpCheckInit, OpLoadGlobal, OpCheckIntrinsic, OpLoadLength, OpLoadElem, OpStoreElem:
+		OpCheckCallee, OpCheckInit, OpLoadGlobal, OpCheckIntrinsic, OpLoadLength, OpLoadElem, OpStoreElem,
+		OpCheckBound, OpLoadAccessor:
 		return true
 	}
 	return false
@@ -348,7 +367,7 @@ func (o Op) IsSafePoint() bool {
 func (o Op) HasEffect() bool {
 	switch o {
 	case OpStoreField, OpStoreBox, OpKStore8, OpKStore32, OpKStore64, OpCheckCallee, OpCheckEpoch, OpCheckToken, OpCheckPlain, OpLoadField, OpLoadProto, OpCheckShape, OpStoreSlot, OpCheckI32,
-		OpLoadGlobal, OpCheckIntrinsic, OpLoadLength, OpLoadElem, OpStoreElem,
+		OpLoadGlobal, OpCheckIntrinsic, OpLoadLength, OpLoadElem, OpStoreElem, OpCheckBound, OpLoadAccessor,
 		OpCheckF64, OpCheckBool, OpCheckInit:
 		return true
 	}
@@ -397,7 +416,11 @@ type FrameState struct {
 	This   *Value
 	Callee *Value
 	Outer  *FrameState
-	visit  uint32 // the pass epoch that last visited the state
+	// Meta says the code writes the frame's this and function object (This, Callee) into its own
+	// slots: no slot of the caller's holds them, as a call's do (an accessor's or a bound function's
+	// frame).
+	Meta  bool
+	visit uint32 // the pass epoch that last visited the state
 }
 
 // Root is the state of the function's own frame under s: s itself, or past its Outers.
@@ -604,6 +627,9 @@ func (v *Value) Float() float64 { return math.Float64frombits(uint64(v.Aux)) }
 func PropAux(key uint16, own, own2 int) int64 {
 	return int64(key) | int64(own+1)<<32 | int64(own2+1)<<40
 }
+
+// PropSetter is set in an OpLoadAccessor's Aux (PropAux) for a setter.
+const PropSetter = 1 << 48
 
 // PropKey is the name constant of an OpLoadField's Aux.
 func PropKey(aux int64) uint16 { return uint16(aux) }

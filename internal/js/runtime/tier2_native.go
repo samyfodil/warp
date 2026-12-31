@@ -300,26 +300,49 @@ func (vm *VM) tier2Tick(idx int, at mem.Ref) {
 // that calls one whose recording body has not yet, gets before its compile.
 const tier2MaxWaits = 4
 
-// tier2CalleesUnrecorded reports whether a function warm function idx's calls went to alone has its
-// recording body still to run: compiled now, idx could not build it in.
+// tier2CalleesUnrecorded reports whether a function warm function idx's calls went to, one or two of
+// them, or an accessor its property accesses found has its recording body still to run: compiled
+// now, idx could not build it in.
 func (vm *VM) tier2CalleesUnrecorded(idx int) bool {
 	t := vm.t2
 	cell, ok := t.cells[idx]
 	if !ok {
 		return false
 	}
+	unrecorded := func(c int) bool {
+		return c >= 0 && c < len(t.state) && c != idx &&
+			(t.state[c] == t2Recording || t.state[c] == t2Warm && !vm.tier2Recorded(c))
+	}
 	m := vm.modules[vm.fnMid[idx]]
 	fn := &m.art.Funcs[idx-int(m.fnBase)]
 	n := 0
 	for at := fn.Entry; at+bytecode.InstrSize <= fn.Entry+fn.Length; at += bytecode.InstrSize {
-		op, _, _, _ := bytecode.DecodeAt(m.art.Code, int(at))
+		op, _, b, c := bytecode.DecodeAt(m.art.Code, int(at))
 		if !baseline.IsSite(op) {
 			continue
 		}
-		if op == bytecode.OpCall {
-			c := int(vm.mem.ReadUint32(cell+mem.CellHeaderSize+mem.Ref(n)*value.ICEntrySize)) - 1
-			if c >= 0 && c < len(t.state) && c != idx &&
-				(t.state[c] == t2Recording || t.state[c] == t2Warm && !vm.tier2Recorded(c)) {
+		e := cell + mem.CellHeaderSize + mem.Ref(n)*value.ICEntrySize
+		switch op {
+		case bytecode.OpCall:
+			s := baseline.SiteFeedback{Op: op, Callee: vm.mem.ReadUint32(e), Callee2: vm.mem.ReadUint32(e + 8)}
+			for _, target := range s.Targets() {
+				if unrecorded(target.Fn) {
+					return true
+				}
+			}
+		case bytecode.OpGetProp, bytecode.OpSetProp:
+			key := c
+			if op == bytecode.OpSetProp {
+				key = b
+			}
+			if uint32(key) >= m.numConsts {
+				break
+			}
+			s := baseline.SiteFeedback{Op: op, Key: vm.mem.ReadUint32(mem.Ref(m.constsRef) + mem.CellHeaderSize + mem.Ref(key)*mem.SlotSize + payloadOff)}
+			for w := range s.IC {
+				s.IC[w] = vm.mem.ReadUint32(e + mem.Ref(w)*4)
+			}
+			if target := vm.tier2SiteAccessor(&s); target != 0 && unrecorded(int(target)-1) {
 				return true
 			}
 		}
@@ -620,7 +643,7 @@ func (vm *VM) tier2Feedback(idx int, fn *bytecode.FuncProto, m *module, cell mem
 		s := baseline.SiteFeedback{PC: int32(at / bytecode.InstrSize), Op: op}
 		switch {
 		case op == bytecode.OpCall:
-			s.Callee = vm.mem.ReadUint32(e)
+			s.Callee, s.Callee2 = vm.mem.ReadUint32(e), vm.mem.ReadUint32(e+8)
 		case baseline.KindSite(op):
 			s.Kinds = [2]uint32{vm.mem.ReadUint32(e), vm.mem.ReadUint32(e + 4)}
 			if baseline.ElemSite(op) {
@@ -662,6 +685,7 @@ func (vm *VM) tier2Feedback(idx int, fn *bytecode.FuncProto, m *module, cell mem
 		for w := range s.IC {
 			s.IC[w] = vm.mem.ReadUint32(mem.Ref(s.At) + mem.Ref(w)*4)
 		}
+		s.Accessor = vm.tier2SiteAccessor(s)
 	}
 	return fb
 }
@@ -901,4 +925,98 @@ func (vm *VM) tier2Revert(idx int) bool {
 		vm.perfMapNote(idx, f, cf.EntryAddr(), cf.MappedBytes(), "b")
 	}
 	return true
+}
+
+// tier2Accessor is the flat function id plus one of the getter (with set, the setter) of the
+// accessor of name key that direct entry own of object proto holds, 0 when it holds none or the
+// function has no flat id.
+func (vm *VM) tier2Accessor(proto, key uint32, own int, set bool) uint32 {
+	eOff, ok := vm.directEntryOff(proto, uint32(own))
+	if !ok || vm.readU32(proto, eOff+value.PropNameOff) != key ||
+		vm.readU32(proto, eOff+value.PropFlagsOff)&(value.PropAccessor|value.PropPrivate|value.PropDeleted) != value.PropAccessor {
+		return 0
+	}
+	off := value.AccessorGetterOff
+	if set {
+		off = value.AccessorSetterOff
+	}
+	acc := vm.readU32(proto, eOff+value.PropValueOff+payloadOff)
+	fn := value.FromPair(vm.mem.ReadSlot(mem.Ref(acc) + mem.CellHeaderSize + mem.Ref(off)))
+	if !fn.IsFunction() {
+		return 0
+	}
+	return vm.readU32(fn.Ref(), value.ObjFlagsOff) >> value.ObjFuncIDShift
+}
+
+// tier2SiteAccessor is SiteFeedback.Accessor of property site s: its one way's prototype accessor.
+func (vm *VM) tier2SiteAccessor(s *baseline.SiteFeedback) uint32 {
+	want, set := uint32(value.ICLoadProto), s.Op == bytecode.OpSetProp
+	if set {
+		want = value.ICStoreSetter
+	}
+	way := -1
+	for w := range value.ICWays {
+		if s.IC[(value.ICWayShapeOff+w*value.ICWaySize)/4] == value.ICWayEmpty {
+			continue
+		}
+		if way >= 0 {
+			return 0
+		}
+		way = w
+	}
+	if way < 0 {
+		return 0
+	}
+	h := s.IC[(value.ICWayHandlerOff+way*value.ICWaySize)/4]
+	own := int(h & value.ICHandlerIndex)
+	if h>>value.ICKindShift != want || own >= value.DirectProps {
+		return 0
+	}
+	return vm.tier2Accessor(s.IC[(value.ICWayDataOff+way*value.ICWaySize)/4], s.Key, own, set)
+}
+
+// tier2RecordSetter fills, in warm function idx's feedback cell, the way of the property write at
+// pc, which the code is handing off from frame, when the receiver's prototype has a setter for the
+// name: the write kernels fill none of their own.
+func (vm *VM) tier2RecordSetter(frame mem.Ref, idx int, pc uint32) {
+	t := vm.t2
+	if idx >= len(t.state) || t.state[idx] != t2Warm {
+		return
+	}
+	cell, ok := t.cells[idx]
+	if !ok {
+		return
+	}
+	m := vm.modules[vm.fnMid[idx]]
+	fn := &m.art.Funcs[idx-int(m.fnBase)]
+	body := m.art.Code[fn.Entry : fn.Entry+fn.Length]
+	op, a, b, _ := bytecode.DecodeAt(body, int(pc)*bytecode.InstrSize)
+	if op != bytecode.OpSetProp || uint32(b) >= m.numConsts {
+		return
+	}
+	obj := vm.getReg(frame, a)
+	if obj.Kind != value.KindObject || vm.objInternal(obj.Ref()) != 0 {
+		return
+	}
+	shape, proto := vm.heap.Shape(obj.Ref()), vm.readU32(obj.Ref(), value.ObjProtoOff)
+	if shape == 0 || proto == 0 {
+		return
+	}
+	key := vm.mem.ReadUint32(mem.Ref(m.constsRef) + mem.CellHeaderSize + mem.Ref(b)*mem.SlotSize + payloadOff)
+	if _, _, _, own := vm.ownEntry(obj.Ref(), key); own {
+		return
+	}
+	for own := range value.DirectProps {
+		if vm.tier2Accessor(proto, key, own, true) == 0 {
+			continue
+		}
+		n := 0
+		for at := 0; at < int(pc)*bytecode.InstrSize; at += bytecode.InstrSize {
+			if op, _, _, _ := bytecode.DecodeAt(body, at); baseline.IsSite(op) {
+				n += baseline.SiteEntries(op)
+			}
+		}
+		vm.icFill(uint32(cell), n*value.ICEntrySize, shape, value.ICStoreSetter<<value.ICKindShift|uint32(own), proto)
+		return
+	}
 }

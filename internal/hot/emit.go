@@ -227,7 +227,8 @@ func held(v *tier2.Value) int {
 // property's.
 func inVec(v *tier2.Value) bool {
 	return v.Rep == tier2.RepTagged && (v.Op == tier2.OpLoadBox || v.Op == tier2.OpCheckInit || v.Op == tier2.OpLoadField || v.Op == tier2.OpLoadProto ||
-		v.Op == tier2.OpLoadSlot || v.Op == tier2.OpLoadGlobal || v.Op == tier2.OpLoadElem)
+		v.Op == tier2.OpLoadSlot || v.Op == tier2.OpLoadGlobal || v.Op == tier2.OpLoadElem || v.Op == tier2.OpLoadAccessor ||
+		v.Op == tier2.OpCheckBound || v.Op == tier2.OpBoundThis || v.Op == tier2.OpBoundArg)
 }
 
 func isGP(v *tier2.Value) bool {
@@ -243,7 +244,7 @@ func inReg(v *tier2.Value) bool { return isGP(v) || isFP(v) }
 
 // root is v past its copies and checks that it is a callee: the value v holds.
 func root(v *tier2.Value) *tier2.Value {
-	for v != nil && (v.Op == tier2.OpCopy || v.Op == tier2.OpCheckCallee) {
+	for v != nil && (v.Op == tier2.OpCopy || v.Op == tier2.OpCheckCallee || v.Op == tier2.OpProvenCallee) {
 		v = v.Args[0]
 	}
 	return v
@@ -290,6 +291,15 @@ func unsupportedValue(b *tier2.Block, v *tier2.Value) string {
 	case tier2.OpCheckCallee:
 		if a := root(v.Args[0]); v.State == nil || !inSlot(a) && !inVec(a) {
 			return "a callee check of " + root(v.Args[0]).Op.String()
+		}
+	case tier2.OpProvenCallee:
+	case tier2.OpIsCallee, tier2.OpCheckBound, tier2.OpBoundThis, tier2.OpBoundArg:
+		if a := root(v.Args[0]); !inSlot(a) && !inVec(a) || v.Op == tier2.OpCheckBound && v.State == nil {
+			return "a " + v.Op.String() + " of " + a.Op.String()
+		}
+	case tier2.OpLoadAccessor:
+		if root(v.Args[0]).Op != tier2.OpCheckPlain || int(tier2.PropKey(v.Aux)) > maxConst || v.AuxV.Payload >= 1<<31-value.ICWaySize {
+			return "an accessor load of " + root(v.Args[0]).Op.String() + " (or a name or shape past reach)"
 		}
 	case tier2.OpUpvalBox:
 		if root(v.Args[0]).Op != tier2.OpFuncObj && checkedCallee(v.Args[0]) == nil {
@@ -550,6 +560,10 @@ func uses(v *tier2.Value, use func(*tier2.Value)) {
 			if r != nil {
 				useOf(r, use)
 			}
+		}
+		if s.Meta {
+			useOf(s.This, use)
+			useOf(s.Callee, use)
 		}
 	}
 }
@@ -1152,6 +1166,22 @@ func (e *emitter) use(v *tier2.Value) int {
 	return r
 }
 
+// vecOf is tagged operand v in an FP register: its own, else the second scratch one, loaded from the
+// slot holding it (the first is the templates').
+func (e *emitter) vecOf(v *tier2.Value) (int, bool) {
+	a := root(v)
+	if inVec(a) {
+		return e.use(a), true
+	}
+	q := e.slotOf(a)
+	if q < 0 {
+		e.fail("a value no slot holds: " + a.Op.String())
+		return 0, false
+	}
+	e.h.LoadVec(scratchFP2, uint16(q))
+	return scratchFP2, true
+}
+
 // defAt gives v, being defined, general register r when it is free (an operand's, given up), else
 // another.
 func (e *emitter) defAt(v *tier2.Value, r int) int {
@@ -1197,6 +1227,15 @@ func (e *emitter) stores(s *tier2.FrameState) []store {
 			if st, ok := e.storeOf(uint16(r), content(x)); ok {
 				st.frame = uint8(k + 1)
 				out = append(out, st)
+			}
+		}
+		if f.Meta {
+			// The frame's this and function object, past its registers and call record.
+			for j, x := range [2]*tier2.Value{f.This, f.Callee} {
+				if st, ok := e.storeOf(f.Fn.Proto.NumRegs+1+uint16(j), content(x)); ok {
+					st.frame = uint8(k + 1)
+					out = append(out, st)
+				}
 			}
 		}
 	}
@@ -1878,6 +1917,37 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		}
 		e.release(i, j, v)
 		deopt(e.h.CheckCallee(uint16(q), want))
+	case tier2.OpProvenCallee:
+		// No code: a test or a check before it proved what it is (root).
+	case tier2.OpIsCallee:
+		x, ok := e.vecOf(v.Args[0])
+		if !ok {
+			return
+		}
+		e.release(i, j, v)
+		e.h.IsCallee(e.def(v), x, uint32(v.Aux)+1)
+	case tier2.OpCheckBound:
+		x, ok := e.vecOf(v.Args[0])
+		if !ok {
+			return
+		}
+		e.release(i, j, v)
+		deopt(e.h.CheckBound(e.def(v), x, uint32(v.Aux)+1, uint32(v.Aux>>32)))
+	case tier2.OpBoundThis, tier2.OpBoundArg:
+		x, ok := e.vecOf(v.Args[0])
+		if !ok {
+			return
+		}
+		e.release(i, j, v)
+		if v.Op == tier2.OpBoundThis {
+			e.h.BoundThis(e.def(v), x)
+		} else {
+			e.h.BoundArg(e.def(v), x, uint32(v.Aux))
+		}
+	case tier2.OpLoadAccessor:
+		g := e.use(v.Args[0])
+		e.release(i, j, v)
+		deopt(e.h.LoadAccessor(e.def(v), g, tier2.PropKey(v.Aux), tier2.PropOwn(v.Aux), uint32(v.AuxV.Payload), v.Aux&tier2.PropSetter != 0))
 	case tier2.OpUpvalBox:
 		e.upvalBox(v, e.def(v))
 	case tier2.OpLoadBox:

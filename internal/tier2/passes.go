@@ -745,6 +745,7 @@ type gvnKey struct {
 func gvnable(v *Value) bool {
 	switch v.Op {
 	case OpPhi, OpLoadReg, OpParam, OpLoadField, OpLoadProto, OpLoadSlot, OpLoadHolder, OpCheckToken, OpCopy, OpLoadBox,
+		OpProvenCallee, OpBoundThis, OpBoundArg, OpLoadAccessor,
 		OpLoadGlobal, OpLoadLength, OpLoadElem:
 		return false
 	case OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool, OpCheckInit:
@@ -1218,7 +1219,7 @@ func hoistable(v *Value, inLoop map[*Block]bool, polls bool) bool {
 // pre). nil when the state holds another value of the loop.
 func entryAt(f *Func, h, pre *Block, k int) *FrameState {
 	e := h.Entry
-	st := &FrameState{Fn: e.Fn, PC: e.PC, Regs: make([]*Value, len(e.Regs)), This: e.This, Callee: e.Callee, Outer: e.Outer}
+	st := &FrameState{Fn: e.Fn, PC: e.PC, Regs: make([]*Value, len(e.Regs)), This: e.This, Callee: e.Callee, Outer: e.Outer, Meta: e.Meta}
 	for r, v := range e.Regs {
 		switch {
 		case v == nil || v.Block != h:

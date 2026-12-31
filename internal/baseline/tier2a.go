@@ -83,7 +83,7 @@ func (k *Linker) hotSite(f *SiteFeedback, op bytecode.Op) (HotSite, bool) {
 	case bytecode.OpCall:
 		art, self := k.at.art, k.at.self
 		local := int(f.Callee) - 1 - (self - k.at.fi)
-		if f.Callee == 0 || f.Callee == CalleeMegamorphic || local < 0 || local >= len(art.Funcs) || art.Lang != bytecode.LangJS {
+		if f.Callee == 0 || f.Callee == CalleeMegamorphic || f.Callee2 != 0 || local < 0 || local >= len(art.Funcs) || art.Lang != bytecode.LangJS {
 			return s, false
 		}
 		fn := &art.Funcs[local]
