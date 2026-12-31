@@ -95,6 +95,20 @@ func (u *unitFeedback) Targets(fn *tier2.Fn, ip int) (tier2.CallTargets, bool) {
 	return tier2.CallTargets{}, false
 }
 
+// Constructor is the one function a construct site constructed, when the compile may inline it.
+func (u *unitFeedback) Constructor(fn *tier2.Fn, ip int) (*tier2.Fn, bool) {
+	s := u.site(fn, ip)
+	if s == nil || s.Op != bytecode.OpConstruct {
+		return nil, false
+	}
+	id, ok := s.Constructed()
+	if !ok {
+		return nil, false
+	}
+	c := u.target(id)
+	return c, c != nil
+}
+
 // Accessor is the getter or setter of a site whose one way found an accessor of the prototype.
 func (u *unitFeedback) Accessor(fn *tier2.Fn, ip int) (uint32, int, *tier2.Fn, bool) {
 	s := u.site(fn, ip)
@@ -190,7 +204,7 @@ func (e *emitter) exit(s *tier2.FrameState, sts []store) (baseline.Deopt, bool) 
 		}
 		df := baseline.DeoptFrame{Fn: int(f.Fn.Ref), Slots: c.Slots, Dst: a, Base: b, Meta: f.Meta}
 		switch {
-		case op == bytecode.OpCall:
+		case op == bytecode.OpCall || op == bytecode.OpConstruct:
 			ret, ok := resumeAt(resumes, caller.PC)
 			if !ok {
 				return d, false

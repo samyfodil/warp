@@ -212,8 +212,15 @@ const (
 	OpBoundArg
 	OpLoadAccessor
 
-	// Allocation: a fresh empty ordinary object (OpNewObject). A safe point.
+	// Allocation (Options.Alloc): a fresh plain object born inline at site Aux (Func.Births).
+	// OpNewObject is an object literal's, OpNewInstance the instance constructor Args[0], a function
+	// an OpCheckCallee proved, makes. Both are guards: a birth Go refuses deopts, and one that needs
+	// Go keeps the registers, so neither is a safe point. OpAppendProp adds the data property of name
+	// constant PropKey(Aux), value Args[1], at direct entry PropOwn(Aux) of the fresh object Args[0],
+	// taking the shape of append AuxV.Payload&0xFF of site AuxV.Payload>>8; it takes no write barrier.
 	OpNewObject
+	OpNewInstance
+	OpAppendProp
 
 	// OpPoll is a loop back edge's check, as baseline code makes it at the jump instruction
 	// State.PC: interrupts, deadlines and the collector run there. A safe point.
@@ -322,7 +329,7 @@ var opNames = [...]string{
 	OpCheckCallee: "CheckCallee", OpCallDirect: "CallDirect", OpCallKernel: "CallKernel",
 	OpIsCallee: "IsCallee", OpProvenCallee: "ProvenCallee", OpCheckBound: "CheckBound", OpBoundThis: "BoundThis",
 	OpBoundArg: "BoundArg", OpLoadAccessor: "LoadAccessor",
-	OpNewObject: "NewObject", OpPoll: "Poll", OpFuncObj: "FuncObj", OpUpvalBox: "UpvalBox", OpLoadBox: "LoadBox",
+	OpNewObject: "NewObject", OpNewInstance: "NewInstance", OpAppendProp: "AppendProp", OpPoll: "Poll", OpFuncObj: "FuncObj", OpUpvalBox: "UpvalBox", OpLoadBox: "LoadBox",
 	OpStoreBox: "StoreBox", OpCheckInit: "CheckInit", OpPhi: "Phi", OpCopy: "Copy",
 	OpKArgc: "KArgc", OpKArgKind: "KArgKind", OpKArgPayload: "KArgPayload", OpKLoad8: "KLoad8", OpKLoad16: "KLoad16",
 	OpKLoad32: "KLoad32", OpKLoad64: "KLoad64", OpKStore8: "KStore8", OpKStore32: "KStore32", OpKStore64: "KStore64",
@@ -341,7 +348,7 @@ func (o Op) IsGuard() bool {
 	case OpAddI32, OpSubI32, OpMulI32, OpNegI32, OpModI32, OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool,
 		OpCheckToken, OpCheckPlain, OpLoadField, OpStoreField, OpLoadProto, OpCheckShape, OpStoreSlot, OpCheckEpoch,
 		OpCheckCallee, OpCheckInit, OpLoadGlobal, OpCheckIntrinsic, OpLoadLength, OpLoadElem, OpStoreElem,
-		OpCheckBound, OpLoadAccessor:
+		OpCheckBound, OpLoadAccessor, OpNewObject, OpNewInstance:
 		return true
 	}
 	return false
@@ -351,7 +358,7 @@ func (o Op) IsGuard() bool {
 // written back to the frame (State) before it, and the frame is a baseline frame while it runs.
 func (o Op) IsSafePoint() bool {
 	switch o {
-	case OpGeneric, OpGenericTest, OpCallDirect, OpCallKernel, OpNewObject, OpPoll:
+	case OpGeneric, OpGenericTest, OpCallDirect, OpCallKernel, OpPoll:
 		return true
 	}
 	return false
@@ -368,7 +375,7 @@ func (o Op) HasEffect() bool {
 	switch o {
 	case OpStoreField, OpStoreBox, OpKStore8, OpKStore32, OpKStore64, OpCheckCallee, OpCheckEpoch, OpCheckToken, OpCheckPlain, OpLoadField, OpLoadProto, OpCheckShape, OpStoreSlot, OpCheckI32,
 		OpLoadGlobal, OpCheckIntrinsic, OpLoadLength, OpLoadElem, OpStoreElem, OpCheckBound, OpLoadAccessor,
-		OpCheckF64, OpCheckBool, OpCheckInit:
+		OpCheckF64, OpCheckBool, OpCheckInit, OpNewObject, OpNewInstance, OpAppendProp:
 		return true
 	}
 	return o.IsSafePoint()
@@ -531,6 +538,9 @@ type bstate struct {
 	pending        int      // predecessors not filled yet
 	incomp         []*Value // phis waiting for the block to be sealed
 	varPred        *Block   // a continuation's predecessor for register lookup (the call's block)
+	// fresh is the objects born since the last safe point on every way here, with the layout each
+	// has at the block's current point. Never written in place.
+	fresh map[*Value]freshObj
 }
 
 func (b *Block) bst() *bstate {
@@ -548,6 +558,8 @@ type Func struct {
 	nextB  int32
 	// Inlined lists the callees inlined into the function (for the backend's deopt metadata).
 	Inlined []*Fn
+	// Births is the sites of OpNewObject and OpNewInstance.
+	Births []BirthSite
 	// Kernel names a builtin kernel's Func (docs/76), which has no Fn, no frame states and only
 	// kernel ops; its BlockReturn answers its control (an OpKPair).
 	Kernel string

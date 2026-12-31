@@ -836,7 +836,7 @@ const (
 	// The chain epoch the deep and absent ways hold under (value.ICGuardOff), the sweep mirror cell's
 	// word 4; a chain link a walk recorded (value.ObjAppendProto), which gains an entry only on the
 	// bytecode tier (heap.Heap.AppendSlot bumps the epoch).
-	hkChainEpoch = mem.CellHeaderSize + 16
+	hkChainEpoch = mem.CellHeaderSize + value.MirrorChainEpochOff
 	hkChainLink  = value.ObjAppendProto
 	// The function cell, the native function table, the frame and the call's header words.
 	hkTagFuncCell = value.TagFuncCell

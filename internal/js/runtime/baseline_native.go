@@ -271,6 +271,11 @@ func (vm *VM) releaseFnCode(idx int) {
 		delete(t.returns, idx)
 		delete(t.links, idx)
 		delete(t.exits, idx)
+		delete(t.births, idx)
+		for _, c := range t.birthCells[idx] {
+			vm.mem.Unpin(c)
+		}
+		delete(t.birthCells, idx)
 		if idx < len(t.state) {
 			t.state[idx] = t2Declined
 		}

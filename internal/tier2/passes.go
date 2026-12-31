@@ -959,10 +959,17 @@ func forwardLoads(f *Func) {
 			for i, a := range v.Args {
 				v.Args[i] = resolve(a)
 			}
-			if v.Op.IsSafePoint() || v.Op == OpStoreField || v.Op == OpStoreBox || v.Op == OpStoreSlot {
+			if v.Op.IsSafePoint() || v.Op == OpStoreField || v.Op == OpStoreBox || v.Op == OpStoreSlot || v.Op == OpAppendProp {
 				clean[b] = false
 			}
 			switch {
+			case v.Op == OpAppendProp:
+				// An append changes its object's shape: every shape check is forgotten.
+				for k := range fields {
+					if k.idx < -1<<32 {
+						delete(fields, k)
+					}
+				}
 			case v.Op.IsSafePoint():
 				clear(regs)
 				clear(fields)
@@ -1056,7 +1063,7 @@ func shapeAccesses(f *Func, pf PropFeedback) {
 			case v.Op == OpCheckShape:
 				known[base(v.Args[0])] = v
 				continue
-			case v.Op.IsSafePoint():
+			case v.Op.IsSafePoint() || v.Op == OpAppendProp:
 				clear(known)
 				continue
 			case v.Op != OpLoadField && v.Op != OpStoreField || v.State == nil:
@@ -1064,7 +1071,7 @@ func shapeAccesses(f *Func, pf PropFeedback) {
 			}
 			o := base(v.Args[0])
 			chk, later := known[o], -1
-			for j := i + 1; chk == nil && j < len(b.Values) && !b.Values[j].Op.IsSafePoint(); j++ {
+			for j := i + 1; chk == nil && j < len(b.Values) && !b.Values[j].Op.IsSafePoint() && b.Values[j].Op != OpAppendProp; j++ {
 				if w := b.Values[j]; w.Op == OpCheckShape && base(w.Args[0]) == o {
 					chk, later = w, j
 				}

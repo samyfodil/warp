@@ -129,6 +129,8 @@ type stub struct {
 	poll bool
 	// state is a guard's frame state.
 	state *tier2.FrameState
+	// birth is the slow path of a birth inline, nil for another stub.
+	birth *birthStub
 }
 
 // emitter emits a tier2.Func's body.
@@ -186,7 +188,12 @@ type emitter struct {
 	// baseYields of the baseline code.
 	yields     []int
 	baseYields int
-	err        error
+	// births is the body's inline births, numbered from birthBase, birthCache their sites' caches
+	// and birthSpill the cell their slow paths keep the registers in (baseline.Tier2Request).
+	births                 []baseline.Birth
+	birthBase              int
+	birthCache, birthSpill uint32
+	err                    error
 }
 
 func (e *emitter) fail(why string) {
@@ -228,7 +235,8 @@ func held(v *tier2.Value) int {
 func inVec(v *tier2.Value) bool {
 	return v.Rep == tier2.RepTagged && (v.Op == tier2.OpLoadBox || v.Op == tier2.OpCheckInit || v.Op == tier2.OpLoadField || v.Op == tier2.OpLoadProto ||
 		v.Op == tier2.OpLoadSlot || v.Op == tier2.OpLoadGlobal || v.Op == tier2.OpLoadElem || v.Op == tier2.OpLoadAccessor ||
-		v.Op == tier2.OpCheckBound || v.Op == tier2.OpBoundThis || v.Op == tier2.OpBoundArg)
+		v.Op == tier2.OpCheckBound || v.Op == tier2.OpBoundThis || v.Op == tier2.OpBoundArg || v.Op == tier2.OpNewObject ||
+		v.Op == tier2.OpNewInstance)
 }
 
 func isGP(v *tier2.Value) bool {
@@ -274,7 +282,20 @@ func unsupportedValue(b *tier2.Block, v *tier2.Value) string {
 		tier2.OpIsNullish:
 	case tier2.OpLoadGlobal, tier2.OpAbsF64, tier2.OpFloorF64, tier2.OpCeilF64,
 		tier2.OpTruncF64, tier2.OpRoundF64, tier2.OpSqrtF64, tier2.OpPowHalfF64, tier2.OpMinF64, tier2.OpMaxF64,
-		tier2.OpImulI32:
+		tier2.OpImulI32, tier2.OpNewObject:
+	case tier2.OpNewInstance:
+		if a := root(v.Args[0]); v.State == nil || !inSlot(a) && !inVec(a) {
+			return "a construct of " + a.Op.String()
+		}
+	case tier2.OpAppendProp:
+		if a := root(v.Args[0]); a.Op != tier2.OpNewObject && a.Op != tier2.OpNewInstance || int(tier2.PropKey(v.Aux)) > maxConst {
+			return "an append to " + a.Op.String() + " (or a name past the pool's reach)"
+		}
+		if c := content(v.Args[1]); !(inReg(c) && c.Op != tier2.OpUpvalBox && c.Op != tier2.OpCheckPlain || inSlot(c) ||
+			c.Op == tier2.OpLoadConst && c.Aux <= maxConst ||
+			c.Op == tier2.OpConst && jitcore.PlainKinds&^(1<<value.KindString|1<<value.KindBigInt)&(1<<constTagged(c).Kind) != 0) {
+			return "an append of " + c.Op.String()
+		}
 	case tier2.OpCheckIntrinsic, tier2.OpLoadLength, tier2.OpLoadElem, tier2.OpStoreElem:
 		if a := behind(v.Args[0]); v.State == nil || !inSlot(a) && !inVec(a) {
 			return "a " + v.Op.String() + " of " + a.Op.String()
@@ -868,9 +889,12 @@ func (e *emitter) run() error {
 		}
 	}
 	e.osrEntries()
-	for _, s := range e.stubs {
+	for k := 0; k < len(e.stubs); k++ { // a birth's stub adds its deopt's
+		s := e.stubs[k]
 		at := e.h.Len()
-		if s.to != nil {
+		if s.birth != nil {
+			e.birthSlow(s.birth)
+		} else if s.to != nil {
 			e.writeBack(s.stores)
 			e.parallel(s.moves)
 			si := e.pos[s.to.ID]
@@ -1864,7 +1888,8 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		v.Op == tier2.OpStoreBox) {
 		st = e.stores(v.State)
 		// A poll is no guard: it does not deoptimize, and Go's preemption already makes it fire.
-		if e.stressAt != 0 && v.Op != tier2.OpPoll {
+		// Stress takes a birth's slow path instead (birth).
+		if e.stressAt != 0 && v.Op != tier2.OpPoll && v.Op != tier2.OpNewObject && v.Op != tier2.OpNewInstance {
 			// Ahead of the guard's code: its stub's write-back, without the guard's undo.
 			e.stubs = append(e.stubs, stub{sites: []int{e.h.Stress(e.stressAt, e.stressEvery)}, stores: st, pc: v.State.PC,
 				origin: v.Origin(), state: v.State})
@@ -1902,6 +1927,10 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		}
 		e.release(i, j, v)
 		e.h.KindIn(e.def(v), uint16(q), mask)
+	case tier2.OpNewObject, tier2.OpNewInstance:
+		e.birth(i, j, v, st)
+	case tier2.OpAppendProp:
+		e.appendProp(v)
 	case tier2.OpCheckCallee:
 		a, want := root(v.Args[0]), uint32(v.Aux)+1
 		if inVec(a) {
