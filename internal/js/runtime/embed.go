@@ -638,7 +638,7 @@ func (vm *VM) MarkEntry() (e GoEntry) {
 // UnwindEntry puts the VM back as MarkEntry found it: idle, the calls, steps, frames and native exits
 // the panic left begun ended.
 func (vm *VM) UnwindEntry(e GoEntry) {
-	vm.unwindHost(&hostEntry{depth: -1, hostFound: hostFound{hstack: e.handlers.stack, grows: e.handlers.grows, global: e.running.global}})
+	vm.unwindHost(&hostEntry{depth: -1, hostFound: hostFound{hstack: e.handlers.stack, grows: e.handlers.grows, global: e.running.global, sp: e.sp}})
 	vm.hostCallDepth, vm.gcHold = 0, e.hold
 	// A pending host call left unmade would have the next call into JS make the bookkeeping of a frame
 	// that is gone, and root it by its exit.

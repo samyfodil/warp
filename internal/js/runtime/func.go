@@ -2334,6 +2334,7 @@ type hostFound struct {
 	held        int32   // realms set aside (heldRealms)
 	lowered     int32   // loweredDepth
 	entryArgs   int32
+	sp          uint64 // the call stack's top
 }
 
 func (vm *VM) hostEntry() hostEntry {
@@ -2344,7 +2345,7 @@ func (vm *VM) hostFound() hostFound {
 	base := unsafe.Pointer(unsafe.SliceData(vm.mem.Bytes()))
 	return hostFound{vm.jsEntry, *(*uint32)(unsafe.Add(base, mem.HdrHandlerSP)), *(*uint32)(unsafe.Add(base, mem.HdrHandlerStack)),
 		vm.handlerGrows, vm.globalObj, vm.run.term, int32(len(vm.realmSaves)), int32(len(vm.heldRealms)),
-		int32(vm.loweredDepth), int32(len(vm.entryArgs))}
+		int32(vm.loweredDepth), int32(len(vm.entryArgs)), *(*uint64)(unsafe.Add(base, mem.HdrStackSP))}
 }
 
 // unwindHost ends what a panic the host call that found e recovered left begun above it: the hold on
@@ -2365,6 +2366,7 @@ func (vm *VM) unwindHost(e *hostEntry) {
 	vm.genSteps = vm.genSteps[:above(vm.genSteps, d, func(s *genStep) int { return s.depth })]
 	vm.jsonActive = vm.jsonActive[:above(vm.jsonActive, d, func(s **jsonStringifier) int { return (*s).at })]
 	vm.unwindDrives(d)
+	vm.endGenCalls(e.sp)
 	vm.unwindRealm(e)
 	// Another stack where one was and none grew since is a body's that machine code swapped in
 	// (handAsyncCall, handGenResume), and the one found is live.

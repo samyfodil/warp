@@ -144,6 +144,31 @@ func (vm *VM) genBodyOp(frame mem.Ref, idx int, ip uint32) (uint32, value.Value,
 	return next, v, err
 }
 
+// endGenCalls completes every generator whose resume machine code made above stack depth sp, which a
+// panic unwound, as unwindDrives does a step from Go: left running, an incremental mark's steps would
+// skip its frame and no end would remember it.
+func (vm *VM) endGenCalls(sp uint64) {
+	vm.mem.WalkFrames(func(acct mem.Ref, slots uint32) {
+		if uint64(acct) < sp || slots != jitcore.GenCallSlots || !vm.genCall(acct) {
+			return
+		}
+		// A charge frame is the one its body frame's record names.
+		entry := vm.mem.ReadUint64(acct + jitcore.AsyncCallEntry)
+		f := vm.nativeFn(int(entry >> 32))
+		if f == nil {
+			return
+		}
+		record := uint64(uint32(entry)) + uint64(regBase+mem.Ref(f.NumRegs)*mem.SlotSize+payloadOff)
+		if record+8 > uint64(len(vm.mem.Bytes())) || vm.mem.ReadUint64(mem.Ref(record)) != uint64(acct) {
+			return
+		}
+		_, gen := vm.genCallGen(acct)
+		vm.writeU32(gen, value.GenStateOff, value.GenCompleted)
+		vm.writeU32(gen, value.GenHandlersOff, 0)
+		vm.mem.Barrier(mem.Ref(gen))
+	})
+}
+
 // markGenCharge marks what the resume charged by acct holds while its body runs: the generator, its
 // frame walked as a driven one is (genRoots), and the consumer's handler stack.
 func (vm *VM) markGenCharge(acct mem.Ref) {
