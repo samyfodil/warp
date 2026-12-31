@@ -1,4 +1,7 @@
 raw write interrupted
 buffered write interrupted
 buffered write with reader interrupted
+interrupted while drained True
+interrupted while drained True
+write in a thread True True
 45

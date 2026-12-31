@@ -4,7 +4,7 @@
 # machine can take a second anywhere: without the reader the alarm is set inside the try, as it can
 # fire before alarm() returns, and with it the reader sets the alarm once it has the write's first
 # byte, as an alarm before the write would leave the reader waiting for good.
-import os, signal, io, threading
+import os, signal, io, threading, time, _thread
 def handler(s, f):
     1 / 0
 signal.signal(signal.SIGALRM, handler)
@@ -40,6 +40,54 @@ except ZeroDivisionError:
     print("buffered write with reader interrupted")
 signal.alarm(0)
 t.join()
+
+# The handler also runs between the raw writes of one buffered write or flush when the pipe never
+# stays full: the reader signals at the first byte and drains the rest.
+def drained(buffering):
+    r, w = os.pipe()
+    total = 0
+    def drain():
+        nonlocal total
+        total += len(os.read(r, 1))
+        os.kill(os.getpid(), signal.SIGALRM)
+        while chunk := os.read(r, 1 << 16):
+            total += len(chunk)
+    signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGALRM])
+    t = threading.Thread(target=drain)
+    t.start()
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, [signal.SIGALRM])
+    wio = io.open(w, "wb", buffering)
+    try:
+        wio.write(data[:1 << 20])
+        wio.flush()
+    except ZeroDivisionError:
+        print("interrupted while drained", total < 1 << 19)
+    wio.close()
+    t.join()
+    os.close(r)
+drained(-1)
+drained(1 << 21)
+
+# A signal the main thread has yet to handle does not cut another thread's write short.
+got = []
+signal.signal(signal.SIGINT, lambda s, f: got.append(s))
+r, w = os.pipe()
+counts = []
+def write():
+    time.sleep(0.05)
+    _thread.interrupt_main()
+    counts.append(os.write(w, data[:1 << 20]))
+    os.close(w)
+def drain():
+    while os.read(r, 1 << 16):
+        pass
+threads = [threading.Thread(target=drain), threading.Thread(target=write)]
+for t in threads:
+    t.start()
+for t in reversed(threads):
+    t.join()
+print("write in a thread", counts == [1 << 20], got == [signal.SIGINT])
+os.close(r)
 
 
 def triangle(n):

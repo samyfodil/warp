@@ -180,6 +180,10 @@ func (r *Runtime) bufFlush(st mem.Ref) error {
 		if err := r.baWriteAt(ref, 0, rest); err != nil {
 			return err
 		}
+		// A write a signal cut short is partial: its handler runs before the next one blocks.
+		if err := r.sigDispatch(); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -223,6 +227,9 @@ func (r *Runtime) bufWrite(st mem.Ref, data []byte) (Value, error) {
 			return Value{}, r.blockingError(written + k)
 		}
 		written += n
+		if err := r.sigDispatch(); err != nil {
+			return Value{}, err
+		}
 	}
 	if err := r.baTruncate(wb, 0); err != nil {
 		return Value{}, err
