@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 
 	"github.com/samyfodil/warp/internal/baseline"
+	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/tier2"
 	"github.com/samyfodil/warp/internal/value"
 )
@@ -28,7 +29,14 @@ type spillReg struct{ reg, how int }
 
 // birthSlot is the arena offset of slot n of the spill cell: slot 0 is Go's result, then the
 // constructor and the registers.
-func (e *emitter) birthSlot(n int) uint32 { return e.birthSpill + uint32(n)*16 }
+func (e *emitter) birthSlot(n int) uint32 { return e.birthSpill + uint32(n)*mem.SlotSize }
+
+// birthCellsReach reports whether req's birth caches and spill cell end within 2 GiB of the arena's
+// base, as amd64 code addresses them, by a 32-bit displacement.
+func birthCellsReach(req *baseline.Tier2Request) bool {
+	return uint64(req.Births)+tier2.MaxBirthSites*value.BirthSize <= 1<<31 &&
+		uint64(req.Spill)+baseline.BirthSpillSlots*mem.SlotSize <= 1<<31
+}
 
 // birth emits v, an OpNewObject or OpNewInstance, st its state's write-back.
 func (e *emitter) birth(i, j int, v *tier2.Value, st []store) {

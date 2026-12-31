@@ -199,6 +199,48 @@ func TestTier2BirthAppendNames(t *testing.T) {
 	}
 }
 
+// A birth's cache and spill cell are addressed from the arena's base by a 32-bit displacement, which
+// reaches 2 GiB: in an arena whose cells all lie past that, nothing is born inline and the program
+// computes what the bytecode tier does.
+//
+// Ablate: have hot's birthCellsReach report true: the amd64 code addresses the caches below the
+// arena and the run faults.
+func TestTier2BirthFarCells(t *testing.T) {
+	src := tier2BirthCases[2].src
+	want, _ := runStringTiers(t, src)
+	defer SetTier2ForTest("b", 2)()
+	defer SetTier2HotForTest(40)()
+	// The deopt stress counter's cell would lie past 2 GiB too, out of the stress code's reach.
+	defer SetTier2DeoptStressForTest(0)()
+	v := New(mem.New(3<<30, 1<<19), WithNative())
+	defer v.Close()
+	far, err := v.mem.AllocRaw(value.TagString, 1<<31)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.mem.Pin(far)
+	if err := v.LoadProgram(compileProgram(t, "String("+src+")")); err != nil {
+		t.Fatalf("LoadProgram: %v", err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatalf("InstallBuiltins: %v", err)
+	}
+	before := hot.InlineBirthsForTest()
+	got, err := v.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := v.ToString(value.Value(got)); s != want {
+		t.Fatalf("tier 2 = %q, bytecode = %q", s, want)
+	}
+	if st, _ := v.Tier2Stats(); st.Installed == 0 {
+		t.Errorf("no tier-2 code installed (%+v)", st)
+	}
+	if n := hot.InlineBirthsForTest() - before; n != 0 {
+		t.Errorf("%d births compiled inline with their cells past 2 GiB", n)
+	}
+}
+
 // The births' slow path is a safe point: with every guard's and birth's stress, a collection at every
 // safe point, and checked minor and incremental collections (the sweep poisoning what it frees), the
 // programs compute what the bytecode tier does.

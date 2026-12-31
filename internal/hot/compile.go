@@ -59,7 +59,7 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 	opt := tier2.DefaultOptions()
 	opt.Generic = req.Generic
 	opt.Inline = len(req.Callees) > 0
-	opt.Alloc = req.Births != 0
+	opt.Alloc = req.Births != 0 && birthCellsReach(req)
 	for {
 		code, inlined, err := c.compile(req, opt)
 		if err == nil || inlined == 0 {

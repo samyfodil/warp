@@ -233,7 +233,9 @@ What a birth assumes is in a cache cell per site (`value.BirthSize`): the chain 
 constructor, its "prototype" and the shape each append gives. The code compares the epoch, the
 constructor and its "prototype"; a [[Set]] name must be on no object of the prototype chain (nor
 `length` with an array or a String there, whose `length` is no entry), which the fill marks
-`ObjAppendProto`. Anything else, and a full allocation buffer, is a birth exit
+`ObjAppendProto`. The caches and the spill cell must lie within 2 GiB of the arena's base, where
+amd64 code reaches them by a 32-bit displacement; past it nothing is born inline. Anything else, and
+a full allocation buffer, is a birth exit
 (`baseline.Birth`): the registers go to a pinned spill cell the collector marks, Go collects if due,
 refills the cache and births the object, and the code resumes. The collection may have tenured an
 object born earlier that the code still appends to, so the exit remembers the frame's and the spill
