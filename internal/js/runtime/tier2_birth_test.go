@@ -152,6 +152,9 @@ func TestTier2Birth(t *testing.T) {
 			if tc.inline && tc.name != "literal" && tc.name != "list" && tc.name != "objectproto" && tier2.ConstructsForTest() == constructs {
 				t.Errorf("no constructor inlined (%+v)", st)
 			}
+			if tc.name == "deopt" && st.FrameExits == 0 {
+				t.Errorf("no deoptimization inside an inlined constructor (%+v)", st)
+			}
 			// Every birth is at least 1500 iterations: an exit each would be as many.
 			if tc.few && st.Births > 300 {
 				t.Errorf("%d births exited to Go: the cache does not hold (%+v)", st.Births, st)
