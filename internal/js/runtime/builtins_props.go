@@ -186,15 +186,15 @@ func (vm *VM) fromDescFields(d descFields) (value.Value, error) {
 func (vm *VM) validateRedefine(objRef, keyRef uint32, d descFields) error {
 	eCell, eOff, curFlags, found := vm.ownEntry(objRef, keyRef)
 	if !found {
-		// A String exotic object's indexed own properties live in [[StringData]], not the entry chain, so
-		// the lookup above cannot see them; StringGetOwnProperty reports each as non-configurable,
-		// non-writable, enumerable. The same reject rules apply.
-		if cur, isStrIdx := vm.boxedStringIndexValue(objRef, keyRef); isStrIdx {
+		// A String exotic object's "length" and indexed own properties live in [[StringData]], not the
+		// entry chain, so the lookup above cannot see them; StringGetOwnProperty reports each as
+		// non-configurable and non-writable, the indexes alone enumerable. The same reject rules apply.
+		if cur, isStrOwn := vm.boxedStringOwnValue(objRef, keyRef); isStrOwn {
 			reject := func() error { return vm.throwType("Cannot redefine property: " + vm.keyName(keyRef)) }
 			switch {
 			case d.hasConfig && d.configurable, // can't become configurable
-				d.hasEnum && !d.enumerable, // enumerable is fixed at true
-				d.hasGet || d.hasSet,       // can't turn a data property into an accessor
+				d.hasEnum && d.enumerable != (keyRef != vm.lengthKeyRef()),
+				d.hasGet || d.hasSet, // can't turn a data property into an accessor
 				d.hasWritable && d.writable,
 				d.hasValue && !vm.sameValue(d.value, cur):
 				return reject()

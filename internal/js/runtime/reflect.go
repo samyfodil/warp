@@ -646,12 +646,12 @@ func (vm *VM) defineOwnDesc(objRef, keyRef uint32, name string, d descFields) (b
 		}
 		return false, rerr
 	}
-	// A String exotic object's in-range index is not an ordinary property: it is answered by
-	// StringGetOwnProperty and is non-configurable and non-writable, so validateRedefine above has
-	// already rejected every descriptor that would CHANGE it. A descriptor that survives is by
-	// definition a no-op — writing an ordinary entry for it would append a DUPLICATE "0" that
+	// A String exotic object's "length" and in-range index are not ordinary properties: they are
+	// answered by StringGetOwnProperty and are non-configurable and non-writable, so validateRedefine
+	// above has already rejected every descriptor that would CHANGE one. A descriptor that survives is
+	// by definition a no-op — writing an ordinary entry for it would append a DUPLICATE key that
 	// getOwnPropertyNames then lists twice and propertyIsEnumerable reads instead of the exotic one.
-	if _, isStrIdx := vm.boxedStringIndexValue(objRef, keyRef); isStrIdx {
+	if _, isStrOwn := vm.boxedStringOwnValue(objRef, keyRef); isStrOwn {
 		return true, nil
 	}
 	// A sloppy function's caller or arguments is non-configurable, non-writable data to a define: one
@@ -722,7 +722,7 @@ func (vm *VM) defineOwnDesc(objRef, keyRef uint32, name string, d descFields) (b
 }
 
 // defineAbsent is the ordinary [[DefineOwnProperty]] of a key objRef has no own entry for (and no
-// String exotic index): the object extensible, a new property with the descriptor's attributes, the
+// String exotic own property): the object extensible, a new property with the descriptor's attributes, the
 // absent ones false (ValidateAndApplyPropertyDescriptor step 2). One lookup answers what the
 // redefine checks, the legacy and extensibility probes and the define would each look up again.
 // done is false for a key objRef has, which the full path defines.
@@ -730,7 +730,7 @@ func (vm *VM) defineAbsent(objRef, keyRef uint32, d descFields) (ok, done bool, 
 	if _, _, _, found := vm.ownEntry(objRef, keyRef); found {
 		return false, false, nil
 	}
-	if _, isStrIdx := vm.boxedStringIndexValue(objRef, keyRef); isStrIdx {
+	if _, isStrOwn := vm.boxedStringOwnValue(objRef, keyRef); isStrOwn {
 		return false, false, nil
 	}
 	if !vm.isExtensible(objRef) {
