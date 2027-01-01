@@ -347,15 +347,15 @@ func (vm *VM) frameCaller(frame mem.Ref, fn uint32, native bool) (caller mem.Ref
 			return 0, 0, 0, false, false
 		}
 		c := vm.mem.ReadUint64(acct + jitcore.AsyncCallCaller)
-		cfn = uint32(c >> 32)
-		return mem.Ref(uint32(c)), cfn, int32(vm.nativePCAt(int(cfn), int(uint32(vm.mem.ReadUint64(acct+jitcore.AsyncCallSite))))), true, true
+		f, off := vm.inlineRecord(int(c>>32), int(uint32(vm.mem.ReadUint64(acct+jitcore.AsyncCallSite))))
+		return mem.Ref(uint32(c)), uint32(f), int32(vm.nativePCAt(f, off)), true, true
 	}
 	if native {
 		nf := vm.nativeFn(int(fn))
 		if nf == nil {
 			return 0, 0, 0, false, false
 		}
-		c, f, off, _ := vm.readNativeCallRecord(frame, nf.NumRegs)
+		c, f, off := vm.walkCallRecord(frame, nf.NumRegs)
 		if _, osr := vm.osrRecord(frame); !osr || uint32(f) != shared.SentinelFunc {
 			if c == 0 || uint32(f) == shared.SentinelFunc || c >= frame && vm.inStack(c) {
 				return 0, 0, 0, false, false

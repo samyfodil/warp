@@ -59,6 +59,10 @@ const (
 	OpGeneric
 	OpGenericTest
 
+	// OpReload (tagged) is register Aux of an inlined body's frame after the OpGeneric Args[0] of that
+	// body wrote it, read from the frame the back end pushed for it. It follows its OpGeneric.
+	OpReload
+
 	// int32 arithmetic. Add, Sub, Mul and Neg are checked: they deopt (State) on an int32 overflow and
 	// Mul and Neg on a -0 result. The bitwise ops are total; shift counts are taken mod 32.
 	OpAddI32
@@ -309,7 +313,7 @@ const (
 
 var opNames = [...]string{
 	OpInvalid: "Invalid", OpConst: "Const", OpLoadConst: "LoadConst", OpLoadReg: "LoadReg", OpThis: "This", OpParam: "Param",
-	OpGeneric: "Generic", OpGenericTest: "GenericTest",
+	OpGeneric: "Generic", OpGenericTest: "GenericTest", OpReload: "Reload",
 	OpAddI32: "AddI32", OpSubI32: "SubI32", OpMulI32: "MulI32", OpNegI32: "NegI32", OpAndI32: "AndI32",
 	OpOrI32: "OrI32", OpXorI32: "XorI32", OpShlI32: "ShlI32", OpSarI32: "SarI32", OpNotI32: "NotI32", OpModI32: "ModI32",
 	OpAddF64: "AddF64", OpSubF64: "SubF64", OpMulF64: "MulF64", OpDivF64: "DivF64", OpModF64: "ModF64",
@@ -558,6 +562,8 @@ type Func struct {
 	nextB  int32
 	// Inlined lists the callees inlined into the function (for the backend's deopt metadata).
 	Inlined []*Fn
+	// Refused is, per call site built as a generic op, why its callee was not built in.
+	Refused []string
 	// Births is the sites of OpNewObject and OpNewInstance.
 	Births []BirthSite
 	// Kernel names a builtin kernel's Func (docs/76), which has no Fn, no frame states and only

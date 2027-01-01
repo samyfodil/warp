@@ -61,6 +61,8 @@ func (vm *VM) deoptSlots(frame mem.Ref) (uint32, bool) {
 // parked one; the handler frame is also the only way the walk reaches the native frames below it, so
 // the entry is renamed, not dropped.
 func (vm *VM) retargetThrowingExit(dead, frame mem.Ref, fnIdx, resumeOff int) {
+	// A consumer in a template of an inlined body is the callee's frame (walkCallRecord).
+	fnIdx, resumeOff = vm.inlineRecord(fnIdx, resumeOff)
 	es := vm.nat.ExitStack
 	if es == 0 {
 		return

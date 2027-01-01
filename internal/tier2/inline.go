@@ -9,22 +9,28 @@ import (
 
 // inlinable reports whether callee's body can be built into a call: a small plain function whose
 // frame holds nothing but its registers.
-func inlinable(callee *Fn, opt Options) bool {
+func inlinable(callee *Fn, opt Options) bool { return unfit(callee, opt) == "" }
+
+// unfit is why callee is not inlinable, "" when it is.
+func unfit(callee *Fn, opt Options) string {
 	p := callee.Proto
-	if declineFn(callee, opt.MaxInlineInstrs) != "" || p.UsesArguments || p.HasRest || p.UsesSuper ||
-		p.UsesNewTarget || p.IsClassCtor || p.DerivedCtor || p.HasEnvSlots() || p.UsesContext {
-		return false
+	if why := declineFn(callee, opt.MaxInlineInstrs); why != "" {
+		return "callee: " + why
+	}
+	if p.UsesArguments || p.HasRest || p.UsesSuper || p.UsesNewTarget || p.IsClassCtor || p.DerivedCtor ||
+		p.HasEnvSlots() || p.UsesContext {
+		return "callee: arguments, rest, super, new.target, a class constructor, env slots or a context"
 	}
 	if !p.Strict {
 		// A sloppy callee's this is the caller's bound by the call's rules: only one that never
 		// reads it.
 		for ip := 0; ip < callee.Len(); ip++ {
 			if op, _, _, _ := callee.Instr(ip); op == bytecode.OpLoadThis {
-				return false
+				return "callee: a sloppy function reading this"
 			}
 		}
 	}
-	return true
+	return ""
 }
 
 // fits reports whether bodies of callees, nil ones none, may be built in here: the depth and the
@@ -32,6 +38,7 @@ func inlinable(callee *Fn, opt Options) bool {
 func (fr *frame) fits(callees ...*Fn) bool {
 	b := fr.b
 	if !b.opt.Inline || fr.depth+1 > b.opt.MaxInlineDepth {
+		b.why = "over the depth budget"
 		return false
 	}
 	n := b.inlined
@@ -40,7 +47,11 @@ func (fr *frame) fits(callees ...*Fn) bool {
 			n += c.Len()
 		}
 	}
-	return n <= (b.opt.MaxGrowth-1)*b.f.Fn.Len()
+	if n > (b.opt.MaxGrowth-1)*b.f.Fn.Len() {
+		b.why = "over the growth budget"
+		return false
+	}
+	return true
 }
 
 // attempt runs build from the current block, and takes back what it built when it reports false or
@@ -57,10 +68,11 @@ func (fr *frame) attempt(build func() bool) (ok bool) {
 	}
 	defer func() {
 		if r := recover(); r != nil {
-			if _, is := r.(abortInline); !is {
+			a, is := r.(abortInline)
+			if !is {
 				panic(r)
 			}
-			ok = false
+			ok, b.why = false, a.why
 		}
 		if !ok {
 			at.Values, at.Succs, at.Kind, at.Control = at.Values[:nVals], nil, kind, control
@@ -93,6 +105,12 @@ func (fr *frame) body(callee *Fn, ip int, st *FrameState, meta bool, thisV, fv *
 		panic(abortInline{why})
 	}
 	cfr.outer, cfr.meta, cfr.this, cfr.callee = st, meta, thisV, fv
+	// A body's frame is pushed as a call's: only a call's, whose this a pushed frame holds as is (a
+	// sloppy callee's only when it is undefined or null, which the push makes the global object).
+	op, _, _, _ := fr.fn.Instr(ip)
+	t := resolve(thisV)
+	cfr.frames = b.opt.Frames && (fr.depth == 0 || fr.frames) && op == bytecode.OpCall && !meta &&
+		(callee.Proto.Strict || t.Op == OpConst && (t.AuxV.Kind == value.KindUndefined || t.AuxV.Kind == value.KindNull))
 	entry := b.f.NewBlock(BlockPlain, 0)
 	entry.Depth = uint8(cfr.depth)
 	undef := b.f.NewValue(entry, OpConst, RepTagged, 0)
@@ -199,7 +217,14 @@ func (fr *frame) inlineCall(ip int, a, base, argc uint16) bool {
 		return false
 	}
 	callee, ok := b.fb.Callee(fr.fn, ip)
-	if !ok || !inlinable(callee, b.opt) || !fr.fits(callee) {
+	if !ok {
+		return false
+	}
+	if why := unfit(callee, b.opt); why != "" {
+		b.why = why
+		return false
+	}
+	if !fr.fits(callee) {
 		return false
 	}
 	st := fr.state(ip)

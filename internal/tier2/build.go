@@ -1,6 +1,7 @@
 package tier2
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -37,6 +38,9 @@ type Options struct {
 	// Alloc builds object literals and constructors' instances born inline (OpNewObject,
 	// OpNewInstance), for a back end that has their code.
 	Alloc bool
+	// Frames builds safe points (framable) into inlined bodies, for a back end that pushes the inlined
+	// frames around them.
+	Frames bool
 }
 
 // DefaultOptions are the budgets docs/74 §4 sets.
@@ -68,17 +72,21 @@ type builder struct {
 	ticks    int
 	inlined  int
 	stateCnt int
+	// why is the reason the last inlining attempt gave up.
+	why string
 }
 
 // frame builds one function's bytecode into f: the function's own, or an inlined callee.
 type frame struct {
-	b        *builder
-	fn       *Fn
-	depth    int
-	outer    *FrameState
-	this     *Value
-	callee   *Value
-	meta     bool // FrameState.Meta
+	b      *builder
+	fn     *Fn
+	depth  int
+	outer  *FrameState
+	this   *Value
+	callee *Value
+	meta   bool // FrameState.Meta
+	// frames is whether this inlined body may have safe points (Options.Frames).
+	frames   bool
 	n        int
 	nregs    int
 	blockAt  []*Block // the block an instruction starts, nil inside a block
@@ -697,16 +705,46 @@ func genericOp(op bytecode.Op) bool {
 	return false
 }
 
+// refused records why the function's own call was not built in: the last attempt's reason, else none.
+func (fr *frame) refused(none string) {
+	if fr.depth == 0 {
+		fr.b.f.Refused = append(fr.b.f.Refused, cmp.Or(fr.b.why, none))
+	}
+}
+
 // generic makes instruction ip an OpGeneric and updates the registers it writes.
 func (fr *frame) generic(ip int, op bytecode.Op, a, b, c uint16) {
-	if fr.depth > 0 {
-		panic(abortInline{"a safe point in an inlined body"})
+	if fr.depth > 0 && !(fr.frames && framable(op)) {
+		panic(abortInline{"a safe point in an inlined body: " + op.String()})
 	}
 	g := fr.val(OpGeneric, RepNone, ip)
 	g.Aux = int64(ip)
 	g.State = fr.state(ip)
 	fr.cur.bst().fresh = nil
-	fr.afterSafePoint(ip, op, a, b, c)
+	if fr.depth == 0 {
+		fr.afterSafePoint(ip, op, a, b, c)
+		return
+	}
+	// The pushed frame goes after the safe point: what the instruction wrote is read back now.
+	fr.stIP = -1
+	liveness.Effects(fr.fn.Art, fr.fn.Proto, ip, op, a, b, c, func(uint16) {}, func(r uint16) {
+		if int(r) < fr.nregs {
+			v := fr.val(OpReload, RepTagged, ip, g)
+			v.Aux = int64(r)
+			fr.write(r, v)
+		}
+	})
+}
+
+// framable reports whether instruction op of an inlined body can run on a frame pushed for it and
+// popped after: one that keeps nothing in the frame past itself (no handler, iterator or
+// suspension), constructs nothing, and whose written registers the effects model lists exactly.
+func framable(op bytecode.Op) bool {
+	switch op {
+	case bytecode.OpPushHandler, bytecode.OpPopHandler, bytecode.OpConstruct:
+		return false
+	}
+	return exactWrites(op)
 }
 
 // afterSafePoint updates the defs of the registers instruction (op, a, b, c) wrote: read back from
@@ -1002,9 +1040,11 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 		fr.cur.Kind = BlockThrow
 		return true, ""
 	case bytecode.OpCall:
+		fr.b.why = ""
 		if fr.builtinCall(ip, a, b, c) || fr.inlineCall(ip, a, b, c) || fr.targetCall(ip, a, b, c) {
 			return false, ""
 		}
+		fr.refused("no one callee on record")
 		fr.generic(ip, op, a, b, c)
 	case bytecode.OpGetGlobal, bytecode.OpGetGlobalLex:
 		if !fr.loadGlobal(ip, a, b) {
@@ -1055,7 +1095,9 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 			fr.generic(ip, op, a, b, c)
 		}
 	case bytecode.OpConstruct:
+		fr.b.why = ""
 		if !fr.inlineConstruct(ip, a, b, c) {
+			fr.refused("no one constructor on record")
 			fr.generic(ip, op, a, b, c)
 		}
 	case bytecode.OpPushHandler, bytecode.OpPopHandler:
@@ -1191,10 +1233,10 @@ func (fr *frame) setOwn(ip int, a, b, c uint16) bool {
 	return true
 }
 
-// poll is a back edge's check at jump instruction ip. An inlined body's loop has no safe point to
-// check at: it is not inlined.
+// poll is a back edge's check at jump instruction ip. An inlined body with a loop is built in only
+// where the back end can push its frames (Options.Frames).
 func (fr *frame) poll(ip int) {
-	if fr.depth > 0 {
+	if fr.depth > 0 && !fr.b.opt.Frames {
 		panic(abortInline{"a loop in an inlined body"})
 	}
 	p := fr.val(OpPoll, RepNone, ip)

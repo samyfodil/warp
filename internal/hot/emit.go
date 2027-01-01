@@ -163,6 +163,10 @@ type emitter struct {
 	deoptBase int
 	exits     []baseline.Deopt
 	ranges    []baseline.InlineRange
+	// frames is the templates run on pushed frames (framed), sites and callSites the function's
+	// tables, which a callee's template takes the linker off.
+	frames           []baseline.InlineFrame
+	sites, callSites uint32
 
 	order   []*tier2.Block
 	pos     []int // by block ID: its place in order, -1 when unreachable
@@ -230,13 +234,13 @@ func held(v *tier2.Value) int {
 	return heldVec
 }
 
-// inVec reports whether tagged value v is held whole in an FP register: a box's value or a
-// property's.
+// inVec reports whether tagged value v is held whole in an FP register: a box's value, a
+// property's, or a merge in an inlined body, whose frame has no slot for it.
 func inVec(v *tier2.Value) bool {
-	return v.Rep == tier2.RepTagged && (v.Op == tier2.OpLoadBox || v.Op == tier2.OpCheckInit || v.Op == tier2.OpLoadField || v.Op == tier2.OpLoadProto ||
+	return v.Rep == tier2.RepTagged && (v.Op == tier2.OpPhi && v.In != nil || v.Op == tier2.OpLoadBox || v.Op == tier2.OpCheckInit || v.Op == tier2.OpLoadField || v.Op == tier2.OpLoadProto ||
 		v.Op == tier2.OpLoadSlot || v.Op == tier2.OpLoadGlobal || v.Op == tier2.OpLoadElem || v.Op == tier2.OpLoadAccessor ||
 		v.Op == tier2.OpCheckBound || v.Op == tier2.OpBoundThis || v.Op == tier2.OpBoundArg || v.Op == tier2.OpNewObject ||
-		v.Op == tier2.OpNewInstance)
+		v.Op == tier2.OpNewInstance || v.Op == tier2.OpReload)
 }
 
 func isGP(v *tier2.Value) bool {
@@ -279,7 +283,7 @@ func unsupportedValue(b *tier2.Block, v *tier2.Value) string {
 		tier2.OpShrUF64,
 		tier2.OpBoxI32, tier2.OpBoxF64, tier2.OpBoxBool, tier2.OpNot, tier2.OpGeneric,
 		tier2.OpGenericTest, tier2.OpPoll, tier2.OpCopy, tier2.OpThis, tier2.OpFuncObj, tier2.OpKindIs,
-		tier2.OpIsNullish:
+		tier2.OpIsNullish, tier2.OpReload:
 	case tier2.OpLoadGlobal, tier2.OpAbsF64, tier2.OpFloorF64, tier2.OpCeilF64,
 		tier2.OpTruncF64, tier2.OpRoundF64, tier2.OpSqrtF64, tier2.OpPowHalfF64, tier2.OpMinF64, tier2.OpMaxF64,
 		tier2.OpImulI32, tier2.OpNewObject:
@@ -377,7 +381,15 @@ func unsupportedValue(b *tier2.Block, v *tier2.Value) string {
 	case tier2.OpLtI32, tier2.OpLeI32, tier2.OpGtI32, tier2.OpGeI32, tier2.OpEqI32, tier2.OpNeI32,
 		tier2.OpLtF64, tier2.OpLeF64, tier2.OpGtF64, tier2.OpGeF64, tier2.OpEqF64, tier2.OpNeF64:
 	case tier2.OpPhi:
-		// A tagged phi lives in its register's slot, and an inlined frame has none.
+		// A merge in an inlined body is held whole in a register (inVec): an edge cannot make one of
+		// an unboxed value or a general register's.
+		if v.In != nil && inVec(v) {
+			for _, a := range v.Args {
+				if r := root(a); isBox(r) || isGP(r) {
+					return "a merge of " + r.Op.String() + " inside an inlined body"
+				}
+			}
+		}
 		if !inReg(v) && b.Depth > 0 {
 			return "a tagged merge inside an inlined body"
 		}
@@ -594,10 +606,12 @@ func blockUses(b *tier2.Block, use func(*tier2.Value)) {
 	if b.Control != nil {
 		useOf(b.Control, use)
 	}
-	if b.Kind == tier2.BlockDeopt && b.State != nil {
-		for _, r := range b.State.Regs {
-			if r != nil {
-				useOf(r, use)
+	if b.Kind == tier2.BlockDeopt {
+		for s := b.State; s != nil; s = s.Outer {
+			for _, r := range s.Regs {
+				if r != nil {
+					useOf(r, use)
+				}
 			}
 		}
 	}
@@ -829,10 +843,14 @@ func (e *emitter) memEffect(m []*tier2.Value, v *tier2.Value) {
 		if e.art.Funcs[e.fi].DerivedCtor {
 			m[e.nregs+1] = nil // super() binds this
 		}
-		for r, x := range v.State.Regs {
+		for r, x := range v.State.Root().Regs {
 			if x != nil {
 				m[r] = content(x)
 			}
+		}
+		if v.State.Outer != nil {
+			// An inlined body's instruction runs on frames of its own: it writes none of these.
+			return
 		}
 		fn := e.art.Funcs[e.fi]
 		op, a, b, c := bytecode.DecodeAt(e.art.Code, int(fn.Entry)+int(v.Aux)*bytecode.InstrSize)
@@ -921,6 +939,11 @@ func (e *emitter) run() error {
 			}
 			count(s.origin, 1, true)
 			if s.state != nil && s.state.Outer != nil {
+				if s.poll {
+					// The callee's baseline code finishes the loop; the function's own next check
+					// yields, and moves it back onto this code.
+					e.h.SetCounter(counter, counterAt, 0)
+				}
 				if !e.deoptExit(&s) {
 					return ErrDeclined
 				}
@@ -1307,6 +1330,9 @@ func constTagged(v *tier2.Value) value.Value {
 	return v.AuxV
 }
 
+// isConstant reports whether an edge makes v in its destination register, loading no slot.
+func isConstant(v *tier2.Value) bool { return v.Op == tier2.OpConst || v.Op == tier2.OpLoadConst }
+
 // fromScratch is a pending copy's source when a cycle's break holds it in the scratch FP register.
 const fromScratch = -2
 
@@ -1536,7 +1562,7 @@ func (e *emitter) edge(p, s *tier2.Block) ([]move, []store) {
 			if src.Op == tier2.OpUpvalBox {
 				src = root(src.Args[0]) // made again from the closure's slot
 			}
-			if m.v.Op != tier2.OpConst {
+			if !isConstant(m.v) {
 				q := e.slotOf(src)
 				if q < 0 {
 					q = e.rematSlot(e.mem, src)
@@ -1552,7 +1578,7 @@ func (e *emitter) edge(p, s *tier2.Block) ([]move, []store) {
 		}
 	}
 	for _, m := range ms {
-		if m.src < 0 && m.v.Op != tier2.OpConst && slices.ContainsFunc(sts, func(st store) bool { return st.r == m.slot }) {
+		if m.src < 0 && !isConstant(m.v) && slices.ContainsFunc(sts, func(st store) bool { return st.r == m.slot }) {
 			e.fail("an edge's store over a slot its move loads from")
 		}
 	}
@@ -1613,6 +1639,11 @@ func (e *emitter) parallel(ms []move) {
 	for _, m := range ms {
 		switch {
 		case m.src >= 0:
+		case m.v.Op == tier2.OpConst && m.v.Rep == tier2.RepTagged:
+			k := constTagged(m.v)
+			e.h.ConstVec(m.dst, uint64(k.Kind), k.Payload)
+		case m.v.Op == tier2.OpLoadConst:
+			e.h.LoadConstVec(m.dst, uint16(m.v.Aux))
 		case m.v.Op == tier2.OpConst:
 			e.konst(m.v, m.dst)
 		case m.v.Op == tier2.OpUpvalBox:
@@ -2358,11 +2389,14 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		e.h.XorBool(e.def(v), x)
 	case tier2.OpGeneric, tier2.OpGenericTest:
 		e.generic(b, v, next)
+	case tier2.OpReload:
+		// framed loads it.
 	case tier2.OpPoll:
 		// No guard failed: a poll that fires (Go preempting) is no deopt to count, or a long loop's
-		// preemptions would compile it again and again.
-		e.stubs = append(e.stubs, stub{sites: []int{e.h.BackEdge()}, stores: st, pc: v.State.PC, origin: -1, poll: true})
-		if b.Kind == tier2.BlockPlain && e.pos[b.Succs[0].ID] <= i {
+		// preemptions would compile it again and again. In an inlined body it leaves through its
+		// frames (deoptExit), and the baseline code of the callee goes on with the loop.
+		e.stubs = append(e.stubs, stub{sites: []int{e.h.BackEdge()}, stores: st, pc: v.State.PC, origin: -1, poll: true, state: v.State})
+		if b.Kind == tier2.BlockPlain && e.pos[b.Succs[0].ID] <= i && v.State.Outer == nil {
 			e.polls = append(e.polls, osrAt{pc: int(v.State.PC), header: b.Succs[0], state: v.State})
 		}
 	default:
@@ -2624,6 +2658,10 @@ func makers(v *tier2.Value) []int32 {
 // state written back first, a safe point. An OpGenericTest ends its block: the template's jump is the
 // block's true edge and its fall-through the false one.
 func (e *emitter) generic(b *tier2.Block, v *tier2.Value, next *tier2.Block) {
+	if v.State.Outer != nil {
+		e.framed(b, v)
+		return
+	}
 	e.safePoint(v.State)
 	e.forget()
 	pc := int(v.Aux)
