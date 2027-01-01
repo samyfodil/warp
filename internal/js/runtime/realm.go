@@ -8,6 +8,8 @@ package runtime
 // realm behaves correctly under another's intrinsics with no per-site realm threading.
 
 import (
+	"fmt"
+
 	"github.com/samyfodil/warp/internal/bytecode"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
@@ -137,9 +139,8 @@ type realmFields struct {
 	realmProtoMirrorRef uint32
 
 	// reLast is the realm's last regexp match, which RegExp's legacy static properties read
-	// (regexp_legacy.go). A realm switch copies these fields and never copies them back, so the
-	// record is shared through the pointer. Its subject String, when it holds one, is marked with the
-	// realm.
+	// (regexp_legacy.go). The copies of these fields share it through the pointer. Its subject
+	// String, when it holds one, is marked with the realm.
 	reLast *reLastMatch
 }
 
@@ -167,9 +168,13 @@ func (vm *VM) forgetModulePaths() {
 
 // loadRealm makes r the running realm: its fields, and the machine-visible header words that mirror
 // them, the ones the realm table keeps (saveRealmEntry) stored for the realm it leaves and the one it
-// enters.
+// enters. A registered realm is loaded from its record, which is newer than any snapshot r saved.
 func (vm *VM) loadRealm(r *realmFields) {
 	vm.saveRealmEntry()
+	vm.storeRealm()
+	if rec := vm.realmRecord(r.realmID, r.globalObj); rec != nil {
+		r = rec
+	}
 	vm.realmFields = *r
 	vm.mem.WriteUint8(mem.HdrRealmID, r.realmID)
 	vm.publishPromiseProto()
@@ -215,13 +220,31 @@ func (vm *VM) dropRealmPromiseProtos() {
 	}
 }
 
-// adoptKernelRealm makes the realm the call kernel or a return stub switched the header to
-// (mem.HdrRealmID) the running one for Go too, as machine code comes back to Go: the fields of the
-// realm it left go back to that realm's record first, since no switch of Go's kept them.
-func (vm *VM) adoptKernelRealm() {
-	if cur := vm.realmRecs[vm.realmID]; cur != nil {
-		*cur = vm.realmFields
+// realmRecord is the record of the realm numbered id whose global is global, nil for one not
+// registered: no second realm yet, or CreateRealm is still building it.
+func (vm *VM) realmRecord(id uint8, global uint32) *realmFields {
+	if vm.realmsByGlobal == nil {
+		return nil
 	}
+	if id == realmNoDirect {
+		return vm.realmsByGlobal[global]
+	}
+	return vm.realmRecs[id]
+}
+
+// storeRealm writes the running realm's fields back to its record, which is what the collector marks
+// while the realm does not run and what the next switch to it loads: Go makes some of them after
+// CreateRealm registered it (finallyDrain among them).
+func (vm *VM) storeRealm() {
+	if rec := vm.realmRecord(vm.realmID, vm.globalObj); rec != nil {
+		*rec = vm.realmFields
+	}
+}
+
+// adoptKernelRealm makes the realm the call kernel or a return stub switched the header to
+// (mem.HdrRealmID) the running one for Go too, as machine code comes back to Go.
+func (vm *VM) adoptKernelRealm() {
+	vm.storeRealm()
 	vm.realmFields = *vm.realmRecs[vm.mem.ReadUint8(mem.HdrRealmID)]
 	vm.publishPromiseProto()
 	vm.publishRealmHeader()
@@ -239,9 +262,6 @@ func (vm *VM) adoptFnRealm(idx int) {
 	if !ok || rid == vm.realmID || vm.realmRecs[rid] == nil {
 		return
 	}
-	if cur := vm.realmRecs[vm.realmID]; cur != nil {
-		*cur = vm.realmFields
-	}
 	vm.loadRealm(vm.realmRecs[rid])
 }
 
@@ -250,9 +270,6 @@ func (vm *VM) adoptFnRealm(idx int) {
 func (vm *VM) adoptRealmAt(rid uint8) {
 	if rid == vm.realmID || vm.realmRecs[rid] == nil {
 		return
-	}
-	if cur := vm.realmRecs[vm.realmID]; cur != nil {
-		*cur = vm.realmFields
 	}
 	vm.loadRealm(vm.realmRecs[rid])
 }
@@ -311,6 +328,7 @@ func (vm *VM) publishRealmHeader() {
 // CreateRealm builds a fresh realm — a new global with its own intrinsics, sharing the well-known
 // symbols / Symbol registry / intern table — and returns its global object. The caller's realm is
 // left current. Runs inside a host call (GC suppressed), so the half-built realm is never collected.
+// The realm made lives as an object does: a Go caller keeping the global must root it.
 func (vm *VM) CreateRealm() (value.Value, error) {
 	if err := vm.ensureRealmTab(); err != nil {
 		return value.Undefined, err
@@ -348,9 +366,11 @@ func (vm *VM) CreateRealm() (value.Value, error) {
 		vm.realmByFuncProto = map[uint32]uint32{}
 	}
 	if saved.globalObj != 0 { // register the caller realm too, so a wrapped call back into it switches correctly
-		vm.realmsByGlobal[saved.globalObj] = &saved
-		vm.registerRealmRec(&saved)
-		vm.registerFuncProtos(saved)
+		if vm.realmsByGlobal[saved.globalObj] == nil {
+			vm.realmsByGlobal[saved.globalObj] = &saved
+			vm.registerRealmRec(&saved)
+		}
+		vm.registerFuncProtos(vm.realmFields)
 	}
 	vm.realmsByGlobal[created.globalObj] = &created
 	vm.registerRealmRec(&created)
@@ -1005,16 +1025,13 @@ func (vm *VM) InRealm(globalRef uint32, f func() error) (ok bool, err error) {
 	return true, f()
 }
 
-// EvalInRealm runs src as global Script code with the realm owning globalRef current, then restores
-// the caller's realm. Falls back to the caller's realm if globalRef is not a known realm global.
+// EvalInRealm runs src as global Script code with the realm whose global is globalRef current (the
+// current one when 0), then restores the caller's realm. A ref alone does not keep a realm: one whose
+// global and functions nothing reaches is collected, and its ref names no realm.
 func (vm *VM) EvalInRealm(globalRef uint32, src string) (value.Value, error) {
-	r, ok := vm.realmsByGlobal[globalRef]
+	res, ok, err := vm.inRealm(globalRef, func() (value.Value, error) { return vm.EvalScript(src) })
 	if !ok {
-		return vm.EvalScript(src)
+		return value.Undefined, fmt.Errorf("js: EvalInRealm: %d is no realm's global", globalRef)
 	}
-	saved := vm.holdRealm()
-	vm.loadRealm(r)
-	res, err := vm.EvalScript(src)
-	vm.restoreRealm(&saved)
 	return res, err
 }

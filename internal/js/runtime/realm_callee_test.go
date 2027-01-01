@@ -408,8 +408,17 @@ func TestSloppyThisIsTheCalleeRealmsGlobal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateRealm: %v", err)
 	}
+	v.SetHostRoot(0, other)
 	const src = `(function () { function f() { return this; } var r; for (var i = 0; i < 200; i++) r = f(); return r === globalThis; })`
-	fns := []value.Value{evalHere(t, v, src), evalThere(t, v, other.Ref(), src), evalHere(t, v, src)}
+	var fns []value.Value
+	for i, realm := range []uint32{0, other.Ref(), 0} {
+		if realm == 0 {
+			fns = append(fns, evalHere(t, v, src))
+		} else {
+			fns = append(fns, evalThere(t, v, realm, src))
+		}
+		v.SetHostRoot(i+1, fns[i])
+	}
 	for range 3 {
 		for i, f := range fns {
 			got, err := v.Call(f, value.Undefined, nil)

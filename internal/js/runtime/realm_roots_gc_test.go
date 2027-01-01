@@ -24,6 +24,7 @@ func TestInactiveRealmIntrinsicsAreRooted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	v.SetHostRoot(0, g)
 	rf := v.realmsByGlobal[g.Ref()]
 	probes := map[string]uint32{
 		"%SegmentsPrototype%":        rf.segmentsProto,
