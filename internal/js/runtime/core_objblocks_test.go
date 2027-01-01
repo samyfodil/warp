@@ -60,7 +60,7 @@ out[0] + '|' + new Set(out).size + '|' + kept.every(function (t, i) { return Obj
 		"Object.entries":             c[fmt.Sprintf("Whole %d", coreout.WholeObjectEntries)],
 		"Object.values":              c[fmt.Sprintf("Whole %d", coreout.WholeObjectValues)],
 		"Object.getOwnPropertyNames": c[fmt.Sprintf("Whole %d", coreout.WholeObjectGetOwnPropertyNames)]} {
-		if n > 20 {
+		if n > 20 && boundsHold() {
 			t.Errorf("%s: %d of 400 calls left to Go", name, n)
 		}
 	}

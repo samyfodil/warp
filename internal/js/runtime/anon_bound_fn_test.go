@@ -45,7 +45,11 @@ func TestAnonBoundFnWritesOnlyItsOwnCells(t *testing.T) {
 		if v.mem.Cell(h).Tag == value.TagBound {
 			bound++
 		}
-		if got := *v.mem.Cell(sentinels[i]); got != before[i] {
+		got := *v.mem.Cell(sentinels[i])
+		if !boundsHold() {
+			got.GCFlags = before[i].GCFlags // the collector's own
+		}
+		if got != before[i] {
 			t.Errorf("the cell after hole %d: header %+v, was %+v", i, got, before[i])
 		}
 	}

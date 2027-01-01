@@ -22,8 +22,12 @@ func newRealmVM(t *testing.T) (*VM, value.Value) {
 	if err != nil {
 		t.Fatalf("CreateRealm: %v", err)
 	}
+	holdGlobal(v, other)
 	return v, other
 }
+
+// holdGlobal roots a realm's global that only Go holds: a realm lives while its global is held.
+func holdGlobal(v *VM, g value.Value) { v.SetHostRoot(len(v.hostRoots), g) }
 
 // evalHere/evalThere are EvalScript / EvalInRealm with the error path folded into t.Fatal.
 func evalHere(t *testing.T, v *VM, src string) value.Value {
@@ -102,6 +106,7 @@ func TestGetFunctionRealmFollowsProxyTarget(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateRealm: %v", err)
 	}
+	holdGlobal(v, r2)
 	if _, err := v.EvalInRealm(r1.Ref(), "var nt = new Function(); nt.prototype = false; nt"); err != nil {
 		t.Fatalf("build newTarget: %v", err)
 	}

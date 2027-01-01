@@ -30,6 +30,7 @@ var hostPanicPaths = []struct{ name, src, top string }{
 	{"module", `other()`, ""},
 	{"async", `(async function () { try { boom.call(null); } finally { junk = 1; } })()`, ""},
 	{"oldgen", `old.next()`, ""},
+	{"warmgen", `warm.next()`, hostPanicWarm},
 	{"fast", `fastOuter(() => JSON.stringify({ a: 1 }, (k, v) => k ? boom() : v))`, ""},
 	{"top", `0`, `outer(() => JSON.stringify({ a: 1 }, (k, v) => k ? boom() : v));`},
 	{"fasttop", `0`, `fastOuter(() => JSON.stringify({ a: 1 }, (k, v) => k ? boom() : v));`},
@@ -42,6 +43,23 @@ const hostPanicOld = `var old = (function* () { let a = null; yield; for (let i 
 old.next();
 for (let r = 0; r < 64; r++) { let a = []; for (let k = 0; k < 10000; k++) a.push({ x: 'junk' + k }); }
 `
+
+// hostPanicWarm is warm, a generator parked at a yield whose next step machine code resumes, and
+// which stores young objects in its frame before it calls boom.
+const hostPanicWarm = `var warm = (function* () { let a = null; yield; for (let i = 0; i < 2000; i++) a = { i, a }; boom(); })(); warm.next();`
+
+// TestHostPanicCompletesResumedGenerator: a panic that unwound a generator's resume completes the
+// generator, as a throw out of it does.
+func TestHostPanicCompletesResumedGenerator(t *testing.T) {
+	const work = `JSON.stringify(warm.next()) === '{"done":true}' ? 'ok' : 'not completed'`
+	for _, src := range []string{`warm.next()`, `fastOuter(() => warm.next())`} {
+		for _, native := range []bool{false, true} {
+			if _, panicked, _, _ := runHostPanic(t, native, hostPanicWarm, src, work); !panicked {
+				t.Errorf("native=%v %s: no panic reached outer", native, src)
+			}
+		}
+	}
+}
 
 // hostPanicWork churns past the arena from top-level code, which collects only at its usual points,
 // then sorts objects whose array the comparator empties, so the sort's Go alone holds them while the
