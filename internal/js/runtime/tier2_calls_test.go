@@ -4,16 +4,15 @@ package runtime
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
+	"github.com/samyfodil/warp/internal/hot"
+	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/tier2"
 )
 
-// hotCallCases are TestHotTierCalls' programs: an accessor, a call site of two functions or a bound
-// function's call that tier 2 builds into the loop, then, with a guard or the target failing at some
-// iteration, deoptimizes. run is first called with a short loop, so that its recording body has seen
-// what it calls when it compiles.
-var hotCallCases = []struct {
+type hotCallCase struct {
 	name, src string
 	// built is the count of what the case inlines.
 	built func() uint64
@@ -21,7 +20,13 @@ var hotCallCases = []struct {
 	exits bool
 	// sites is the fewest call sites the installed code has a body built into.
 	sites uint64
-}{
+}
+
+// hotCallCases are TestHotTierCalls' programs: an accessor, a call site of two functions or a bound
+// function's call that tier 2 builds into the loop, then, with a guard or the target failing at some
+// iteration, deoptimizes. run is first called with a short loop, so that its recording body has seen
+// what it calls when it compiles.
+var hotCallCases = []hotCallCase{
 	{name: "getter", built: tier2.AccessorCallsForTest, exits: true, src: `(function(){ class P { constructor(x){ this.x = x } get d(){ return this.x * 2 } }
 		function run(os){ let s = 0; const out = []; for (let i = 0; i < os.length; i++) { const r = os[i].d; if (i >= 348) out.push(r); else s += r } return [s, out] }
 		const os = []; for (let i = 0; i < 400; i++) os.push(new P(i)); os[350].x = "7";
@@ -105,7 +110,7 @@ func TestHotTierCalls(t *testing.T) {
 				t.Errorf("%d sites inlined, want %d", st.Inlined, tc.sites)
 			}
 			if tc.exits && st.FrameExits == 0 && boundsHold() {
-				t.Errorf("no deopt inside an inlined body (deopts %v)", st.Deopts)
+				t.Errorf("no deopt inside an inlined body (deopts %v, %d sites inlined, declines %v)", st.Deopts, st.Inlined, st.Declines)
 			}
 			for _, every := range []uint32{2, 7, 31} {
 				t.Run(fmt.Sprint("stress", every), func(t *testing.T) {
@@ -120,4 +125,36 @@ func TestHotTierCalls(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A loop with a test hoisted out of it, which no register holds at the back edge, has an OSR entry:
+// without one, an activation Go preempts stays on its baseline code, and the guards of the bodies
+// built into the loop no longer run.
+func TestHotTierPreemptedLoopEntry(t *testing.T) {
+	defer noSplices()()
+	defer SetTier2ForTest("b", 2)()
+	defer SetTier2HotForTest(100)()
+	defer hot.SetSpeculateForTest(0)()
+	i := slices.IndexFunc(hotCallCases, func(c hotCallCase) bool { return c.name == "getterThrows" })
+	v := New(mem.New(1<<25, 1<<19), WithNative())
+	if err := v.LoadProgram(compileProgram(t, "String("+hotCallCases[i].src+")")); err != nil {
+		t.Fatalf("LoadProgram: %v", err)
+	}
+	if err := v.InstallBuiltins(); err != nil {
+		t.Fatalf("InstallBuiltins: %v", err)
+	}
+	if _, err := v.Run(); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	for idx, f := range v.nat.Fns {
+		m := v.modules[v.fnMid[idx]]
+		if m.art.Funcs[idx-int(m.fnBase)].Name != "run" {
+			continue
+		}
+		if f == nil || f.Tier2 == nil || !slices.ContainsFunc(f.Tier2.OSR, func(o int32) bool { return o >= 0 }) {
+			t.Fatalf("run's loop has no OSR entry")
+		}
+		return
+	}
+	t.Fatal("no function run")
 }

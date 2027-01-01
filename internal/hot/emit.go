@@ -2447,6 +2447,7 @@ func (e *emitter) osrEntries() {
 		type check struct {
 			v         *tier2.Value
 			slot, reg int
+			again     bool // a test made again from its argument's slot, not loaded
 		}
 		var checks []check
 		ok := true
@@ -2477,14 +2478,19 @@ func (e *emitter) osrEntries() {
 				copies = append(copies, store{r: uint16(q), reg: -1, from: src, pool: -1})
 			}
 			if inReg(v) {
-				checks = append(checks, check{v, q, -1})
+				checks = append(checks, check{v: v, slot: q, reg: -1})
 			}
 		}
 		for j, v := range bc.vals {
 			if !ok {
 				break
 			}
-			q := at(v)
+			q, again := at(v), false
+			// A test hoisted above the loop that no live register holds, say an array's nullish check:
+			// without it the loop has no entry, and a preempted activation stays on baseline code.
+			if q < 0 && (v.Op == tier2.OpTruthy || v.Op == tier2.OpKindIs || v.Op == tier2.OpIsNullish) {
+				q, again = at(content(v.Args[0])), true
+			}
 			if v.Op == tier2.OpUpvalBox {
 				q = e.nregs + 2 // made again from the running function
 				if root(v.Args[0]).Op != tier2.OpFuncObj {
@@ -2495,7 +2501,7 @@ func (e *emitter) osrEntries() {
 				ok = false
 				break
 			}
-			checks = append(checks, check{v, q, bc.entry[j]})
+			checks = append(checks, check{v, q, bc.entry[j], again})
 		}
 		type shape struct {
 			slot uint16
@@ -2534,6 +2540,12 @@ func (e *emitter) osrEntries() {
 		e.writeBack(copies)
 		for _, c := range checks {
 			r := c.reg
+			if c.again {
+				if r >= 0 {
+					e.remat(c.v, r, uint16(c.slot))
+				}
+				continue
+			}
 			switch held(c.v) {
 			case heldVec:
 				if r >= 0 {
