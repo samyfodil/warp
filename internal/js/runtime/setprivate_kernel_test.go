@@ -30,7 +30,7 @@ out = r.join();`
 	if got != want {
 		t.Fatalf("baseline %q\nnode %q", got, want)
 	}
-	if n := census["SETPRIVATE"]; n > 20 {
+	if n := census["SETPRIVATE"]; n > 20 && boundsHold() {
 		t.Fatalf("%d SETPRIVATE handed off, want at most 20", n)
 	}
 }

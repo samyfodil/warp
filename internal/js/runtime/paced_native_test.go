@@ -82,9 +82,13 @@ func TestPacedNativeTriggerHolds(t *testing.T) {
 		}
 		var after, most uintptr
 		var n int
-		v.SetGCObserver(func(start bool, _ GCType) {
+		v.SetGCObserver(func(start bool, typ GCType) {
 			switch {
+			case typ == GCIncrementalMarking:
+				// An incremental mark's start, not a collection.
 			case !start:
+				// Used counts a dead cell until a lazy sweep reaches it.
+				v.mem.FinishSweep()
 				after = v.mem.Used()
 			case n > 0:
 				most = max(most, v.mem.Used()-after)

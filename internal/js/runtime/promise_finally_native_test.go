@@ -132,9 +132,16 @@ globalThis.run = function (n) { var p = Promise.resolve(0); for (var i = 0; i < 
 		}
 	}
 	call()
-	st := jitcore.DrainState{Then: v.protectedThen(), ThenKey: uint64(v.thenKey), FinData: v.finallyDrainData()}
-	if r := drainJobsOnce(v, &st); r != jitcore.DrainEmpty {
-		t.Fatalf("DrainJobs after %d rounds = %#x (exit code %#x), want an empty queue", rounds, r, st.Code)
+	// A derived promise that is old and unremembered hands its job back for Go to settle.
+	if !boundsHold() {
+		if err := v.RunJobs(); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		st := jitcore.DrainState{Then: v.protectedThen(), ThenKey: uint64(v.thenKey), FinData: v.finallyDrainData()}
+		if r := drainJobsOnce(v, &st); r != jitcore.DrainEmpty {
+			t.Fatalf("DrainJobs after %d rounds = %#x (exit code %#x), want an empty queue", rounds, r, st.Code)
+		}
 	}
 	out, err := v.getMember(v.GlobalThis().Ref(), "out")
 	if err != nil {

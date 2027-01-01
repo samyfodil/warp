@@ -35,6 +35,7 @@ func TestRegExpLegacyPerRealm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	holdGlobal(v, other)
 	if _, err := v.EvalScript("/(main)/.exec('in main')"); err != nil {
 		t.Fatal(err)
 	}

@@ -17,7 +17,7 @@ import (
 )
 
 // drainVM runs src on a VM with or without native code, the collector stressed or not.
-func drainVM(t *testing.T, src string, native, stress bool) *VM {
+func drainVM(t *testing.T, src string, native, stress bool, more ...Option) *VM {
 	t.Helper()
 	prog, err := parser.Parse("test.js", src)
 	if err != nil {
@@ -27,7 +27,7 @@ func drainVM(t *testing.T, src string, native, stress bool) *VM {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var opts []Option
+	opts := more
 	if native {
 		opts = append(opts, WithNative())
 	}

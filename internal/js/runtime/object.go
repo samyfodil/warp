@@ -607,16 +607,44 @@ func (vm *VM) exoticOwnValue(objRef, keyRef uint32) (value.Value, bool) {
 	return value.Undefined, false
 }
 
-// boxedStringIndexValue returns the single-code-unit String at an IN-RANGE integer index of a String
-// exotic object — its StringGetOwnProperty own property, which lives in [[StringData]] and never in
-// the entry chain — and whether objRef/keyRef is that shape at all. "length" is an ordinary own
-// property on the wrapper and is deliberately not reported here.
-func (vm *VM) boxedStringIndexValue(objRef, keyRef uint32) (value.Value, bool) {
-	n, isStr := vm.boxedStringUnitLen(objRef)
-	if !isStr || vm.isSymbolKey(keyRef) {
-		return value.Undefined, false
+// exoticDataProp is exoticOwnValue's [[Writable]] half, for [[Set]]: whether objRef holds keyRef as
+// an own data property outside its entry chain, and whether it may be written.
+func (vm *VM) exoticDataProp(objRef, keyRef uint32) (writable, found bool) {
+	if !vm.hasExoticSetKeys(objRef) || vm.isSymbolKey(keyRef) {
+		return false, false
 	}
-	if idx, ok := canonicalIndexString(vm.mem.ReadString(keyRef)); !ok || int(idx) >= n {
+	if cell, isDict := vm.arrayInternal(objRef); cell != 0 {
+		if keyRef == vm.lengthKeyRef() {
+			return vm.arrayLengthWritable(cell), true
+		}
+		idx, ok := vm.canonicalIndexKeyRef(keyRef)
+		if !ok {
+			return false, false
+		}
+		if isDict {
+			_, flags, found := vm.dictGet(cell, idx)
+			return flags&value.PropWritable != 0, found
+		}
+		if idx >= vm.readU32(cell, value.ElemLengthOff) || idx >= vm.readU32(cell, value.ElemCapOff) || vm.rawSlot(cell, idx).IsMissing() {
+			return false, false // a named entry, if anything
+		}
+		return vm.elemFlags(cell, idx)&value.PropWritable != 0, true
+	}
+	if n, isBox := vm.boxedStringUnitLen(objRef); isBox {
+		if keyRef == vm.lengthKeyRef() {
+			return false, true
+		}
+		idx, ok := vm.canonicalIndexKeyRef(keyRef)
+		return false, ok && int(idx) < n
+	}
+	return false, false
+}
+
+// boxedStringOwnValue returns a String exotic object's own property that lives in [[StringData]] and
+// never in the entry chain ("length", or the code unit at an in-range index), and whether
+// objRef/keyRef is that shape at all.
+func (vm *VM) boxedStringOwnValue(objRef, keyRef uint32) (value.Value, bool) {
+	if _, isStr := vm.boxedStringUnitLen(objRef); !isStr {
 		return value.Undefined, false
 	}
 	return vm.exoticOwnValue(objRef, keyRef)
@@ -822,6 +850,12 @@ func (vm *VM) setInherited(objRef, keyRef uint32, v value.Value) (bool, error) {
 					break
 				}
 			}
+			if writable, found := vm.exoticDataProp(p, keyRef); found {
+				if !writable {
+					return false, nil
+				}
+				break
+			}
 			if eCell, eOff, flags, found := vm.ownEntry(p, keyRef); found {
 				if flags&value.PropAccessor != 0 {
 					acc := vm.entryPayload(eCell, eOff)
@@ -894,6 +928,12 @@ func (vm *VM) setWithReceiver(target value.Value, keyRef uint32, v, receiver val
 				break // valid index, different Receiver → the write lands on the Receiver
 			}
 		}
+		if writable, found := vm.exoticDataProp(cur, keyRef); found {
+			if !writable {
+				return false, nil
+			}
+			break
+		}
 		eCell, eOff, flags, found := vm.ownEntry(cur, keyRef)
 		if !found {
 			continue
@@ -963,6 +1003,13 @@ func (vm *VM) createDataOnReceiver(keyRef uint32, v, receiver value.Value) (bool
 		if idx, ok := canonicalNumericIndex(vm.keyIndexView(keyRef)); ok {
 			return vm.typedArrayDefineIndex(ta, idx, dataDescriptor(v))
 		}
+	}
+	if writable, found := vm.exoticDataProp(rref, keyRef); found {
+		if !writable {
+			return false, nil
+		}
+		// valueDesc alone: a full data descriptor would redefine the attributes.
+		return vm.defineOwnDesc(rref, keyRef, vm.keyName(keyRef), descFields{hasValue: true, value: v})
 	}
 	if eCell, eOff, flags, found := vm.ownEntry(rref, keyRef); found {
 		if flags&value.PropAccessor != 0 || flags&value.PropWritable == 0 {
