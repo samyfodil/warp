@@ -487,29 +487,48 @@ func (e *emitter) framed(b *tier2.Block, v *tier2.Value) {
 	}
 }
 
-// deoptExit emits the end of a stub whose guard is inside an inlined body: the inlined frames'
-// live values written past the stack top, where the frames go, then the root frame's, then the
-// exit that has Go push them. False when it cannot.
+// deoptExit emits the end of a stub whose guard is inside an inlined body or whose state holds a
+// virtual object: the objects' values spilled, the inlined frames' live values written past the
+// stack top, where the frames go, then the root frame's, then the exit that has Go make the objects
+// and push the frames. False when it cannot.
 func (e *emitter) deoptExit(s *stub) bool {
-	d, ok := e.exit(s.state, s.stores)
+	inlined := s.state.Outer != nil
+	d, ok := baseline.Deopt{PC: int32(s.state.PC)}, true
+	if inlined {
+		d, ok = e.exit(s.state, s.stores)
+	}
 	id := e.deoptBase + len(e.exits)
 	if !ok || id >= 1<<27 {
 		return false
 	}
 	d.Poll = s.poll
-	e.exits = append(e.exits, d)
-	offs, total := frameOffsets(d)
-	// Past the limit nothing is written: Go throws the stack overflow the call would have.
-	over := e.h.FrameFits(total)
-	for k := range d.Frames {
-		e.storeFrame(k, offs[k], s.stores)
+	if objs, vals := e.virtuals(s.state); len(objs) > 0 {
+		d.Objects, d.Spill = objs, 1+len(vals)
 	}
-	if !e.h.Patch(over, e.h.Len()) {
-		return false
+	e.exits = append(e.exits, d)
+	// Before anything overwrites a slot a value is in.
+	e.writeSpills(s.stores)
+	if inlined {
+		offs, total := frameOffsets(d)
+		// Past the limit nothing is written: Go throws the stack overflow the call would have.
+		over := e.h.FrameFits(total)
+		for k := range d.Frames {
+			e.storeFrame(k, offs[k], s.stores)
+		}
+		if !e.h.Patch(over, e.h.Len()) {
+			return false
+		}
 	}
 	e.writeBack(s.stores)
 	e.h.DeoptExit(id)
 	root := s.state.Root()
+	if !inlined {
+		// Where the function goes on once Go made the objects.
+		at := e.h.Len()
+		e.exits[len(e.exits)-1].Off = int32(e.base + at)
+		e.pcs = append(e.pcs, uint64(e.base+at)<<32|uint64(uint32(root.PC)))
+		return e.toBaseline(root.PC)
+	}
 	op, a, _, _ := root.Fn.Instr(root.PC)
 	if op != bytecode.OpGetProp && op != bytecode.OpSetProp {
 		return true

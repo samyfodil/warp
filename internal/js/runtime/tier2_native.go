@@ -95,8 +95,10 @@ type Tier2Stats struct {
 	// deopts inside them that had Go push their frames, Overflows those whose frames did not fit,
 	// Bails the times Go left a template run on pushed frames for the callee's own code.
 	Inlined, FrameExits, Overflows, Bails uint64
-	// Births are the exits of tier-2 code to have Go make an object it births inline.
-	Births uint64
+	// Births are the exits of tier-2 code to have Go make an object it births inline (or to fill a
+	// virtual birth's cache), Virtual the births of installed code that make no object (escape
+	// analysis), Materialized the objects deoptimizations made that the code never had.
+	Births, Virtual, Materialized uint64
 	// Declines and Reverts count the functions Declined and Reverted by reason, Deopts the guards'
 	// deoptimizations by the instruction they were made from, Refused the calls installed code left
 	// generic by why their callee was not built in.
@@ -918,6 +920,11 @@ func (vm *VM) tier2InstallJob(j *tier2Job) {
 	t.exits[idx] = append(t.exits[idx], j.code.Deopts...)
 	t.births[idx] = append(t.births[idx], j.code.Births...)
 	t.stats.Inlined += uint64(j.code.Inlined)
+	for _, b := range j.code.Births {
+		if b.Virtual {
+			t.stats.Virtual++
+		}
+	}
 	for _, why := range j.code.Refused {
 		t.refused[why]++
 	}

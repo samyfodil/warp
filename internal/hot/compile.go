@@ -22,6 +22,8 @@ import (
 type Compiler struct {
 	k baseline.Linker
 	h hotAsm
+	// virtual is the last compile's births with no object (tier2.Func.Virtual).
+	virtual int
 }
 
 // Speculate is feedback that says every operand held kinds Kinds and no call had one callee: a
@@ -61,11 +63,18 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 	opt.Inline = len(req.Callees) > 0
 	opt.Alloc = req.Births != 0 && birthCellsReach(req)
 	opt.Frames = true
+	opt.Escape = opt.Alloc
 	for {
 		code, inlined, err := c.compile(req, opt)
+		if err != nil && c.virtual > 0 {
+			// The back end has no code for something a virtual object left: every birth is made.
+			opt.Escape = false
+			continue
+		}
 		if err == nil || inlined == 0 {
 			return code, err
 		}
+		opt.Escape = opt.Alloc
 		// The back end has no code for something of an inlined body: the function goes without
 		// that callee, or, where the decline names none, without safe points and loops in inlined
 		// bodies, then without any inlining.
@@ -100,14 +109,17 @@ func (c *Compiler) compile(req *baseline.Tier2Request, opt tier2.Options) (*base
 	art, fi := req.Art, req.Fi
 	fn := &art.Funcs[fi]
 	src := &tier2.Fn{Art: art, Idx: fi, Ref: uint32(req.Self), Proto: fn}
+	c.virtual = 0
 	f, err := tier2.Build(src, newUnitFeedback(src, req), opt)
 	if err != nil {
 		return nil, 0, err
 	}
 	inlined := len(f.Inlined)
 	if err := tier2.Optimize(f); err != nil {
+		c.virtual = f.Virtual
 		return nil, inlined, err
 	}
+	c.virtual = f.Virtual
 	base := req.Base
 	c.k.SetIndirect(req.Indirect)
 	c.k.SetSites(req.Sites)

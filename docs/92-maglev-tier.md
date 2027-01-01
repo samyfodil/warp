@@ -243,6 +243,26 @@ cell's objects. A birth Go refuses, or a site whose constructor or prototype cha
 `tier2BirthMisses` (8) times, deoptimizes, and past `DeoptLimit` the instruction is compiled
 generic.
 
+As built (escape analysis, `internal/tier2/escape.go`, after inlining and before the other passes):
+a birth seen only by field reads and stores, shape checks, prototype reads, `===`, nullish and
+truthiness tests and frame states is virtual. A phi (so nothing is carried round a loop), a return,
+a call, a store of it, and any frame state of a safe point keep the object: a generic operation
+between the birth and the last use of the object is enough. The birth becomes `OpCheckBirth`, the
+same cache checks with no bump, whose value is the prototype; reads forward the last value stored; a
+shape check compares the birth cache's shape with the site's (`OpCheckBirthShape`); the identity
+tests are constants. Frame states hold `OpVirtualObject` (prototype and fields). The prototypes and
+fields of one function's virtual objects are at most 63 (`MaxVirtualWords`, the spill cell).
+
+A guard whose state holds a virtual object deoptimizes through Go: its stub writes the prototypes
+and non-constant fields to the spill cell and the other slots as usual, and `baseline.Deopt`
+carries the objects (capacity, field names and sources, the frame slots that hold each). Go makes
+each once, collecting first if due, writes it into all its slots and then adds its properties, so a
+later object's collection finds the earlier ones, and the spill cell roots what is not yet written.
+
+The back end has no spilling, and a virtual object's fields stay live to its last guard: when it
+cannot emit a function with virtual objects (out of registers, mostly in int32 code, which has 7
+on amd64), the function is compiled again with every birth made.
+
 ### 4.8 Deopt and reoptimization
 
 - Each guard gets a counter in the function's tier-2 metadata. Past a threshold, the function is

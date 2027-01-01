@@ -82,6 +82,9 @@ type Birth struct {
 	Ctor       bool
 	Cap, Spill int
 	Appends    []BirthAppend
+	// Virtual is a birth whose object is never made (escape analysis): Go only fills the cache and
+	// leaves the prototype in slot 0.
+	Virtual bool
 }
 
 // A BirthAppend is a shape a birth site's objects take: that of Appends[Parent] (-1: the root) and a
@@ -121,6 +124,36 @@ type Deopt struct {
 	// Poll is a loop's check for Go's stop request in an inlined body: no guard failed, and the
 	// activation is to go back onto the tier-2 code.
 	Poll bool
+	// Objects are the objects the code never made that the frames hold (escape analysis), which Go
+	// makes; the code left what they need in the first Spill slots of the spill cell
+	// (Tier2Request.Spill). With no Frames, Off is where the function's own code goes on.
+	Objects []DeoptObject
+	Spill   int
+}
+
+// A DeoptObject is an object a deoptimization makes: plain, of direct capacity Cap and of the
+// prototype in spill slot Proto, Ctor a constructor's instance, which takes its root shape at birth.
+// Fields are its properties in entry order; Into the frame slots that hold it.
+type DeoptObject struct {
+	Proto, Cap int
+	Ctor       bool
+	Fields     []DeoptField
+	Into       []DeoptSlot
+}
+
+// A DeoptField is the property named by constant Key of a DeoptObject: its value in spill slot
+// Spill, else (Spill 0) the constant pool's entry Pool, else (Pool -1) Value.
+type DeoptField struct {
+	Key         uint16
+	Spill, Pool int
+	Value       value.Value
+}
+
+// A DeoptSlot is slot Slot of frame Frame of a deoptimization: 0 the function's own, k the k-th of
+// Deopt.Frames.
+type DeoptSlot struct {
+	Frame int
+	Slot  uint16
 }
 
 // A DeoptFrame is one frame of a Deopt: of flat function Fn, its window Slots slots, the Live ones

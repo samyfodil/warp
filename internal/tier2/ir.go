@@ -226,6 +226,18 @@ const (
 	OpNewInstance
 	OpAppendProp
 
+	// Virtual objects (Options.Escape, escape). OpCheckBirth is a birth whose object is never made:
+	// it checks what the birth of site Aux would (Args[0], for a constructor's, the checked
+	// function), guards as it does, and is the prototype, in the object's place. OpCheckBirthShape
+	// deopts unless the shape a virtual object of birth Args[0] would have, that of append
+	// Aux&0xFF of site Aux>>8, is the one in the shape word at arena ref AuxV.Payload.
+	// OpVirtualObject is such an object as a frame state holds it: Args are its prototype (the birth)
+	// and its fields in entry order, of the layout of append Aux&0xFF-1 of site Aux>>8; states of one
+	// deoptimization naming one birth hold one object. It has no code.
+	OpCheckBirth
+	OpCheckBirthShape
+	OpVirtualObject
+
 	// OpPoll is a loop back edge's check, as baseline code makes it at the jump instruction
 	// State.PC: interrupts, deadlines and the collector run there. A safe point.
 	OpPoll
@@ -333,7 +345,8 @@ var opNames = [...]string{
 	OpCheckCallee: "CheckCallee", OpCallDirect: "CallDirect", OpCallKernel: "CallKernel",
 	OpIsCallee: "IsCallee", OpProvenCallee: "ProvenCallee", OpCheckBound: "CheckBound", OpBoundThis: "BoundThis",
 	OpBoundArg: "BoundArg", OpLoadAccessor: "LoadAccessor",
-	OpNewObject: "NewObject", OpNewInstance: "NewInstance", OpAppendProp: "AppendProp", OpPoll: "Poll", OpFuncObj: "FuncObj", OpUpvalBox: "UpvalBox", OpLoadBox: "LoadBox",
+	OpNewObject: "NewObject", OpNewInstance: "NewInstance", OpAppendProp: "AppendProp",
+	OpCheckBirth: "CheckBirth", OpCheckBirthShape: "CheckBirthShape", OpVirtualObject: "VirtualObject", OpPoll: "Poll", OpFuncObj: "FuncObj", OpUpvalBox: "UpvalBox", OpLoadBox: "LoadBox",
 	OpStoreBox: "StoreBox", OpCheckInit: "CheckInit", OpPhi: "Phi", OpCopy: "Copy",
 	OpKArgc: "KArgc", OpKArgKind: "KArgKind", OpKArgPayload: "KArgPayload", OpKLoad8: "KLoad8", OpKLoad16: "KLoad16",
 	OpKLoad32: "KLoad32", OpKLoad64: "KLoad64", OpKStore8: "KStore8", OpKStore32: "KStore32", OpKStore64: "KStore64",
@@ -352,7 +365,7 @@ func (o Op) IsGuard() bool {
 	case OpAddI32, OpSubI32, OpMulI32, OpNegI32, OpModI32, OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool,
 		OpCheckToken, OpCheckPlain, OpLoadField, OpStoreField, OpLoadProto, OpCheckShape, OpStoreSlot, OpCheckEpoch,
 		OpCheckCallee, OpCheckInit, OpLoadGlobal, OpCheckIntrinsic, OpLoadLength, OpLoadElem, OpStoreElem,
-		OpCheckBound, OpLoadAccessor, OpNewObject, OpNewInstance:
+		OpCheckBound, OpLoadAccessor, OpNewObject, OpNewInstance, OpCheckBirth, OpCheckBirthShape:
 		return true
 	}
 	return false
@@ -379,7 +392,7 @@ func (o Op) HasEffect() bool {
 	switch o {
 	case OpStoreField, OpStoreBox, OpKStore8, OpKStore32, OpKStore64, OpCheckCallee, OpCheckEpoch, OpCheckToken, OpCheckPlain, OpLoadField, OpLoadProto, OpCheckShape, OpStoreSlot, OpCheckI32,
 		OpLoadGlobal, OpCheckIntrinsic, OpLoadLength, OpLoadElem, OpStoreElem, OpCheckBound, OpLoadAccessor,
-		OpCheckF64, OpCheckBool, OpCheckInit, OpNewObject, OpNewInstance, OpAppendProp:
+		OpCheckF64, OpCheckBool, OpCheckInit, OpNewObject, OpNewInstance, OpAppendProp, OpCheckBirth, OpCheckBirthShape:
 		return true
 	}
 	return o.IsSafePoint()
@@ -564,8 +577,11 @@ type Func struct {
 	Inlined []*Fn
 	// Refused is, per call site built as a generic op, why its callee was not built in.
 	Refused []string
-	// Births is the sites of OpNewObject and OpNewInstance.
+	// Births is the sites of OpNewObject, OpNewInstance and OpCheckBirth.
 	Births []BirthSite
+	// Virtual is how many births made no object (escape), escapes whether the build asks for it.
+	Virtual int
+	escapes bool
 	// Kernel names a builtin kernel's Func (docs/76), which has no Fn, no frame states and only
 	// kernel ops; its BlockReturn answers its control (an OpKPair).
 	Kernel string
