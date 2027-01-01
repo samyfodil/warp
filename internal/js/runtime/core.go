@@ -18,18 +18,17 @@ import (
 
 // collectForRoom runs a full collection for a kernel the arena had no room for, as V8 collects and
 // retries a failed allocation, when the kernel's builtin is the only host call holding collection
-// off. A kernel at state 0 runs again from its beginning and holds nothing but its operands, which
-// are roots for the collection. Without it a large cell failed whenever the garbage that could make
-// room had not yet reached the collection's trigger.
+// off. The kernel runs again from its beginning or from the callback it resumed past, holding
+// nothing but its operands, that callback's answer and first operand, all roots, as across any
+// callback that runs script. Without it a large cell failed whenever the garbage that could make
+// room had not yet been collected. The collection is forced, as the gc extension's is: nothing
+// allocated since the last one, a minor one it may be, would skip it.
 func (vm *VM) collectForRoom(operands []value.Value) bool {
 	if vm.hostCallDepth != vm.hostLifted+1 || vm.gcHold != 0 {
 		return false
 	}
 	held := vm.holdRoots(operands...)
-	full := vm.gcFull
-	vm.gcFull = true
-	vm.collect()
-	vm.gcFull = full
+	vm.forceCollect(gcForcedMajor)
 	vm.closeRoots = vm.closeRoots[:held]
 	return true
 }
@@ -120,6 +119,10 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 		if !declined {
 			return value.FromPair(vm.mem.ReadSlot(vm.mem.OutSlot(0))), nil
 		}
+		// RoomAgain doubles one request to the next, not across a run that got further.
+		if coreout.Out(uint32(w)) != coreout.OutRoom {
+			room = 0
+		}
 		switch coreout.Out(uint32(w)) {
 		case coreout.OutRaise:
 			rs := g.Raises[int(w>>32)]
@@ -141,7 +144,7 @@ func (vm *VM) core(k jitcore.HandKernel, this value.Value, args []value.Value) (
 		case coreout.OutRoom:
 			var err error
 			room, err = vm.mem.RoomAgain(uintptr(vm.mem.ReadUint64(mem.HdrCoreArgs)), start, room)
-			if err != nil && state == 0 && vm.collectForRoom(region) {
+			if err != nil && vm.collectForRoom(region) {
 				err = vm.mem.Room(room)
 			}
 			if err != nil {
