@@ -18,10 +18,12 @@ import (
 
 // collectForRoom runs a full collection for a kernel the arena had no room for, as V8 collects and
 // retries a failed allocation, when the kernel's builtin is the only host call holding collection
-// off. The kernel runs again from its beginning or from the callback it resumed past, holding
-// nothing but its operands, that callback's answer and first operand, all roots, as across any
-// callback that runs script. Without it a large cell failed whenever the garbage that could make
-// room had not yet been collected. The collection is forced, as the gc extension's is: nothing
+// off. No callback under the builtin collects (its host call holds collection off), so a run it
+// resumes holds only what the driver roots (its operands, the callbacks' answers and first operand)
+// and numbers in its state and aux words; its barriers are asked of the cell's flags, which the
+// collection clears, not of its state. A kernel that keeps a reference in its state, or skips a
+// barrier by state, makes this retry unsafe. Without it a large cell failed whenever the garbage
+// that could make room had not yet been collected. The collection is forced, as the gc extension's is: nothing
 // allocated since the last one, a minor one it may be, would skip it.
 func (vm *VM) collectForRoom(operands []value.Value) bool {
 	if vm.hostCallDepth != vm.hostLifted+1 || vm.gcHold != 0 {
