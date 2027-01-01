@@ -11934,18 +11934,14 @@ TEXT ·handIterNext(SB), NOSPLIT|NOFRAME, $0-0
 	B    ·handCall(SB)
 gen:
 	// A generator's step, its body resumed in machine code (handGenResume) with no value, the step's
-	// result the scratch result's (R15), which takes a reference while young or remembered.
+	// result the scratch result's (R15), which takes a reference.
 	MOVD (R11), R4
 	CMP  $const_hkKindObject, R4
 	BNE  handoff
 	ADD  R14, R1, R14
 	MOVWU const_hkBody(R14), R15
 	CBZ  R15, handoff
-	ADD  R15, R1, R6
-	MOVBU const_hkGCFlags(R6), R6
-	TBZ  $const_hkOldBit, R6, gscratch
-	TBZ  $const_hkRememberedBit, R6, handoff
-gscratch:
+	REMEMBER(R15, R6, R7, handoff)
 	MOVWU 8(R11), R13
 	// R14: the resume's record word1, the resume's offset in the caller's code and dst.
 	MOVWU const_hkCurrent+4(R1), R11

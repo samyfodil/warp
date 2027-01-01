@@ -12044,16 +12044,12 @@ TEXT ·handIterNext(SB), NOSPLIT|NOFRAME, $0-0
 	JMP  ·handCall(SB)
 gen:
 	// A generator's step, its body resumed in machine code (handGenResume) with no value, the step's
-	// result the scratch result's, which takes a reference while young or remembered.
+	// result the scratch result's, which takes a reference.
 	CMPQ (DI)(R8*1), $const_hkKindObject
 	JNE  handoff
 	TESTL AX, AX
 	JEQ  handoff
-	TESTB $const_hkOld, const_hkGCFlags(SI)(AX*1)
-	JEQ  gscratch
-	TESTB $const_hkRemembered, const_hkGCFlags(SI)(AX*1)
-	JEQ  handoff
-gscratch:
+	REMEMBER(AX, R12, handoff)
 	MOVL 8(DI)(R8*1), R13
 	MOVQ AX, R12
 	// R10: the resume's record word1, the resume's offset in the caller's code and dst.

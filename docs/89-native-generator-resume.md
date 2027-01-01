@@ -66,7 +66,8 @@ consumer instead of a promise. So:
   Taken when: state GenStart (GenNativeOff set, the first resume) or GenSuspended with a plain yield
   park (GenYieldOff's genYieldStarBit clear); the function has code in the native table and the heap
   frame is as large as its code's frame (the docs/68 size test); the realm is the running one; the
-  generator is young or remembered (its state word is written); the call stack has room. Then: charge
+  call stack has room; the generator, when old, is remembered (docs/95; its state word and frame are
+  written). Then: charge
   frame, GenRunning, GenNativeOff 0, the handler stack swapped as drain_await swaps it, the resume value
   in R[GenYieldOff] (not on GenStart), the record sentinel|gen with word1 the charge frame, HdrCurrent,
   `jmp` to code+GenNativeOff. Anything else hands off to today's Go path, unchanged.
@@ -76,9 +77,10 @@ consumer instead of a promise. So:
   restores HdrCurrent and the caller's window, stores the value and done in the consumer's out slot
   (ITERNEXT: the for-of step's value and done registers, as the built-in iterator arms do; CALL: an
   iterator result object bumped from the allocation buffer, the shape `createIterResult` uses), and
-  jumps to the resume address. A collection that made the generator old, a realm switch, a stack Go
-  pinned, an empty buffer: the instruction's handoff with HostCallGen, and Go's `genCallOp` finishes
-  the end, as asyncCallOp does.
+  jumps to the resume address. The generator and the result object, when a collection made them old,
+  are remembered (docs/95). A realm switch, a stack Go pinned, a full remembered-set buffer, an empty
+  allocation buffer: the instruction's handoff with HostCallGen, and Go's `genCallOp` finishes the end,
+  as asyncCallOp does.
 - **vm.curGen.** Go code that serves an exit of a natively resumed body reads the running generator
   from the frame's record (`genOfFrame`, the record's low word, which docs/68's templates already use)
   where it reads `vm.curGen` today; stepFrame keeps setting curGen for the Go-entered path. The

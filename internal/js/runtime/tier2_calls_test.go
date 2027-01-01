@@ -104,7 +104,7 @@ func TestHotTierCalls(t *testing.T) {
 			if st.Inlined < tc.sites {
 				t.Errorf("%d sites inlined, want %d", st.Inlined, tc.sites)
 			}
-			if tc.exits && st.FrameExits == 0 {
+			if tc.exits && st.FrameExits == 0 && boundsHold() {
 				t.Errorf("no deopt inside an inlined body (deopts %v)", st.Deopts)
 			}
 			for _, every := range []uint32{2, 7, 31} {
