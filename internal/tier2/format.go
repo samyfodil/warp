@@ -64,7 +64,8 @@ func (v *Value) LongString() string {
 		}
 	case OpLoadConst, OpLoadReg, OpParam, OpGeneric, OpGenericTest, OpKindIs, OpCheckToken, OpLoadField, OpStoreField, OpLoadProto, OpCheckShape, OpLoadSlot, OpStoreSlot,
 		OpCheckEpoch, OpLoadHolder, OpCallKernel, OpUpvalBox, OpCheckCallee, OpKArgKind, OpKArgPayload, OpKLoad8,
-		OpKLoad16, OpKLoad32, OpKLoad64, OpKStore8, OpKStore32, OpKStore64, OpKShl, OpKShrU, OpKSar, OpKArgAt:
+		OpKLoad16, OpKLoad32, OpKLoad64, OpKStore8, OpKStore32, OpKStore64, OpKShl, OpKShrU, OpKSar, OpKArgAt,
+		OpNewObject, OpNewInstance, OpAppendProp:
 		fmt.Fprintf(&sb, " [%d]", v.Aux)
 		if (v.Op == OpGeneric || v.Op == OpGenericTest) && v.State != nil {
 			op, _, _, _ := v.State.Fn.Instr(int(v.Aux))

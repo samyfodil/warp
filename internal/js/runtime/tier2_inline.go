@@ -43,6 +43,9 @@ func siteTargets(fb *baseline.Feedback) []int {
 		if s.Accessor != 0 {
 			out = append(out, int(s.Accessor)-1)
 		}
+		if id, ok := s.Constructed(); ok {
+			out = append(out, id)
+		}
 	}
 	return out
 }
@@ -73,7 +76,7 @@ func (vm *VM) tier2Callees(root int, fb *baseline.Feedback) map[int]*baseline.Ti
 					continue
 				}
 				p := &m.art.Funcs[c-int(m.fnBase)]
-				if p.IsGenerator || p.IsAsync || p.IsClassCtor || p.UsesArguments || p.HasRest ||
+				if p.IsGenerator || p.IsAsync || p.UsesArguments || p.HasRest ||
 					int(p.Length)/bytecode.InstrSize > opt.MaxInlineInstrs {
 					continue
 				}

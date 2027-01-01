@@ -2116,7 +2116,7 @@ const mirrorWords = value.MirrorNullRootOff/4 + 1
 func (vm *VM) bumpChainEpoch() {
 	vm.chainEpoch++
 	if vm.sweepMirrorRef != 0 {
-		vm.mem.WriteU32(mem.Ref(vm.sweepMirrorRef), 16, vm.chainEpoch)
+		vm.mem.WriteU32(mem.Ref(vm.sweepMirrorRef), value.MirrorChainEpochOff, vm.chainEpoch)
 	}
 }
 

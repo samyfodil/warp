@@ -625,6 +625,9 @@ func (t *tmpl) emit(op bytecode.Op, a, b, c, d, numRegs uint16, u jitcore.Unit) 
 		// The linker hands the flat function in c and d.
 		t.call(jitcore.HandFuncIs, jitcore.Ops(a, b, c, uint8(d)))
 	case bytecode.OpConstruct:
+		if t.site.Callee != 0 {
+			t.recordCallee(b, t.site.Callee)
+		}
 		t.construct(a, b, c)
 	case bytecode.OpSuperCall:
 		// d: the linker's word that the running function is a derived constructor whose this only its

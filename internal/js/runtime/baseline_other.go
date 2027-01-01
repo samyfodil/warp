@@ -42,8 +42,13 @@ type tier2State struct{}
 type Tier2Stats struct {
 	Recording, Queued, Installed, Declined, Entries, OSR, Panics, Reverted, Reoptimized uint64
 	Inlined, FrameExits, Overflows                                                      uint64
+	Births                                                                              uint64
 	Declines, Reverts, Deopts                                                           map[string]uint64
 }
+
+func (vm *VM) tier2Birth(mem.Ref, int, int) int { return 0 }
+
+func (vm *VM) markBirthSpill() {}
 
 func (vm *VM) initTier2() {}
 

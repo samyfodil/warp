@@ -124,6 +124,26 @@ const (
 // takes the root of its own capacity there.
 const MirrorPlainRootsOff = 20
 
+// MirrorChainEpochOff is the body offset, in the mirror cell, of the chain epoch.
+const MirrorChainEpochOff = 16
+
+// The cache of a tier-2 birth site (baseline.Tier2Request.Births), at these offsets of BirthSize
+// bytes: what an inline birth checks and writes, as Go last validated it.
+const (
+	BirthFnOff     = 0  // u32: the constructor, 0 for a literal
+	BirthEpochOff  = 4  // u32: the chain epoch
+	BirthProtoOff  = 8  // u32: the prototype
+	BirthRootOff   = 12 // u32: the root shape a constructor's instance takes
+	BirthShapesOff = 16 // MaxBirthAppends u32s: the shape each append gives
+	BirthEntryOff  = BirthShapesOff + 4*MaxBirthAppends
+	BirthMissOff   = BirthEntryOff + 4 // u32: fills that found another constructor or prototype
+	// BirthExtOff is nonzero when the constructor's "prototype" entry is in its first extension
+	// block, BirthEntryOff then from that block and otherwise from the constructor.
+	BirthExtOff     = BirthMissOff + 4
+	BirthSize       = BirthExtOff + 4
+	MaxBirthAppends = 16
+)
+
 // MirrorNullRootOff is the body offset, in the sweep-gen mirror cell, of the root of the plain
 // objects of no prototype and the default capacity (DirectProps), the ones Object.create(null)
 // makes: a u32, 0 while shapes are off.

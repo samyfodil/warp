@@ -43,6 +43,7 @@ var sigs = map[Op]sig{
 	OpStoreField: {[]Rep{RepTagged, RepTagged}, RepNone}, OpCheckEpoch: {nil, RepNone},
 	OpLoadSlot: {tag1, RepTagged}, OpStoreSlot: {[]Rep{RepTagged, RepTagged}, RepNone},
 	OpLoadHolder: {nil, RepTagged}, OpCheckCallee: {tag1, RepTagged}, OpNewObject: {nil, RepTagged},
+	OpNewInstance: {tag1, RepTagged}, OpAppendProp: {[]Rep{RepTagged, RepTagged}, RepNone},
 	OpIsCallee: {tag1, RepBool}, OpProvenCallee: {tag1, RepTagged}, OpCheckBound: {tag1, RepTagged},
 	OpBoundThis: {tag1, RepTagged}, OpBoundArg: {tag1, RepTagged}, OpLoadAccessor: {tag1, RepTagged},
 	OpLoadGlobal: {nil, RepTagged}, OpCheckIntrinsic: {tag1, RepNone},
