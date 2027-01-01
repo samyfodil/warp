@@ -128,6 +128,59 @@ def after_agen():
     else:
         assert False, "the async generator runs again"
 
+# Steps machine code resumes: a for loop's, a builtin's through the Go entry, and a chain of both.
+def counting(n, fail):
+    b = Box("counting")
+    for i in range(n):
+        yield i
+    fail()
+def relay(g):
+    b = Box("relay")
+    for x in g:
+        yield x
+def failing():
+    b = Box("failing")
+    boom()
+def over(*gens):
+    for g in gens:
+        assert not g.gi_running and g.gi_frame is None, g
+        assert next(g, "done") == "done", g
+
+def use_forgen():
+    kept[:] = [counting(300, boom)]
+    for x in kept[0]:
+        pass
+def after_forgen():
+    over(kept[0])
+    freed("counting")
+
+def use_forcall():
+    kept[:] = [counting(300, failing)]
+    for x in kept[0]:
+        pass
+def after_forcall():
+    over(kept[0])
+    freed("counting", "failing")
+
+def use_relayed():
+    a = counting(300, boom)
+    b = relay(a)
+    c = relay(b)
+    kept[:] = [a, b, c]
+    for x in c:
+        pass
+def after_relayed():
+    over(*kept)
+    freed("counting", "relay")
+
+def use_nexts():
+    kept[:] = [counting(300, boom)]
+    for i in range(301):
+        next(kept[0])
+def after_nexts():
+    over(kept[0])
+    freed("counting")
+
 def use_class():
     class C:
         a = shared
@@ -269,7 +322,7 @@ def check(name, use, after):
     gc.collect()
 `
 
-var hostPanicCases = []string{"deep", "gen", "chain", "coro", "agen", "class", "exec", "sort", "direct", "builtin", "kw", "dict", "split", "lazy", "frame", "del", "raise", "jump", "trace"}
+var hostPanicCases = []string{"deep", "gen", "chain", "coro", "agen", "class", "exec", "sort", "direct", "builtin", "kw", "dict", "split", "lazy", "frame", "del", "raise", "jump", "trace", "forgen", "forcall", "relayed", "nexts"}
 
 func hostPanicRT(t *testing.T, opts Options) *Runtime {
 	art, err := compiler.CompileWith("", "<hostpanic>", testLoader)
