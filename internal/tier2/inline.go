@@ -7,7 +7,7 @@ import (
 	"github.com/samyfodil/warp/internal/value"
 )
 
-// inlinable reports whether callee's body can be built into a caller: a small plain function whose
+// inlinable reports whether callee's body can be built into a call: a small plain function whose
 // frame holds nothing but its registers.
 func inlinable(callee *Fn, opt Options) bool {
 	p := callee.Proto
@@ -50,6 +50,11 @@ func (fr *frame) attempt(build func() bool) (ok bool) {
 	at := fr.cur
 	nVals, kind, control := len(at.Values), at.Kind, at.Control
 	nBlocks, inlined, callees := len(b.f.Blocks), b.inlined, len(b.f.Inlined)
+	fresh := at.bst().fresh
+	appends := make([]int, len(b.f.Births))
+	for i := range appends {
+		appends[i] = len(b.f.Births[i].Appends)
+	}
 	defer func() {
 		if r := recover(); r != nil {
 			if _, is := r.(abortInline); !is {
@@ -62,6 +67,11 @@ func (fr *frame) attempt(build func() bool) (ok bool) {
 			b.f.Blocks = b.f.Blocks[:nBlocks]
 			b.inlined = inlined
 			b.f.Inlined = b.f.Inlined[:callees]
+			b.f.Births = b.f.Births[:len(appends)]
+			for i, n := range appends {
+				b.f.Births[i].Appends = b.f.Births[i].Appends[:n]
+			}
+			at.bst().fresh = fresh
 			fr.cur, fr.stIP = at, -1
 		}
 	}()
@@ -72,8 +82,9 @@ func (fr *frame) attempt(build func() bool) (ok bool) {
 // thisV and function object fv, its guards deoptimizing into frames under st (meta: one whose this
 // and function object no slot of the caller's holds, FrameState.Meta). The current block becomes the
 // one the body returns to, and the result is the body's value, merged into register dst's when the
-// body returns in more than one place. It aborts (abortInline) when the body cannot be built.
-func (fr *frame) body(callee *Fn, ip int, st *FrameState, meta bool, thisV, fv *Value, args []*Value, dst uint16, result bool) *Value {
+// body returns in more than one place. With instance, the body is a construct's: thisV is the
+// instance, and the result. It aborts (abortInline) when the body cannot be built.
+func (fr *frame) body(callee *Fn, ip int, st *FrameState, meta bool, thisV, fv *Value, args []*Value, dst uint16, result, instance bool) *Value {
 	b := fr.b
 	call := fr.cur
 	nVals, nBlocks := len(call.Values), len(b.f.Blocks)
@@ -98,7 +109,7 @@ func (fr *frame) body(callee *Fn, ip int, st *FrameState, meta bool, thisV, fv *
 			defs[r] = zero // a fresh window's slot: Number(+0)
 		}
 	}
-	entry.bst().defs = defs
+	entry.bst().defs, entry.bst().fresh = defs, call.bst().fresh
 	AddEdge(call, entry)
 	if w := cfr.run(entry); w != "" {
 		panic(abortInline{w})
@@ -112,8 +123,16 @@ func (fr *frame) body(callee *Fn, ip int, st *FrameState, meta bool, thisV, fv *
 	for _, r := range cfr.rets {
 		AddEdge(r.from, cont)
 	}
+	inheritFresh(cont)
 	res := cfr.rets[0].v
-	if len(cfr.rets) > 1 && result {
+	if instance {
+		for _, r := range cfr.rets {
+			if !instanceReturn(r.v, thisV) {
+				panic(abortInline{"a constructor returning another value"})
+			}
+		}
+		res = thisV
+	} else if len(cfr.rets) > 1 && result {
 		res = b.f.newValue(cont, OpPhi, RepTagged, ip, nil)
 		res.Aux = int64(dst)
 		for _, r := range cfr.rets {
@@ -187,7 +206,7 @@ func (fr *frame) inlineCall(ip int, a, base, argc uint16) bool {
 	fv, thisV, args := fr.callOperands(ip, base, argc)
 	return fr.attempt(func() bool {
 		chk := fr.checkCallee(ip, st, callee, fv)
-		fr.write(a, fr.body(callee, ip, st, false, thisV, chk, args, a, true))
+		fr.write(a, fr.body(callee, ip, st, false, thisV, chk, args, a, true, false))
 		return true
 	})
 }
@@ -244,12 +263,12 @@ func (fr *frame) callArms(ip int, a, base, argc uint16, st *FrameState, x, y *Fn
 	yes, no := fr.arm(call, ip), fr.arm(call, ip)
 
 	fr.cur, fr.stIP = yes, -1
-	fr.write(a, fr.body(x, ip, st, false, thisV, fr.provenCallee(ip, x, fv), args, a, true))
+	fr.write(a, fr.body(x, ip, st, false, thisV, fr.provenCallee(ip, x, fv), args, a, true, false))
 	endX := fr.cur
 
 	fr.cur, fr.stIP = no, -1
 	if y != nil {
-		fr.write(a, fr.body(y, ip, st, false, thisV, fr.checkCallee(ip, st, y, fv), args, a, true))
+		fr.write(a, fr.body(y, ip, st, false, thisV, fr.checkCallee(ip, st, y, fv), args, a, true, false))
 	} else {
 		fr.generic(ip, bytecode.OpCall, a, base, argc)
 	}
@@ -258,6 +277,7 @@ func (fr *frame) callArms(ip int, a, base, argc uint16, st *FrameState, x, y *Fn
 	join := fr.arm(endX, ip+1)
 	endY.Kind = BlockPlain
 	AddEdge(endY, join)
+	inheritFresh(join)
 	fr.cur, fr.stIP = join, -1
 	polyCalls.Add(1)
 	return true
@@ -268,7 +288,7 @@ func (fr *frame) arm(from *Block, pc int) *Block {
 	blk := fr.b.f.NewBlock(BlockPlain, pc)
 	blk.Depth = uint8(fr.depth)
 	bs := blk.bst()
-	bs.defs, bs.sealed, bs.filled = make([]*Value, fr.nregs), true, true
+	bs.defs, bs.sealed, bs.filled, bs.fresh = make([]*Value, fr.nregs), true, true, from.bst().fresh
 	AddEdge(from, blk)
 	return blk
 }
@@ -292,7 +312,7 @@ func (fr *frame) boundCall(ip int, a, base, argc uint16, callee *Fn, n int) bool
 			all[i].Aux = int64(i)
 		}
 		all = append(all, args...)
-		fr.write(a, fr.body(callee, ip, st, true, thisV, fr.provenCallee(ip, callee, target), all, a, true))
+		fr.write(a, fr.body(callee, ip, st, true, thisV, fr.provenCallee(ip, callee, target), all, a, true, false))
 		boundCalls.Add(1)
 		return true
 	})
@@ -323,7 +343,7 @@ func (fr *frame) inlineAccessor(ip int, at uint32, own int, key uint16, setter b
 		if setter {
 			acc.Aux |= PropSetter
 		}
-		res := fr.body(target, ip, st, true, recv, fr.checkCallee(ip, st, target, acc), args, dst, result)
+		res := fr.body(target, ip, st, true, recv, fr.checkCallee(ip, st, target, acc), args, dst, result, false)
 		if result {
 			fr.write(dst, res)
 		}

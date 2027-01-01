@@ -59,6 +59,7 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 	opt := tier2.DefaultOptions()
 	opt.Generic = req.Generic
 	opt.Inline = len(req.Callees) > 0
+	opt.Alloc = req.Births != 0 && birthCellsReach(req)
 	for {
 		code, inlined, err := c.compile(req, opt)
 		if err == nil || inlined == 0 {
@@ -105,7 +106,8 @@ func (c *Compiler) compile(req *baseline.Tier2Request, opt tier2.Options) (*base
 	e := &emitter{f: f, h: &c.h, k: &c.k, art: art, fi: fi, self: req.Self, base: len(base.Code), offsets: base.Offsets,
 		covered: c.k.CoveredInstrs(art, fi), retStub: int(base.RetStub), intr: int(base.IntrStub), nregs: int(fn.NumRegs),
 		fwdIns: base.FwdIns, deopts: req.Deopts, deoptFlag: req.DeoptFlag, baseYields: len(base.Yields),
-		stressAt: req.Stress, stressEvery: req.StressEvery, callees: req.Callees, resumes: base.CallResumes, deoptBase: req.DeoptBase}
+		stressAt: req.Stress, stressEvery: req.StressEvery, callees: req.Callees, resumes: base.CallResumes, deoptBase: req.DeoptBase,
+		birthCache: req.Births, birthSpill: req.Spill, birthBase: req.BirthBase}
 	if err := e.run(); err != nil {
 		return nil, inlined, err
 	}
@@ -119,7 +121,7 @@ func (c *Compiler) compile(req *baseline.Tier2Request, opt tier2.Options) (*base
 		Yields: append(slices.Clone(base.Yields), e.yields...), Entry: len(base.Code), OSR: e.osr, PCs: pcs,
 		CallResumes: base.CallResumes, RetStub: base.RetStub, IntrStub: base.IntrStub, FwdIns: base.FwdIns,
 		Counts: base.Counts, CallEntry: base.CallEntry, SiteEntry: base.SiteEntry,
-		Inlined: inlined, Deopts: e.exits, Ranges: e.ranges}, inlined, nil
+		Inlined: inlined, Deopts: e.exits, Ranges: e.ranges, Births: e.births}, inlined, nil
 }
 
 // siteFeedback is what the sites of src recorded while it was warm (f), as the front end takes it:
