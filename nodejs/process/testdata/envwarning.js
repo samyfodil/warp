@@ -14,4 +14,5 @@ print('tag 16', shortTag(16));
 print('tag 8', shortTag(8));
 print('tag 12', shortTag(12));
 process.env.ZZ_ENV_WARNING = [];
+delete process.env.ZZ_ENV_WARNING; // it is the test process's own environment
 setTimeout(() => print('done'), 0);
