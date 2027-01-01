@@ -88,6 +88,10 @@ func (r *Runtime) core(k jitcore.HandKernel, args []Value) (res Value, err error
 		if !declined {
 			return ans, nil
 		}
+		// RoomAgain doubles one request to the next, not across a run that got further.
+		if coreout.Out(uint32(w)) != coreout.OutRoom {
+			room = 0
+		}
 		switch coreout.Out(uint32(w)) {
 		case coreout.OutRaise:
 			return Value{}, r.coreRaise(k, int(w>>32), words, region)
