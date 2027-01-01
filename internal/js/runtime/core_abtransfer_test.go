@@ -572,11 +572,13 @@ function run() { for (var i = 0; i < 3; i++) log.push(new ArrayBuffer(8).slice(2
 	if err != nil {
 		t.Fatal(err)
 	}
+	v.SetHostRoot(0, other)
 	eval(other.Ref(), species)
 	third, err := v.CreateRealm()
 	if err != nil {
 		t.Fatal(err)
 	}
+	v.SetHostRoot(1, third)
 	eval(third.Ref(), species)
 	for _, c := range []struct {
 		realm uint32
@@ -590,6 +592,7 @@ function run() { for (var i = 0; i < 3; i++) log.push(new ArrayBuffer(8).slice(2
 		{0, "set(3); run()", "s6,9,s6,9,s6,9"},
 		{other.Ref(), "run()", "s6,7,s6,7,s6,7"},
 	} {
+		v.forceCollect(gcForcedMajor)
 		if got := eval(c.realm, c.src); got != c.want {
 			t.Errorf("realm %d, %s: got %q, want %q", c.realm, c.src, got, c.want)
 		}

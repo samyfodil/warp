@@ -375,3 +375,58 @@ func TestRealmModulesCollected(t *testing.T) {
 		}
 	})
 }
+
+// TestRealmLazyStateKept: what a realm makes after CreateRealm registered it (finally's drain data
+// here) lives, and stays the realm's, while another realm runs and collects.
+func TestRealmLazyStateKept(t *testing.T) {
+	v := newRealmTestVM(t, nil, nil)
+	g, err := v.CreateRealm()
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.SetHostRoot(0, g)
+	main := mainGlobal(t, v)
+	in := func(realm value.Value, f func()) {
+		if ok, err := v.InRealm(realm.Ref(), func() error { f(); return nil }); !ok || err != nil {
+			t.Fatalf("InRealm: %v, %v", ok, err)
+		}
+	}
+	for _, c := range []struct {
+		name        string
+		made, other value.Value
+	}{{"main", main, g}, {"created", g, main}} {
+		var data value.Value
+		in(c.made, func() {
+			realmEval(t, v, "Promise.resolve(1).finally(function () {}); 0")
+			data = v.finallyDrain
+		})
+		if !data.IsObjectLike() {
+			t.Fatalf("%s: finally made no drain data", c.name)
+		}
+		in(c.other, func() {
+			v.markRoots()
+			if !v.mem.IsMarked(mem.Ref(data.Ref())) {
+				t.Errorf("%s: its finally data is unreached while another realm runs", c.name)
+			}
+			v.mem.Sweep()
+		})
+		in(c.made, func() {
+			if v.finallyDrain != data {
+				t.Errorf("%s: its finally data is %v after a switch, want %v", c.name, v.finallyDrain, data)
+			}
+		})
+	}
+}
+
+// TestEvalInRealmCollected: a collected realm's global names no realm, rather than the running one.
+func TestEvalInRealmCollected(t *testing.T) {
+	v := newRealmTestVM(t, nil, nil)
+	g, err := v.CreateRealm()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fullCollection(v)
+	if res, err := v.EvalInRealm(g.Ref(), "1"); err == nil {
+		t.Fatalf("EvalInRealm of a collected realm gave %s", v.ToString(res))
+	}
+}
