@@ -75,6 +75,7 @@ func (vm *VM) genCallEnd(dead, acct mem.Ref, v value.Value, done bool) (mem.Ref,
 	vm.adoptFnRealm(cfi)
 	res, err := vm.genResultObject(gen, v, done)
 	if err != nil {
+		cfi, _ = vm.inlineRecord(cfi, off)
 		return cf, cfi, 0, err
 	}
 	vm.mem.WriteSlot(vm.mem.OutSlot(0), res.Pair())
@@ -121,6 +122,7 @@ func (vm *VM) genCatch(e error, termFrame, frame mem.Ref, hbase uint32, acct mem
 	vm.mem.PopFrame(acct)
 	vm.retargetThrowingExit(frame, cf, cfi, off)
 	vm.adoptFnRealm(cfi)
+	cfi, off = vm.inlineRecord(cfi, off)
 	return vm.nativeCatch(e, termFrame, cf, cfi, hbase, vm.nativePCAt(cfi, off))
 }
 

@@ -105,16 +105,27 @@ func (n *Native) walkParked(es uint32, seen func(uint32) bool, frame func(uint32
 			if c, ok := AsyncBoundary(rw0, n.M.ReadUint64(recBase+8)); ok {
 				charge(c)
 				caller := n.M.ReadUint64(mem.Ref(c) + jitcore.AsyncCallCaller)
-				f, fi = uint32(caller), int(uint32(caller>>32))
+				f, fi = uint32(caller), n.callerAt(int(uint32(caller>>32)), uint32(n.M.ReadUint64(mem.Ref(c)+jitcore.AsyncCallSite)))
 				continue
 			}
 			if rw0 == 0 || callerFunc == SentinelFunc {
 				break // a Go-entered root (or a harness frame that never wrote a record)
 			}
-			f, fi = uint32(rw0), int(callerFunc)
+			f, fi = uint32(rw0), n.callerAt(int(callerFunc), uint32(n.M.ReadUint64(recBase+8)))
 		}
 	}
 	return true
+}
+
+// callerAt is the function whose frame a call record names: fn, or, where the record's resume off is
+// in a template run on the frames of an inlined body (InlineFrame), that body's.
+func (n *Native) callerAt(fn int, off uint32) int {
+	if fn >= 0 && fn < len(n.Fns) && n.Fns[fn] != nil && n.Fns[fn].Tier2 != nil {
+		if x, ok := n.Fns[fn].Tier2.InlineAt(int(off)); ok {
+			return int(x.Fn)
+		}
+	}
+	return fn
 }
 
 // ParkedMapped reports whether the registry's parked frames can be walked.

@@ -70,9 +70,9 @@ type tier2State struct {
 	birthSpill mem.Ref
 	spilled    int
 
-	// stats' histograms are declines, reverts and deoptOps.
-	stats                       Tier2Stats
-	declines, reverts, deoptOps map[string]uint64
+	// stats' histograms are declines, reverts, deoptOps and refused.
+	stats                                Tier2Stats
+	declines, reverts, deoptOps, refused map[string]uint64
 }
 
 // Tier2Stats counts a VM's second-tier events.
@@ -92,13 +92,15 @@ type Tier2Stats struct {
 	// made generic (tier2Deopts).
 	Reoptimized uint64
 	// Inlined are the calls the installed tier-2 code has their callee built into, FrameExits the
-	// deopts inside them that had Go push their frames, Overflows those whose frames did not fit.
-	Inlined, FrameExits, Overflows uint64
+	// deopts inside them that had Go push their frames, Overflows those whose frames did not fit,
+	// Bails the times Go left a template run on pushed frames for the callee's own code.
+	Inlined, FrameExits, Overflows, Bails uint64
 	// Births are the exits of tier-2 code to have Go make an object it births inline.
 	Births uint64
 	// Declines and Reverts count the functions Declined and Reverted by reason, Deopts the guards'
-	// deoptimizations by the instruction they were made from.
-	Declines, Reverts, Deopts map[string]uint64
+	// deoptimizations by the instruction they were made from, Refused the calls installed code left
+	// generic by why their callee was not built in.
+	Declines, Reverts, Deopts, Refused map[string]uint64
 }
 
 // declined counts a function declined for why.
@@ -174,7 +176,8 @@ func (vm *VM) initTier2() {
 	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, snaps: map[int][]mem.Ref{}, returns: map[int]int{},
 		deopts: map[int]mem.Ref{}, generic: map[int][]bool{}, recompiles: map[int]int{}, waits: map[int]int{}, wentHot: map[int]bool{},
 		stress: tier2Stress, declines: map[string]uint64{}, reverts: map[string]uint64{}, deoptOps: map[string]uint64{},
-		links: map[int]*tier2Link{}, exits: map[int][]baseline.Deopt{}, births: map[int][]baseline.Birth{}, birthCells: map[int][]mem.Ref{}}
+		refused: map[string]uint64{},
+		links:   map[int]*tier2Link{}, exits: map[int][]baseline.Deopt{}, births: map[int][]baseline.Birth{}, birthCells: map[int][]mem.Ref{}}
 	if sync {
 		t.warm, t.hot = calls, max(tier2Forced.hot, calls)
 	}
@@ -189,6 +192,7 @@ func (vm *VM) Tier2Stats() (s Tier2Stats, ok bool) {
 	}
 	s = t.stats
 	s.Declines, s.Reverts, s.Deopts = maps.Clone(t.declines), maps.Clone(t.reverts), maps.Clone(t.deoptOps)
+	s.Refused = maps.Clone(t.refused)
 	for idx := range t.deopts {
 		vm.tier2DeoptCounts(idx, func(_ int, op bytecode.Op, n uint32) { s.Deopts[op.String()] += uint64(n) })
 	}
@@ -550,6 +554,25 @@ func (vm *VM) tier2Deopts() {
 	}
 }
 
+// countBail counts a bail out of a template run on the frames of a body inlined under the call at
+// instruction pc of flat function root (InlineFrame) as that call's deopt: at baseline.DeoptLimit of
+// them root is compiled again with the call generic.
+func (vm *VM) countBail(root, pc int) {
+	t := vm.t2
+	t.stats.Bails++
+	cell, ok := t.deopts[root]
+	if !ok {
+		return
+	}
+	at := cell + mem.CellHeaderSize + mem.Ref(pc)*4
+	n := vm.mem.ReadUint32(at) + 1
+	vm.mem.WriteUint32(at, n)
+	if n >= baseline.DeoptLimit {
+		vm.mem.WriteUint32(t.deoptFlag+mem.CellHeaderSize, 1)
+		vm.tier2Deopts()
+	}
+}
+
 // tier2Reoptimize is tier2Deopts for flat function idx.
 func (vm *VM) tier2Reoptimize(idx int) {
 	t := vm.t2
@@ -881,6 +904,10 @@ func (vm *VM) tier2InstallJob(j *tier2Job) {
 		body.Start = b.Tier2.Start
 		body.PCOffs, body.PCs = slices.Clone(b.Tier2.PCOffs), slices.Clone(b.Tier2.PCs)
 		body.Inlined = slices.Clone(b.Tier2.Inlined)
+		body.Frames = slices.Clone(b.Tier2.Frames)
+	}
+	for _, r := range j.code.Frames {
+		body.Frames = append(body.Frames, shared.InlineFrame(r))
 	}
 	for _, r := range j.code.PCs {
 		body.PCOffs, body.PCs = append(body.PCOffs, r.Off), append(body.PCs, r.PC)
@@ -891,6 +918,9 @@ func (vm *VM) tier2InstallJob(j *tier2Job) {
 	t.exits[idx] = append(t.exits[idx], j.code.Deopts...)
 	t.births[idx] = append(t.births[idx], j.code.Births...)
 	t.stats.Inlined += uint64(j.code.Inlined)
+	for _, why := range j.code.Refused {
+		t.refused[why]++
+	}
 	f := &shared.Fn{Code: cf, NumRegs: b.NumRegs, Metas: b.Metas, NeedsNewTarget: b.NeedsNewTarget, Offsets: b.Offsets,
 		ColdOffs: b.ColdOffs, ColdPCs: b.ColdPCs, Slots: b.Slots, Tier2: body, Plain: b.Plain, Strict: b.Strict, Legacy: b.Legacy,
 		Params: b.Params, Sites: b.Sites, CallSites: b.CallSites}
@@ -932,7 +962,8 @@ func (vm *VM) tier2Revert(idx int) bool {
 	if err != nil {
 		return false
 	}
-	body := &shared.Tier2Body{Start: f.Tier2.Start, Entry: -1, PCOffs: f.Tier2.PCOffs, PCs: f.Tier2.PCs, Inlined: f.Tier2.Inlined}
+	body := &shared.Tier2Body{Start: f.Tier2.Start, Entry: -1, PCOffs: f.Tier2.PCOffs, PCs: f.Tier2.PCs, Inlined: f.Tier2.Inlined,
+		Frames: f.Tier2.Frames}
 	f = &shared.Fn{Code: cf, NumRegs: f.NumRegs, Metas: f.Metas, NeedsNewTarget: f.NeedsNewTarget,
 		Offsets: f.Offsets, ColdOffs: f.ColdOffs, ColdPCs: f.ColdPCs, Slots: f.Slots, Tier2: body, Plain: f.Plain, Strict: f.Strict,
 		Legacy: f.Legacy, Params: f.Params, Sites: f.Sites, CallSites: f.CallSites}

@@ -108,7 +108,7 @@ func (vm *VM) asyncBoundaryOf(termFrame, frame mem.Ref, fnIdx int) (mem.Ref, int
 		if w0 == 0 || uint32(w0>>32) == shared.SentinelFunc {
 			break
 		}
-		frame, fnIdx = mem.Ref(uint32(w0)), int(uint32(w0>>32))
+		frame, fnIdx, _ = vm.walkCallRecord(frame, f.NumRegs)
 	}
 	return 0, 0, 0
 }
@@ -166,6 +166,7 @@ func (vm *VM) asyncEnd(dead, h mem.Ref, hi int, acct mem.Ref, v value.Value, thr
 	vm.adoptFnRealm(cfi)
 	prom := vm.readU32(react, value.ReactDerivedOff)
 	if err := vm.settleLive(react, prom, v, thrown); err != nil {
+		cfi, _ = vm.inlineRecord(cfi, off)
 		return cf, cfi, 0, err
 	}
 	vm.mem.WriteSlot(vm.mem.OutSlot(0), vm.promiseObj(prom).Pair())
@@ -199,12 +200,14 @@ func (vm *VM) abandonAsync(termFrame, frame mem.Ref, fnIdx int) {
 			return
 		}
 		caller := vm.mem.ReadUint64(acct + jitcore.AsyncCallCaller)
+		site := int(uint32(vm.mem.ReadUint64(acct + jitcore.AsyncCallSite)))
 		if vm.genCall(acct) {
 			vm.leaveGenCall(acct, value.GenCompleted)
 		} else {
 			vm.leaveAsyncCall(h, hi, acct)
 		}
-		frame, fnIdx = mem.Ref(uint32(caller)), int(uint32(caller>>32))
+		frame = mem.Ref(uint32(caller))
+		fnIdx, _ = vm.inlineRecord(int(uint32(caller>>32)), site)
 	}
 }
 

@@ -60,13 +60,15 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 	opt.Generic = req.Generic
 	opt.Inline = len(req.Callees) > 0
 	opt.Alloc = req.Births != 0 && birthCellsReach(req)
+	opt.Frames = true
 	for {
 		code, inlined, err := c.compile(req, opt)
 		if err == nil || inlined == 0 {
 			return code, err
 		}
 		// The back end has no code for something of an inlined body: the function goes without
-		// that callee, or without any where the decline names none.
+		// that callee, or, where the decline names none, without safe points and loops in inlined
+		// bodies, then without any inlining.
 		inlineFallbacks.Add(1)
 		var d *inlineDeclined
 		if errors.As(err, &d) && req.Callees[d.callee] != nil {
@@ -76,12 +78,22 @@ func (c *Compiler) Compile(req *baseline.Tier2Request) (*baseline.Tier2Code, err
 			req = &r
 			continue
 		}
+		if opt.Frames {
+			opt.Frames = false
+			continue
+		}
 		opt.Inline = false
 	}
 }
 
 // inlineFallbacks counts the compiles that left their callees out after the back end declined.
 var inlineFallbacks atomic.Uint64
+
+// framedTemplates counts the templates emitted to run on pushed frames (emitter.framed).
+var framedTemplates atomic.Uint64
+
+// FramedForTest is how many templates of inlined bodies have been emitted to run on pushed frames.
+func FramedForTest() uint64 { return framedTemplates.Load() }
 
 // compile is Compile with opt, and how many calls the SSA form has their callee built into.
 func (c *Compiler) compile(req *baseline.Tier2Request, opt tier2.Options) (*baseline.Tier2Code, int, error) {
@@ -107,7 +119,7 @@ func (c *Compiler) compile(req *baseline.Tier2Request, opt tier2.Options) (*base
 		covered: c.k.CoveredInstrs(art, fi), retStub: int(base.RetStub), intr: int(base.IntrStub), nregs: int(fn.NumRegs),
 		fwdIns: base.FwdIns, deopts: req.Deopts, deoptFlag: req.DeoptFlag, baseYields: len(base.Yields),
 		stressAt: req.Stress, stressEvery: req.StressEvery, callees: req.Callees, resumes: base.CallResumes, deoptBase: req.DeoptBase,
-		birthCache: req.Births, birthSpill: req.Spill, birthBase: req.BirthBase}
+		birthCache: req.Births, birthSpill: req.Spill, birthBase: req.BirthBase, sites: req.Sites, callSites: req.CallSites}
 	if err := e.run(); err != nil {
 		return nil, inlined, err
 	}
@@ -121,7 +133,7 @@ func (c *Compiler) compile(req *baseline.Tier2Request, opt tier2.Options) (*base
 		Yields: append(slices.Clone(base.Yields), e.yields...), Entry: len(base.Code), OSR: e.osr, PCs: pcs,
 		CallResumes: base.CallResumes, RetStub: base.RetStub, IntrStub: base.IntrStub, FwdIns: base.FwdIns,
 		Counts: base.Counts, CallEntry: base.CallEntry, SiteEntry: base.SiteEntry,
-		Inlined: inlined, Deopts: e.exits, Ranges: e.ranges, Births: e.births}, inlined, nil
+		Inlined: inlined, Deopts: e.exits, Ranges: e.ranges, Frames: e.frames, Refused: f.Refused, Births: e.births}, inlined, nil
 }
 
 // siteFeedback is what the sites of src recorded while it was warm (f), as the front end takes it:

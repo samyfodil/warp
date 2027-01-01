@@ -774,7 +774,7 @@ type gvnKey struct {
 func gvnable(v *Value) bool {
 	switch v.Op {
 	case OpPhi, OpLoadReg, OpParam, OpLoadField, OpLoadProto, OpLoadSlot, OpLoadHolder, OpCheckToken, OpCopy, OpLoadBox,
-		OpProvenCallee, OpBoundThis, OpBoundArg, OpLoadAccessor,
+		OpProvenCallee, OpBoundThis, OpBoundArg, OpLoadAccessor, OpReload,
 		OpLoadGlobal, OpLoadLength, OpLoadElem:
 		return false
 	case OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool, OpCheckInit:

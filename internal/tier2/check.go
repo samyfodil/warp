@@ -53,6 +53,7 @@ var sigs = map[Op]sig{
 	OpTruncF64: {f64x1, RepFloat64}, OpRoundF64: {f64x1, RepFloat64}, OpSqrtF64: {f64x1, RepFloat64},
 	OpPowHalfF64: {f64x1, RepFloat64}, OpMinF64: {f64x2, RepFloat64}, OpMaxF64: {f64x2, RepFloat64},
 	OpImulI32: {i32x2, RepInt32},
+	OpReload:  {[]Rep{RepNone}, RepTagged},
 	OpPoll:    {nil, RepNone}, OpFuncObj: {nil, RepTagged}, OpUpvalBox: {tag1, RepTagged}, OpLoadBox: {tag1, RepTagged},
 	OpStoreBox: {[]Rep{RepTagged, RepTagged}, RepNone}, OpCheckInit: {tag1, RepTagged},
 	OpKArgc: {nil, RepWord}, OpKArgKind: {nil, RepWord}, OpKArgPayload: {nil, RepWord},
