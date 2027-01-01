@@ -17,6 +17,82 @@ const BirthExitFlag = YieldExitFlag | 1<<26
 // does not hold this birth, or the buffer and its refill batch are full. It clobbers RAX, RCX and
 // the first scratch XMM register, and writes d last.
 func (h *HotAsm) Birth(d, f, cap int, c uint32) []int {
+	slow := h.birthChecks(f, c)
+	size := uint32(hotEntries + cap*value.PropEntrySize)
+	again := len(h.a.buf)
+	h.a.emit(0x48, 0x8B, 0x86) // mov rax, [rsi+HdrHeapNext]
+	h.a.u32(mem.HdrHeapNext)
+	h.a.emit(0x48, 0x8D, 0x88) // lea rcx, [rax+size]
+	h.a.u32(size)
+	h.a.emit(0x48, 0x3B, 0x8E) // cmp rcx, [rsi+HdrHeapLimit]
+	h.a.u32(mem.HdrHeapLimit)
+	fits := h.a.jLongCond(0x86) // jbe
+	h.a.emit(0xFF, 0x96)        // call [rsi+HdrLabCall]: labRefill, which keeps every register
+	h.a.u32(mem.HdrLabCall)
+	moved := h.a.jLongCond(0x84)
+	h.a.patchRel32At(moved, again)
+	slow = append(slow, h.Jump())
+	h.a.patchRel32At(fits, len(h.a.buf))
+	h.a.emit(0x48, 0x89, 0x8E) // mov [rsi+HdrHeapNext], rcx
+	h.a.u32(mem.HdrHeapNext)
+	h.a.emit(0x48, 0xB9) // mov rcx, header
+	h.a.u64(uint64(value.TagObject) | uint64(size)<<32)
+	h.a.emit(0x48, 0x89, 0x0C, 0x06) // mov [rsi+rax], rcx
+	zero := func(at uint32) {
+		h.a.emit(0x48, 0xC7, 0x84, 0x06) // mov qword [rsi+rax+at], 0
+		h.a.u32(at)
+		h.a.u32(0)
+	}
+	for at := uint32(mem.CellHeaderSize); at < hotEntries; at += 8 {
+		zero(at)
+	}
+	for i := range cap {
+		zero(uint32(hotEntries + i*value.PropEntrySize + value.PropNameOff))
+	}
+	field := func(from, to uint32) {
+		h.a.emit(0x8B, 0x8E) // mov ecx, [rsi+from]
+		h.a.u32(from)
+		h.a.emit(0x89, 0x8C, 0x06) // mov [rsi+rax+to], ecx
+		h.a.u32(to)
+	}
+	field(c+value.BirthProtoOff, mem.CellHeaderSize+value.ObjProtoOff)
+	if f >= 0 {
+		field(c+value.BirthRootOff, mem.CellHeaderSize+value.ObjShapeOff)
+	}
+	h.objectFromRax(d)
+	return slow
+}
+
+// CheckBirth is Birth's checks alone, for an object never made: XMM d is the prototype its cache
+// holds.
+func (h *HotAsm) CheckBirth(d, f int, c uint32) []int {
+	slow := h.birthChecks(f, c)
+	h.objectFromRax(d)
+	return slow
+}
+
+// objectFromRax is XMM d = the object whose ref RAX holds.
+func (h *HotAsm) objectFromRax(d int) {
+	h.movqFromRax(HotScratch)
+	h.a.emit(0xB8) // mov eax, KindObject
+	h.a.u32(value.KindObject)
+	h.movqFromRax(d)
+	h.sse(0x66, 0x6C, d, HotScratch) // punpcklqdq d, the ref
+}
+
+// CheckBirthShape is the branch site taken when the shape word at arena offset at does not hold the
+// shape the one at shape, a birth cache's, does.
+func (h *HotAsm) CheckBirthShape(at, shape uint32) int {
+	h.a.emit(0x8B, 0x8E) // mov ecx, [rsi+at]
+	h.a.u32(at)
+	h.a.emit(0x3B, 0x8E) // cmp ecx, [rsi+shape]
+	h.a.u32(shape)
+	return h.a.jLongCond(0x85)
+}
+
+// birthChecks is the branch sites taken when the cache at c does not hold this birth (Birth). It
+// leaves the prototype's ref in RAX.
+func (h *HotAsm) birthChecks(f int, c uint32) []int {
 	var slow []int
 	epoch := func() {
 		h.a.emit(0x8B, 0x8E) // mov ecx, [rsi+mirror]
@@ -65,52 +141,6 @@ func (h *HotAsm) Birth(d, f, cap int, c uint32) []int {
 		h.a.u32(mem.HdrObjectProto)
 		cacheCmp(c + value.BirthProtoOff)
 	}
-	size := uint32(hotEntries + cap*value.PropEntrySize)
-	again := len(h.a.buf)
-	h.a.emit(0x48, 0x8B, 0x86) // mov rax, [rsi+HdrHeapNext]
-	h.a.u32(mem.HdrHeapNext)
-	h.a.emit(0x48, 0x8D, 0x88) // lea rcx, [rax+size]
-	h.a.u32(size)
-	h.a.emit(0x48, 0x3B, 0x8E) // cmp rcx, [rsi+HdrHeapLimit]
-	h.a.u32(mem.HdrHeapLimit)
-	fits := h.a.jLongCond(0x86) // jbe
-	h.a.emit(0xFF, 0x96)        // call [rsi+HdrLabCall]: labRefill, which keeps every register
-	h.a.u32(mem.HdrLabCall)
-	moved := h.a.jLongCond(0x84)
-	h.a.patchRel32At(moved, again)
-	slow = append(slow, h.Jump())
-	h.a.patchRel32At(fits, len(h.a.buf))
-	h.a.emit(0x48, 0x89, 0x8E) // mov [rsi+HdrHeapNext], rcx
-	h.a.u32(mem.HdrHeapNext)
-	h.a.emit(0x48, 0xB9) // mov rcx, header
-	h.a.u64(uint64(value.TagObject) | uint64(size)<<32)
-	h.a.emit(0x48, 0x89, 0x0C, 0x06) // mov [rsi+rax], rcx
-	zero := func(at uint32) {
-		h.a.emit(0x48, 0xC7, 0x84, 0x06) // mov qword [rsi+rax+at], 0
-		h.a.u32(at)
-		h.a.u32(0)
-	}
-	for at := uint32(mem.CellHeaderSize); at < hotEntries; at += 8 {
-		zero(at)
-	}
-	for i := range cap {
-		zero(uint32(hotEntries + i*value.PropEntrySize + value.PropNameOff))
-	}
-	field := func(from, to uint32) {
-		h.a.emit(0x8B, 0x8E) // mov ecx, [rsi+from]
-		h.a.u32(from)
-		h.a.emit(0x89, 0x8C, 0x06) // mov [rsi+rax+to], ecx
-		h.a.u32(to)
-	}
-	field(c+value.BirthProtoOff, mem.CellHeaderSize+value.ObjProtoOff)
-	if f >= 0 {
-		field(c+value.BirthRootOff, mem.CellHeaderSize+value.ObjShapeOff)
-	}
-	h.movqFromRax(HotScratch)
-	h.a.emit(0xB8) // mov eax, KindObject
-	h.a.u32(value.KindObject)
-	h.movqFromRax(d)
-	h.sse(0x66, 0x6C, d, HotScratch) // punpcklqdq d, the ref
 	return slow
 }
 

@@ -401,6 +401,7 @@ func printTier2(s jsruntime.Tier2Stats) {
 		s.Recording, s.Queued, s.Installed, s.Declined, s.Panics, s.Reverted, s.Reoptimized, s.Entries, s.OSR)
 	fmt.Fprintf(os.Stderr, "warp: tier 2: %d inlined sites; %d deopts out of inlined bodies (%d past the stack limit), %d bails\n",
 		s.Inlined, s.FrameExits, s.Overflows, s.Bails)
+	fmt.Fprintf(os.Stderr, "warp: tier 2: %d birth exits, %d births with no object, %d objects made by deopts\n", s.Births, s.Virtual, s.Materialized)
 	printHistogram("calls not built in", s.Refused)
 	printHistogram("declines", s.Declines)
 	printHistogram("reverts", s.Reverts)

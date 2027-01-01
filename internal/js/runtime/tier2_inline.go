@@ -111,7 +111,7 @@ func (vm *VM) tier2Deopt(frame mem.Ref, idx, id int) (mem.Ref, int, int, int, er
 		// judge a body by (tier2Tick).
 		t.returns[idx]--
 		t.returns[d.Frames[len(d.Frames)-1].Fn]--
-	} else {
+	} else if len(d.Frames) > 0 {
 		t.stats.FrameExits++
 	}
 	total := 0
@@ -137,8 +137,8 @@ func (vm *VM) tier2Deopt(frame mem.Ref, idx, id int) (mem.Ref, int, int, int, er
 		fn    value.Value
 	}
 	var binds []sloppy
+	frames := append(make([]mem.Ref, 0, 1+len(d.Frames)), frame)
 	for _, df := range d.Frames {
-		f := vm.nat.Fns[df.Fn]
 		ref, err := vm.mem.PushFrameNoZero(uint32(df.Slots))
 		if err != nil {
 			return undo(vm.throwStackOverflow(err))
@@ -152,6 +152,15 @@ func (vm *VM) tier2Deopt(frame mem.Ref, idx, id int) (mem.Ref, int, int, int, er
 			}
 			clear(win[r*mem.SlotSize : (r+1)*mem.SlotSize])
 		}
+		frames = append(frames, ref)
+	}
+	// With every frame's slots whole: the objects the code never made, which a frame's this or
+	// funcObj may be.
+	if err := vm.materialize(d, idx, frames); err != nil {
+		return undo(err)
+	}
+	for k, df := range d.Frames {
+		f, ref := vm.nat.Fns[df.Fn], frames[k+1]
 		from, at := caller, mem.Ref(df.Base)
 		if df.Meta {
 			from, at = ref, mem.Ref(f.NumRegs)+1

@@ -42,7 +42,7 @@ type tier2State struct{}
 type Tier2Stats struct {
 	Recording, Queued, Installed, Declined, Entries, OSR, Panics, Reverted, Reoptimized uint64
 	Inlined, FrameExits, Overflows, Bails                                               uint64
-	Births                                                                              uint64
+	Births, Virtual, Materialized                                                       uint64
 	Declines, Reverts, Deopts, Refused                                                  map[string]uint64
 }
 

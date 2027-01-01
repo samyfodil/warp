@@ -72,8 +72,9 @@ func (fr *frame) isBuiltin(v *Value, holder, name string) bool {
 }
 
 // constName is the string of name const k, "" for another constant.
-func (fr *frame) constName(k uint16) string {
-	art := fr.fn.Art
+func (fr *frame) constName(k uint16) string { return constName(fr.fn.Art, k) }
+
+func constName(art *bytecode.Artifact, k uint16) string {
 	if int(k) >= len(art.Constants) || !art.Constants[k].IsStringConst() {
 		return ""
 	}

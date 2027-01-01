@@ -14,6 +14,9 @@ import (
 // on constants), value numbering over the dominator tree (a value checked once stays checked),
 // load forwarding within a block, and dead code removal.
 func Optimize(f *Func) error {
+	if f.escapes {
+		escape(f)
+	}
 	selectReps(f)
 	fold(f)
 	gvn(f)
@@ -774,7 +777,7 @@ type gvnKey struct {
 func gvnable(v *Value) bool {
 	switch v.Op {
 	case OpPhi, OpLoadReg, OpParam, OpLoadField, OpLoadProto, OpLoadSlot, OpLoadHolder, OpCheckToken, OpCopy, OpLoadBox,
-		OpProvenCallee, OpBoundThis, OpBoundArg, OpLoadAccessor, OpReload,
+		OpProvenCallee, OpBoundThis, OpBoundArg, OpLoadAccessor, OpReload, OpVirtualObject,
 		OpLoadGlobal, OpLoadLength, OpLoadElem:
 		return false
 	case OpCheckI32, OpCheckF64, OpF64CheckI32, OpCheckBool, OpCheckInit:

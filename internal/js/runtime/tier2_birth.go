@@ -104,9 +104,9 @@ func (vm *VM) markBirthSpill() {
 	}
 }
 
-// birth fills birth b's site cache from what is there now and returns the object, 0 for none: the
-// code then deoptimizes, and the baseline code births it. m is the running module, spill the spill
-// cell's slots.
+// birth fills birth b's site cache from what is there now and returns the object (a virtual
+// birth's: its prototype), 0 for none: the code then deoptimizes, and the baseline code births it. m
+// is the running module, spill the spill cell's slots.
 func (vm *VM) birth(b *baseline.Birth, m *module, spill mem.Ref) uint32 {
 	cache := mem.Ref(b.Cache)
 	read := func(off int) uint32 { return vm.mem.ReadUint32(cache + mem.Ref(off)) }
@@ -168,9 +168,17 @@ func (vm *VM) birth(b *baseline.Birth, m *module, spill mem.Ref) uint32 {
 		}
 		write(value.BirthShapesOff+4*i, shapes[i])
 	}
-	obj, err := vm.mem.Alloc(value.TagObject, value.PlainBodySize(b.Cap))
-	if err != nil {
-		return 0
+	obj := proto
+	if !b.Virtual {
+		cell, err := vm.mem.Alloc(value.TagObject, value.PlainBodySize(b.Cap))
+		if err != nil {
+			return 0
+		}
+		vm.mem.WriteU32(cell, value.ObjProtoOff, proto)
+		if b.Ctor {
+			vm.mem.WriteU32(cell, value.ObjShapeOff, root)
+		}
+		obj = uint32(cell)
 	}
 	write(value.BirthFnOff, fn)
 	write(value.BirthProtoOff, proto)
@@ -178,12 +186,70 @@ func (vm *VM) birth(b *baseline.Birth, m *module, spill mem.Ref) uint32 {
 	write(value.BirthEntryOff, entry)
 	write(value.BirthExtOff, ext)
 	write(value.BirthEpochOff, vm.chainEpoch)
-	vm.mem.WriteU32(obj, value.ObjProtoOff, proto)
-	if b.Ctor {
-		vm.mem.WriteU32(obj, value.ObjShapeOff, root)
-	}
-	return uint32(obj)
+	return obj
 }
+
+// materialize makes the objects of deoptimization d, which the tier-2 code of flat function idx
+// never made, from the values it left in the spill cell, and writes each into the slots of frames
+// that hold it: frames[0] the function's own, then those d pushed, as many as there are. Each
+// object is in its slots, rooted, before anything else is allocated.
+func (vm *VM) materialize(d *baseline.Deopt, idx int, frames []mem.Ref) error {
+	if len(d.Objects) == 0 {
+		return nil
+	}
+	t := vm.t2
+	m := vm.modules[vm.fnMid[idx]]
+	spill := t.birthSpill + mem.CellHeaderSize
+	t.spilled = d.Spill
+	saved := vm.nat.PushHandoffExit(uint32(frames[0]), idx, d.PC)
+	defer func() {
+		t.spilled = 0
+		vm.nat.PopExit(saved)
+	}()
+	constant := func(k int) value.Value {
+		return value.FromPair(vm.mem.ReadSlot(mem.Ref(m.constsRef) + mem.CellHeaderSize + mem.Ref(k)*mem.SlotSize))
+	}
+	spilled := func(n int) value.Value {
+		return value.FromPair(vm.mem.ReadSlot(spill + mem.Ref(n)*mem.SlotSize))
+	}
+	for _, o := range d.Objects {
+		vm.collectAtExit()
+		proto := uint32(spilled(o.Proto).Payload)
+		cell, err := vm.mem.Alloc(value.TagObject, value.PlainBodySize(o.Cap))
+		if err != nil {
+			return err
+		}
+		vm.mem.WriteU32(cell, value.ObjProtoOff, proto)
+		if o.Ctor {
+			vm.mem.WriteU32(cell, value.ObjShapeOff, vm.shapeRootFor(proto, o.Cap))
+		}
+		for _, s := range o.Into {
+			if s.Frame < len(frames) {
+				vm.mem.WriteSlot(frames[s.Frame]+regBase+mem.Ref(s.Slot)*mem.SlotSize, value.NewObject(uint32(cell)).Pair())
+			}
+		}
+		t.stats.Materialized++
+		for _, f := range o.Fields {
+			v := f.Value
+			switch {
+			case f.Spill > 0:
+				v = spilled(f.Spill)
+			case f.Pool >= 0:
+				v = constant(f.Pool)
+			}
+			if err := vm.defineOwnProp(uint32(cell), constant(int(f.Key)).Ref(), v, value.DefaultDataAttrs); err != nil {
+				return err
+			}
+		}
+		if tier2Materialized != nil {
+			tier2Materialized(vm, uint32(cell))
+		}
+	}
+	return nil
+}
+
+// tier2Materialized, set by a test, sees each object a deoptimization made, whole.
+var tier2Materialized func(*VM, uint32)
 
 // absentOnChain reports whether no object on the prototype chain from proto has any of keys, or
 // answers a lookup other than from its entries (chainFill's rule, and an array's or a String's

@@ -88,6 +88,9 @@ type store struct {
 	// frame is 0 for the function's own frame, k for the k-th inlined frame a deoptimization pushes
 	// (baseline.Deopt), whose slot r is.
 	frame uint8
+	// spill is the slot of the spill cell a virtual object's value goes to instead (virtuals), 0 for
+	// a frame's store.
+	spill int
 }
 
 // A blockCode is a block's code: its entry registers, once fixed, and the branch sites to it.
@@ -240,7 +243,7 @@ func inVec(v *tier2.Value) bool {
 	return v.Rep == tier2.RepTagged && (v.Op == tier2.OpPhi && v.In != nil || v.Op == tier2.OpLoadBox || v.Op == tier2.OpCheckInit || v.Op == tier2.OpLoadField || v.Op == tier2.OpLoadProto ||
 		v.Op == tier2.OpLoadSlot || v.Op == tier2.OpLoadGlobal || v.Op == tier2.OpLoadElem || v.Op == tier2.OpLoadAccessor ||
 		v.Op == tier2.OpCheckBound || v.Op == tier2.OpBoundThis || v.Op == tier2.OpBoundArg || v.Op == tier2.OpNewObject ||
-		v.Op == tier2.OpNewInstance || v.Op == tier2.OpReload)
+		v.Op == tier2.OpNewInstance || v.Op == tier2.OpCheckBirth || v.Op == tier2.OpReload)
 }
 
 func isGP(v *tier2.Value) bool {
@@ -286,10 +289,20 @@ func unsupportedValue(b *tier2.Block, v *tier2.Value) string {
 		tier2.OpIsNullish, tier2.OpReload:
 	case tier2.OpLoadGlobal, tier2.OpAbsF64, tier2.OpFloorF64, tier2.OpCeilF64,
 		tier2.OpTruncF64, tier2.OpRoundF64, tier2.OpSqrtF64, tier2.OpPowHalfF64, tier2.OpMinF64, tier2.OpMaxF64,
-		tier2.OpImulI32, tier2.OpNewObject:
+		tier2.OpImulI32, tier2.OpNewObject, tier2.OpVirtualObject:
 	case tier2.OpNewInstance:
 		if a := root(v.Args[0]); v.State == nil || !inSlot(a) && !inVec(a) {
 			return "a construct of " + a.Op.String()
+		}
+	case tier2.OpCheckBirth:
+		if len(v.Args) > 0 {
+			if a := root(v.Args[0]); v.State == nil || !inSlot(a) && !inVec(a) {
+				return "a construct of " + a.Op.String()
+			}
+		}
+	case tier2.OpCheckBirthShape:
+		if root(v.Args[0]).Op != tier2.OpCheckBirth || v.AuxV.Payload >= 1<<31 {
+			return "a virtual shape check of " + root(v.Args[0]).Op.String() + " (or a shape past reach)"
 		}
 	case tier2.OpAppendProp:
 		if a := root(v.Args[0]); a.Op != tier2.OpNewObject && a.Op != tier2.OpNewInstance || int(tier2.PropKey(v.Aux)) > maxConst {
@@ -570,9 +583,16 @@ func content(v *tier2.Value) *tier2.Value {
 	return v
 }
 
-// useOf calls use for a, read, and for the number a box reads.
+// useOf calls use for a, read, and for the number a box reads; a virtual object is read as what it
+// is made of.
 func useOf(a *tier2.Value, use func(*tier2.Value)) {
 	a = root(a)
+	if a.Op == tier2.OpVirtualObject {
+		for _, x := range a.Args {
+			useOf(x, use)
+		}
+		return
+	}
 	use(a)
 	if isBox(a) {
 		use(root(a.Args[0]))
@@ -580,9 +600,9 @@ func useOf(a *tier2.Value, use func(*tier2.Value)) {
 }
 
 // uses calls use for each value v reads: its arguments and its frame state's registers. A box reads
-// nothing where it is: its number is read where the box is.
+// nothing where it is: its number is read where the box is. So for a virtual object.
 func uses(v *tier2.Value, use func(*tier2.Value)) {
-	if isBox(v) {
+	if isBox(v) || v.Op == tier2.OpVirtualObject {
 		return
 	}
 	for _, a := range v.Args {
@@ -938,7 +958,7 @@ func (e *emitter) run() error {
 				return true
 			}
 			count(s.origin, 1, true)
-			if s.state != nil && s.state.Outer != nil {
+			if s.state != nil && (s.state.Outer != nil || spills(s.stores)) {
 				if s.poll {
 					// The callee's baseline code finishes the loop; the function's own next check
 					// yields, and moves it back onto this code.
@@ -1259,7 +1279,7 @@ func (e *emitter) stores(s *tier2.FrameState) []store {
 			continue
 		}
 		src := content(x)
-		if e.mem[r] == src {
+		if e.mem[r] == src || src.Op == tier2.OpVirtualObject {
 			continue
 		}
 		if st, ok := e.storeOf(uint16(r), src); ok {
@@ -1268,7 +1288,7 @@ func (e *emitter) stores(s *tier2.FrameState) []store {
 	}
 	for k, f := range frameChain(s) {
 		for r, x := range f.Regs {
-			if x == nil {
+			if x == nil || x.Op == tier2.OpVirtualObject {
 				continue
 			}
 			if st, ok := e.storeOf(uint16(r), content(x)); ok {
@@ -1279,11 +1299,21 @@ func (e *emitter) stores(s *tier2.FrameState) []store {
 		if f.Meta {
 			// The frame's this and function object, past its registers and call record.
 			for j, x := range [2]*tier2.Value{f.This, f.Callee} {
+				if x.Op == tier2.OpVirtualObject {
+					continue
+				}
 				if st, ok := e.storeOf(f.Fn.Proto.NumRegs+1+uint16(j), content(x)); ok {
 					st.frame = uint8(k + 1)
 					out = append(out, st)
 				}
 			}
+		}
+	}
+	_, vals := e.virtuals(s)
+	for i, x := range vals {
+		if st, ok := e.storeOf(0, x); ok {
+			st.spill = i + 1
+			out = append(out, st)
 		}
 	}
 	return out
@@ -1338,11 +1368,11 @@ const fromScratch = -2
 
 // writeBack emits stores: the slot copies in an order that reads each slot before it is
 // overwritten, a cycle broken through the scratch FP register, then the rest. Stores into inlined
-// frames are deoptExit's.
+// frames and the spill cell are deoptExit's.
 func (e *emitter) writeBack(sts []store) {
-	inlined := func(st store) bool { return st.frame != 0 }
-	if slices.ContainsFunc(sts, inlined) {
-		sts = slices.DeleteFunc(slices.Clone(sts), inlined)
+	elsewhere := func(st store) bool { return st.frame != 0 || st.spill != 0 }
+	if slices.ContainsFunc(sts, elsewhere) {
+		sts = slices.DeleteFunc(slices.Clone(sts), elsewhere)
 	}
 	var pending []store
 	for _, st := range sts {
@@ -1851,7 +1881,12 @@ func (e *emitter) block(b *tier2.Block, i int) {
 	case tier2.BlockReturn:
 		e.ret(root(b.Control))
 	case tier2.BlockDeopt:
-		e.writeBack(e.stores(b.State))
+		st := e.stores(b.State)
+		if spills(st) {
+			e.stubs = append(e.stubs, stub{sites: []int{e.h.Jump()}, stores: st, pc: b.State.PC, origin: -1, state: b.State})
+			return
+		}
+		e.writeBack(st)
 		if !e.toBaseline(b.State.PC) {
 			e.fail("a deopt out of reach")
 		}
@@ -1920,7 +1955,7 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		st = e.stores(v.State)
 		// A poll is no guard: it does not deoptimize, and Go's preemption already makes it fire.
 		// Stress takes a birth's slow path instead (birth).
-		if e.stressAt != 0 && v.Op != tier2.OpPoll && v.Op != tier2.OpNewObject && v.Op != tier2.OpNewInstance {
+		if e.stressAt != 0 && v.Op != tier2.OpPoll && v.Op != tier2.OpNewObject && v.Op != tier2.OpNewInstance && v.Op != tier2.OpCheckBirth {
 			// Ahead of the guard's code: its stub's write-back, without the guard's undo.
 			e.stubs = append(e.stubs, stub{sites: []int{e.h.Stress(e.stressAt, e.stressEvery)}, stores: st, pc: v.State.PC,
 				origin: v.Origin(), state: v.State})
@@ -1958,8 +1993,13 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 		}
 		e.release(i, j, v)
 		e.h.KindIn(e.def(v), uint16(q), mask)
-	case tier2.OpNewObject, tier2.OpNewInstance:
+	case tier2.OpNewObject, tier2.OpNewInstance, tier2.OpCheckBirth:
 		e.birth(i, j, v, st)
+	case tier2.OpCheckBirthShape:
+		site, at := uint32(v.Aux>>8), uint32(v.Aux&0xFF)
+		deopt([]int{e.h.CheckBirthShape(uint32(v.AuxV.Payload), e.birthCache+site*value.BirthSize+value.BirthShapesOff+4*at)})
+	case tier2.OpVirtualObject:
+		// Made by a deoptimization (virtuals).
 	case tier2.OpAppendProp:
 		e.appendProp(v)
 	case tier2.OpCheckCallee:

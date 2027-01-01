@@ -41,6 +41,9 @@ type Options struct {
 	// Frames builds safe points (framable) into inlined bodies, for a back end that pushes the inlined
 	// frames around them.
 	Frames bool
+	// Escape has Optimize make no object of a birth nothing else sees (escape), for a back end whose
+	// deoptimizations make them.
+	Escape bool
 }
 
 // DefaultOptions are the budgets docs/74 §4 sets.
@@ -117,7 +120,7 @@ func Build(fn *Fn, fb Feedback, opt Options) (*Func, error) {
 	if why := declineFn(fn, opt.MaxInstrs); why != "" {
 		return nil, &Declined{fn.Proto.Name, why}
 	}
-	b := &builder{f: &Func{Fn: fn}, fb: fb, opt: opt}
+	b := &builder{f: &Func{Fn: fn, escapes: opt.Escape}, fb: fb, opt: opt}
 	if opt.MaxTime > 0 {
 		b.deadline = time.Now().Add(opt.MaxTime)
 	}

@@ -38,15 +38,15 @@ func birthCellsReach(req *baseline.Tier2Request) bool {
 		uint64(req.Spill)+baseline.BirthSpillSlots*mem.SlotSize <= 1<<31
 }
 
-// birth emits v, an OpNewObject or OpNewInstance, st its state's write-back.
+// birth emits v, an OpNewObject, OpNewInstance or OpCheckBirth, st its state's write-back.
 func (e *emitter) birth(i, j int, v *tier2.Value, st []store) {
 	if e.birthCache == 0 {
 		e.fail("a birth with no cache")
 		return
 	}
 	site := &e.f.Births[v.Aux]
-	f := -1
-	if v.Op == tier2.OpNewInstance {
+	f, virtual := -1, v.Op == tier2.OpCheckBirth
+	if len(v.Args) > 0 {
 		x, ok := e.vecOf(v.Args[0])
 		if !ok {
 			return
@@ -74,20 +74,26 @@ func (e *emitter) birth(i, j int, v *tier2.Value, st []store) {
 	if e.stressAt != 0 {
 		sites = append(sites, e.h.Stress(e.stressAt, e.stressEvery))
 	}
-	sites = append(sites, e.h.Birth(d, f, site.Cap, cache)...)
+	if virtual {
+		sites = append(sites, e.h.CheckBirth(d, f, cache)...)
+	} else {
+		sites = append(sites, e.h.Birth(d, f, site.Cap, cache)...)
+	}
 	b := &birthStub{index: len(e.births), d: d, f: f, live: live, done: e.h.Len(),
 		deopt: stub{stores: st, pc: v.State.PC, origin: v.Origin(), state: v.State}}
 	spill := 1 + len(live)
 	if f >= 0 {
 		spill++
 	}
-	meta := baseline.Birth{PC: int32(v.State.Root().PC), Cache: cache, Ctor: f >= 0, Cap: site.Cap, Spill: spill}
+	meta := baseline.Birth{PC: int32(v.State.Root().PC), Cache: cache, Ctor: f >= 0, Cap: site.Cap, Spill: spill, Virtual: virtual}
 	for _, a := range site.Appends {
 		meta.Appends = append(meta.Appends, baseline.BirthAppend{Parent: a.Parent, Key: a.Const, Set: a.Set})
 	}
 	e.births = append(e.births, meta)
 	e.stubs = append(e.stubs, stub{sites: sites, birth: b})
-	inlineBirths.Add(1)
+	if !virtual {
+		inlineBirths.Add(1)
+	}
 }
 
 // birthSlow emits b: the registers into the spill cell, the exit to Go, and, where Go resumes it, the
