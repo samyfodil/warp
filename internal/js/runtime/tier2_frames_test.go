@@ -7,9 +7,11 @@ import (
 	"regexp"
 	goruntime "runtime"
 	"testing"
+	"time"
 
 	"github.com/samyfodil/warp/internal/hot"
 	"github.com/samyfodil/warp/internal/mem"
+	"github.com/samyfodil/warp/internal/value"
 )
 
 // hotFrameCases are TestHotTierFrames' programs: the callee built into run's loop has a safe point or
@@ -68,6 +70,11 @@ var hotFrameCases = []struct {
 		function mid(o, i){ const keep = { i, s: "k" + i }, d = i * 1.5, r = pick[i % 3](i); return keep.s + keep.i + d + r + o.x }
 		function run(m, o, n){ let s = ""; for (let i = 0; i < n; i++) s = m(o, i) + ";" + s.slice(0, 200); return s }
 		const o = { x: "x" }; run(mid, o, 20); run(mid, o, 20); return run(mid, o, 400) })()`},
+	{name: "overwritten", src: `(function(){ const pick = [x => x, x => x, x => x];
+		const os = []; for (let i = 0; i < 64; i++) os.push(i % 3 === 0 ? { v: i, next: { v: -i } } : i % 3 === 1 ? { a: 0, v: i, next: { v: -i } } : { b: 0, c: 1, v: i, next: { v: -i } });
+		function mid(i){ let x = os[i % 64]; const y = x; x = x.next; const r = pick[i % 3](i); return y.v * 1000 + x.v + r }
+		function run(m, n){ let s = 0; for (let i = 0; i < n; i++) s += m(i); return s }
+		run(mid, 20); run(mid, 20); return run(mid, 400) })()`},
 	{name: "deoptAfter", src: `(function(){ const pick = [x => x, x => x, x => x === 350 ? "7" : x];
 		function mid(i){ const a = i + 1, r = pick[i % 3](i); return r * 2 + a }
 		function run(m, n){ let s = 0; for (let i = 0; i < n; i++) s += m(i); return s }
@@ -204,5 +211,52 @@ func TestHotTierFrames(t *testing.T) {
 				t.Errorf("tier 2 under gc stress %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+// An interrupt in an async function a template on pushed frames called leaves every async call
+// between it and the entry, the one the tier-2 function runs in too: its caller's handler stack is
+// back.
+func TestHotTierFramesAsyncInterrupt(t *testing.T) {
+	defer noSplices()()
+	defer SetTier2ForTest("b", 2)()
+	defer SetTier2HotForTest(100)()
+	before := hot.FramedForTest()
+	v := drainVM(t, `var log = [];
+async function s0(x){ if (x === 350) { for (;;) {} } return x }
+async function s1(x){ if (x === 350) { for (;;) {} } return x }
+async function s2(x){ if (x === 350) { for (;;) {} } return x }
+const pick = [s0, s1, s2];
+function mid(i){ const y = i * 2; const p = pick[i % 3](i); return y }
+function run(m, n){`+hotFramePad+` let s = 0; for (let i = 0; i < n; i++) s += m(i); return s }
+run(mid, 20); run(mid, 20);
+async function outer(){ try { return run(mid, 400) } finally { log.push("bad") } }
+globalThis.go = function () { try { return outer() } catch (e) { log.push("caller") } };`, true, false)
+	g, err := v.getMember(v.GlobalThis().Ref(), "go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.EvalScript(`(function () { try { throw 1; } catch (e) {} })()`); err != nil {
+		t.Fatal(err)
+	}
+	sp, hs, hsp := v.mem.ReadUint64(mem.HdrStackSP), v.handlerStack(), v.mem.ReadUint64(mem.HdrHandlerSP)
+	v.EnableInterrupt()
+	time.AfterFunc(300*time.Millisecond, v.Interrupt)
+	if _, err := v.Call(g, value.Undefined, nil); err == nil {
+		t.Fatal("the call was not interrupted")
+	}
+	if hot.FramedForTest() == before {
+		t.Fatal("no template on pushed frames")
+	}
+	if got := v.mem.ReadUint64(mem.HdrStackSP); got != sp || v.mem.ReadUint8(mem.HdrHostCall) != 0 {
+		t.Errorf("stack pointer %d (was %d), host-call mark %d", got, sp, v.mem.ReadUint8(mem.HdrHostCall))
+	}
+	if v.handlerStack() != hs || v.mem.ReadUint64(mem.HdrHandlerSP) != hsp {
+		t.Errorf("handler stack %#x %#x (was %#x %#x)", v.handlerStack(), v.mem.ReadUint64(mem.HdrHandlerSP), hs, hsp)
+	}
+	v.ClearInterrupt()
+	got, err := v.EvalScript(`(function () { try { throw new Error("after"); } catch (e) { return e.message + " " + log.length; } })()`)
+	if err != nil || v.ToString(got) != "after 0" {
+		t.Errorf("after the interrupt: %v (%v)", v.ToString(got), err)
 	}
 }

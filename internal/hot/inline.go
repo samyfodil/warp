@@ -7,6 +7,7 @@ import (
 
 	"github.com/samyfodil/warp/internal/baseline"
 	"github.com/samyfodil/warp/internal/bytecode"
+	"github.com/samyfodil/warp/internal/liveness"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/tier2"
 	"github.com/samyfodil/warp/internal/value"
@@ -306,10 +307,22 @@ func (e *emitter) keep(b *tier2.Block, v *tier2.Value, chain []*tier2.FrameState
 		uses(x, use)
 	}
 	blockUses(b, use)
+	// A register the instruction writes no longer holds what it held before.
+	last := len(chain) - 1
+	written := make([]bool, len(chain[last].Regs))
+	fn := chain[last].Fn
+	op, ra, rb, rc := fn.Instr(int(v.Aux))
+	if !liveness.Effects(fn.Art, fn.Proto, int(v.Aux), op, ra, rb, rc, func(uint16) {}, func(r uint16) {
+		if int(r) < len(written) {
+			written[r] = true
+		}
+	}) {
+		return nil, false
+	}
 	at := func(u *tier2.Value) (int, uint16, bool) {
 		for k, f := range chain {
 			for r, x := range f.Regs {
-				if x != nil && content(x) == u {
+				if x != nil && content(x) == u && !(k == last && written[r]) {
 					return k, uint16(r), true
 				}
 			}

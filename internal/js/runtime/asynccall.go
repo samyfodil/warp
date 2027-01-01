@@ -200,12 +200,14 @@ func (vm *VM) abandonAsync(termFrame, frame mem.Ref, fnIdx int) {
 			return
 		}
 		caller := vm.mem.ReadUint64(acct + jitcore.AsyncCallCaller)
+		site := int(uint32(vm.mem.ReadUint64(acct + jitcore.AsyncCallSite)))
 		if vm.genCall(acct) {
 			vm.leaveGenCall(acct, value.GenCompleted)
 		} else {
 			vm.leaveAsyncCall(h, hi, acct)
 		}
-		frame, fnIdx = mem.Ref(uint32(caller)), int(uint32(caller>>32))
+		frame = mem.Ref(uint32(caller))
+		fnIdx, _ = vm.inlineRecord(int(uint32(caller>>32)), site)
 	}
 }
 
