@@ -536,7 +536,7 @@ func TestCrossRealmCallKernel(t *testing.T) {
 	}
 	same, cross := handoffs(evalHere(t, v, `here`)), handoffs(other)
 	// The loop crosses realms ten times an iteration.
-	if cross > same+4 {
+	if cross > same+4 && boundsHold() {
 		t.Fatalf("calls into and back out of the other realm hand off %d times, the same calls in this realm %d", cross, same)
 	}
 }

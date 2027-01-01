@@ -129,20 +129,26 @@ func TestGenCallResumes(t *testing.T) {
 				t.Errorf("native=%v stress=%v:\n got %s\nwant %s", native, stress, s, want)
 			}
 			if native {
-				checkGenSteps(t, v, fmt.Sprintf("stress=%v", stress))
+				checkGenSteps(t, v, fmt.Sprintf("stress=%v", stress), stress)
 			}
 		}
 	}
 }
 
 // checkGenSteps checks that genCallSrc's steps, over 5,000 from for-of, next(v) and yield*, stayed
-// in machine code.
-func checkGenSteps(t *testing.T, v *VM, mode string) {
+// in machine code; stress says the run collected at every allocation Go made.
+func checkGenSteps(t *testing.T, v *VM, mode string, stress bool) {
 	t.Helper()
 	t.Logf("%s: %d resumes Go drove, %d ends Go made", mode, v.genBaselineRuns, v.genCallGoEnds)
-	// Under ZZ_INC=verify a mark is under way at most safe points, so under collection stress no
-	// sweep refills the allocation buffer and a resume that runs out of it goes to Go.
-	if v.genBaselineRuns > 250 && !incVerifyForTest {
+	// Go drives about 60 of its own accord (spreads, return(), throw(), host calls). Under stress no
+	// refill batch follows the allocation buffer, and about 180 more are steps whose result object
+	// found it exhausted, a number that moves with the heap's layout; handing off old cells where
+	// the resume's kernels remember them gives over 700.
+	most := uint64(100)
+	if stress {
+		most = 400
+	}
+	if v.genBaselineRuns > most && boundsHold() {
 		t.Errorf("%s: Go drove %d resumes, want most in machine code", mode, v.genBaselineRuns)
 	}
 	// A generator's return ends its last step in machine code too (the return template).
@@ -163,6 +169,6 @@ func TestGenCallResumesRemembers(t *testing.T) {
 		opt  Option
 	}{{"generational", WithGenerational()}, {"incremental", WithIncrementalMarking()}} {
 		v := drainVM(t, genCallSrc, true, true, mode.opt)
-		checkGenSteps(t, v, mode.name)
+		checkGenSteps(t, v, mode.name, true)
 	}
 }

@@ -2427,12 +2427,12 @@ func (e *emitter) value(b *tier2.Block, i, j int, v *tier2.Value, next *tier2.Bl
 // the registers live at the jump (its Poll's frame state) hold known values there, and baseline code
 // may have changed what the IR takes for a constant (a catch block, which runs on baseline code,
 // assigning a variable the IR never sees assigned). So the entry checks that every register the IR
-// holds a constant in still holds it, makes the slots hold what the header's code expects of them
-// (copies from the live registers' slots), loads the header's entry registers, and checks every
-// number it relies on to have its representation (baseline code may have left a double where tier 2
-// holds an int32), and the shapes of the checks hoisted out of the loop (Block.Rechecks), which
-// baseline code may have changed: a check that fails goes back to the baseline code of the jump. A header that
-// expects a value the jump's live registers do not hold has no entry.
+// holds a constant in still holds it, loads the header's entry registers, and checks every number it
+// relies on to have its representation (baseline code may have left a double where tier 2 holds an
+// int32), and the shapes of the checks hoisted out of the loop (Block.Rechecks), which baseline code
+// may have changed: a check that fails goes back to the baseline code of the jump. Then it makes the
+// slots hold what the header's code expects of them (copies from the live registers' slots). A
+// header that expects a value the jump's live registers do not hold has no entry.
 func (e *emitter) osrEntries() {
 	for _, p := range e.polls {
 		hi := e.pos[p.header.ID]
@@ -2512,7 +2512,7 @@ func (e *emitter) osrEntries() {
 				copies = append(copies, store{r: uint16(q), reg: -1, from: src, pool: -1})
 			}
 			if inReg(v) {
-				checks = append(checks, check{v: v, slot: q, reg: -1})
+				checks = append(checks, check{v: v, slot: src, reg: -1})
 			}
 		}
 		for j, v := range bc.vals {
@@ -2571,7 +2571,6 @@ func (e *emitter) osrEntries() {
 		for _, s := range shapes {
 			failed(append(e.h.CheckPlain(gpScratch, s.slot), e.h.CheckShape(gpScratch, s.at)), []int32{s.pc})
 		}
-		e.writeBack(copies)
 		for _, c := range checks {
 			r := c.reg
 			if c.again {
@@ -2611,6 +2610,10 @@ func (e *emitter) osrEntries() {
 				failed([]int{e.h.CheckBool(r, uint16(c.slot))}, makers(c.v))
 			}
 		}
+		// Last: the checks read the slots as the jump left them, and a failing one goes back to
+		// baseline code with them so. A copy may overwrite a slot a check reads, that of a register
+		// live at the jump which the header expects to hold another value.
+		e.writeBack(copies)
 		bc.sites = append(bc.sites, e.h.Jump())
 		e.pcs = append(e.pcs, uint64(e.base+start)<<32|uint64(uint32(p.pc)))
 		if len(parks) > 0 {
