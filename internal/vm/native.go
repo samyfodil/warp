@@ -1,6 +1,9 @@
 package vm
 
 import (
+	"cmp"
+	"slices"
+
 	"github.com/samyfodil/warp/internal/load"
 	"github.com/samyfodil/warp/internal/mem"
 	"github.com/samyfodil/warp/internal/value"
@@ -72,6 +75,23 @@ type Tier2Body struct {
 	// Inlined is the code of inlined bodies, ascending, each from a PCOffs offset to the next: what
 	// the perf map names it by.
 	Inlined []InlinedPC
+	// Frames is the code of inlined bodies' templates run on pushed frames, ascending.
+	Frames []InlineFrame
+}
+
+// InlineFrame is a baseline.InlineFrame.
+type InlineFrame struct {
+	Lo, Hi, Fn, Redo, Next, Resume, PC int32
+}
+
+// InlineAt is the template run on pushed frames whose code offset off is in: past its start, up to
+// its end, where a handoff or a call in it resumes.
+func (t *Tier2Body) InlineAt(off int) (InlineFrame, bool) {
+	i, _ := slices.BinarySearchFunc(t.Frames, off, func(f InlineFrame, off int) int { return cmp.Compare(int(f.Hi), off) })
+	if i == len(t.Frames) || off <= int(t.Frames[i].Lo) {
+		return InlineFrame{}, false
+	}
+	return t.Frames[i], true
 }
 
 // InlinedPC is the code at Off of instruction PC, named Op, of flat function Fn's body inlined.

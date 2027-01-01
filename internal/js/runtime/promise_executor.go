@@ -127,10 +127,7 @@ func (vm *VM) executorCatch(e error, termFrame, frame mem.Ref, fnIdx int, hbase 
 	if sp := vm.handlerSP(); sp > hbase {
 		hFrame = mem.Ref(vm.handlerFrameAt(sp - 1))
 	}
-	recordOf := func(f mem.Ref, fi int) (mem.Ref, int, int) {
-		c, cfi, off, _ := vm.readNativeCallRecord(f, vm.nat.Fns[fi].NumRegs)
-		return c, cfi, off
-	}
+	recordOf := func(f mem.Ref, fi int) (mem.Ref, int, int) { return vm.walkCallRecord(f, vm.nat.Fns[fi].NumRegs) }
 	f, fi := frame, fnIdx
 	for f != hFrame && f != termFrame {
 		c, cfi, off := recordOf(f, fi)

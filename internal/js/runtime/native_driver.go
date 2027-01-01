@@ -249,6 +249,25 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 		default:
 			// A handoff: the bytecode tier steps the instruction its code names in the frame.
 			pc := load.HandoffPC(code)
+			if vm.t2 != nil {
+				if x, ok := vm.inlineAt(funcIdx, int(load.HandoffNext(code))); ok {
+					// One from a template run on the frames of an inlined body: the callee's own code
+					// goes on from here, redoing the instruction, which has done nothing; past its
+					// effect (a call's end Go is handed), Go ends it as the callee's and goes on past it.
+					root := funcIdx
+					funcIdx, _, _ = vm.enterInline(frame, root, int(load.HandoffNext(code)))
+					mark := vm.mem.ReadUint8(mem.HdrHostCall)
+					done := vm.goCallLeft == goCallMade || mark == mem.HostCallAsync || mark == mem.HostCallGen
+					code = code&^uint64(0xFFFFFFFF) | uint64(uint32(x.Next))
+					vm.countBail(root, int(x.PC))
+					fn = vm.nat.Fns[funcIdx]
+					if !done {
+						vm.mem.WriteUint8(mem.HdrHostCall, 0)
+						off = int(x.Redo)
+						continue
+					}
+				}
+			}
 			if vm.census != nil {
 				vm.countHandoff(frame, funcIdx, pc)
 			}
@@ -390,7 +409,12 @@ func (vm *VM) HostExit(h *load.HostHook) {
 	err := vm.goCallErr
 	vm.goCallErr = nil
 	cur := vm.mem.ReadUint64(mem.HdrCurrent)
-	vm.hostOut(h, mem.Ref(uint32(cur)), int(uint32(cur>>32)), load.HandoffPC(h.Code), err)
+	frame := mem.Ref(uint32(cur))
+	funcIdx := int(uint32(cur >> 32))
+	if vm.t2 != nil {
+		funcIdx, _, _ = vm.enterInline(frame, funcIdx, int(load.HandoffNext(h.Code)))
+	}
+	vm.hostOut(h, frame, funcIdx, load.HandoffPC(h.Code), err)
 }
 
 // What a fast variant's call did (GoCall): answered it, declined it (the variant did or a state the
@@ -592,7 +616,17 @@ func (vm *VM) GoCall(base unsafe.Pointer, code uint64, at uintptr) (unsafe.Point
 		fn = vm.nat.Fns[idx]
 	}
 	vm.hostNewTarget = value.Undefined
+	// A call from a template run on the frames of an inlined body is the callee's.
+	var root uint64
+	var inlined bool
+	if vm.t2 != nil {
+		frame := mem.Ref(uint32(*(*uint64)(unsafe.Add(base, mem.HdrCurrent))))
+		_, root, inlined = vm.enterInline(frame, idx, int(load.HandoffNext(code)))
+	}
 	base, ok := vm.goCall(base, code, ops)
+	if inlined {
+		*(*uint64)(unsafe.Add(base, mem.HdrCurrent)) = root
+	}
 	vm.goArgs, vm.hostNewTarget = vm.goArgs[:top], nt
 	if !ok && (ops&jitcore.GoCallLayouts == 0 || vm.goCallLeft == goCallMade) {
 		*(*uint8)(unsafe.Add(base, mem.HdrHostCall)) = 1
@@ -921,13 +955,17 @@ func (vm *VM) hostExit(h *load.HostHook) {
 	}
 	cur := vm.mem.ReadUint64(mem.HdrCurrent)
 	frame, funcIdx := mem.Ref(uint32(cur)), int(uint32(cur>>32))
+	code := h.Code
+	// A call from a template run on the frames of an inlined body is the callee's.
+	if vm.t2 != nil {
+		funcIdx, _, _ = vm.enterInline(frame, funcIdx, int(load.HandoffNext(code)))
+	}
 	// The driver's module is its activation's (driveNativeExits switches it only where HdrCurrent
 	// names another): a resume gives it back. A throw or a park leaves the call's for the driver.
 	drvMid, mid := vm.curMid, int(vm.fnRefMid(uint32(funcIdx)))
 	if mid != drvMid {
 		vm.useModule(mid)
 	}
-	code := h.Code
 	pc := load.HandoffPC(code)
 	if vm.census != nil {
 		vm.countHandoff(frame, funcIdx, pc)
@@ -982,10 +1020,7 @@ func (vm *VM) nativeCatch(e error, termFrame, frame mem.Ref, funcIdx int, hbase 
 		e, pc = rerr, vm.nativePCAt(cfi, landing)
 	}
 	rf, rfi, resume, handled, herr := vm.loweredLocalCatch(e, segTerm, frame, funcIdx, segBase, pc,
-		func(f mem.Ref, fi int) (mem.Ref, int, int) {
-			caller, callerFn, callerOff, _ := vm.readNativeCallRecord(f, vm.nat.Fns[fi].NumRegs)
-			return caller, callerFn, callerOff
-		})
+		func(f mem.Ref, fi int) (mem.Ref, int, int) { return vm.walkCallRecord(f, vm.nat.Fns[fi].NumRegs) })
 	if !handled {
 		if acct != 0 && vm.genCall(acct) && errors.As(herr, &te) {
 			return vm.genCatch(herr, termFrame, frame, hbase, acct)
@@ -995,7 +1030,7 @@ func (vm *VM) nativeCatch(e error, termFrame, frame mem.Ref, funcIdx int, hbase 
 		}
 		if vm.promiseHooksOn && vm.curGen != 0 {
 			vm.noteGenThrow(termFrame, frame, uint32(funcIdx), int32(pc), func(f mem.Ref, fn uint32) (mem.Ref, uint32, int32) {
-				c, cf, off, _ := vm.readNativeCallRecord(f, vm.nat.Fns[fn].NumRegs)
+				c, cf, off := vm.walkCallRecord(f, vm.nat.Fns[fn].NumRegs)
 				return c, uint32(cf), int32(vm.nativePCAt(cf, off))
 			})
 		}

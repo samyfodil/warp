@@ -104,6 +104,9 @@ type Tier2Callee struct {
 	Forwards []int32
 	Entries  []PCRange
 	Slots    int
+	// Sites and CallSites are the function's Tier2Request.Sites and CallSites, which a template of
+	// its instruction addresses.
+	Sites, CallSites uint32
 }
 
 // A Deopt is the frames of the bodies inlined where a guard of tier-2 code failed, which the code
@@ -115,6 +118,9 @@ type Deopt struct {
 	// Off is the offset in the innermost function's code where it goes on, PC the function's own
 	// call instruction the frames are under.
 	Off, PC int32
+	// Poll is a loop's check for Go's stop request in an inlined body: no guard failed, and the
+	// activation is to go back onto the tier-2 code.
+	Poll bool
 }
 
 // A DeoptFrame is one frame of a Deopt: of flat function Fn, its window Slots slots, the Live ones
@@ -136,6 +142,15 @@ type DeoptFrame struct {
 type InlineRange struct {
 	Off, Fn, PC int32
 	Op          bytecode.Op
+}
+
+// An InlineFrame is the template, code [Lo, Hi), of an instruction of flat function Fn's body
+// inlined: the code pushed the body's frames around it, and its window is the innermost's while the
+// running function stays the tier-2 code's. Code Go sees there goes on in Fn's own code instead: at
+// Redo from the instruction's start, at Next past it; a call record resuming in the template stands
+// for one resuming at Resume. PC is the tier-2 function's call instruction the frames are under.
+type InlineFrame struct {
+	Lo, Hi, Fn, Redo, Next, Resume, PC int32
 }
 
 // DeoptLimit is how many times the guards made from one instruction deoptimize before the code asks
@@ -364,6 +379,10 @@ type Tier2Code struct {
 	Inlined int
 	Deopts  []Deopt
 	Ranges  []InlineRange
+	// Frames is the body's templates run on pushed frames, ascending.
+	Frames []InlineFrame
+	// Refused is, per call left generic, why its callee was not built in.
+	Refused []string
 	// Births is the body's inline births, their exits naming them from Tier2Request.BirthBase.
 	Births []Birth
 }

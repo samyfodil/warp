@@ -399,8 +399,9 @@ func printCensus(census map[string]int) {
 func printTier2(s jsruntime.Tier2Stats) {
 	fmt.Fprintf(os.Stderr, "warp: tier 2: %d warm, %d hot, %d installed, %d declined (%d panics), %d reverted, %d reoptimized; %d entries, %d OSR\n",
 		s.Recording, s.Queued, s.Installed, s.Declined, s.Panics, s.Reverted, s.Reoptimized, s.Entries, s.OSR)
-	fmt.Fprintf(os.Stderr, "warp: tier 2: %d inlined sites; %d deopts out of inlined bodies (%d past the stack limit)\n",
-		s.Inlined, s.FrameExits, s.Overflows)
+	fmt.Fprintf(os.Stderr, "warp: tier 2: %d inlined sites; %d deopts out of inlined bodies (%d past the stack limit), %d bails\n",
+		s.Inlined, s.FrameExits, s.Overflows, s.Bails)
+	printHistogram("calls not built in", s.Refused)
 	printHistogram("declines", s.Declines)
 	printHistogram("reverts", s.Reverts)
 	printHistogram("deopts by origin op", s.Deopts)

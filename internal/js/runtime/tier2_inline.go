@@ -81,7 +81,7 @@ func (vm *VM) tier2Callees(root int, fb *baseline.Feedback) map[int]*baseline.Ti
 					continue
 				}
 				info := &baseline.Tier2Callee{Offsets: f.Offsets, Resumes: l.resumes, Forwards: l.forwards, Entries: l.entries,
-					Slots: int(f.Code.FrameSlots())}
+					Slots: int(f.Code.FrameSlots()), Sites: f.Sites, CallSites: f.CallSites}
 				if cell, ok := t.cells[c]; ok {
 					info.Feedback = vm.tier2Feedback(root, p, m, cell)
 					next = append(next, info.Feedback)
@@ -105,7 +105,15 @@ var tier2BindFault func(*VM) error
 func (vm *VM) tier2Deopt(frame mem.Ref, idx, id int) (mem.Ref, int, int, int, error) {
 	t := vm.t2
 	d := &t.exits[idx][id]
-	t.stats.FrameExits++
+	if d.Poll {
+		// Go preempting, not the code leaving the body: the ticks that move the activations back,
+		// the function's and that of the callee whose loop goes on in baseline code, are none to
+		// judge a body by (tier2Tick).
+		t.returns[idx]--
+		t.returns[d.Frames[len(d.Frames)-1].Fn]--
+	} else {
+		t.stats.FrameExits++
+	}
 	total := 0
 	for _, f := range d.Frames {
 		total += mem.FrameHeaderSize + f.Slots*mem.SlotSize
