@@ -60,6 +60,37 @@ type Tier2Request struct {
 	Builtins map[string]Tier2Builtin
 	// DeoptBase is how many Deopts the function's earlier code names: the body's follow them.
 	DeoptBase int
+	// Births is the arena offset of the birth sites' caches (value.BirthSize bytes each, one per
+	// tier2.MaxBirthSites), 0 for none: then nothing is born inline. Spill is the offset of
+	// BirthSpillSlots 16-byte slots a birth's slow path keeps its registers in, BirthBase how many
+	// Births the function's earlier code names.
+	Births, Spill uint32
+	BirthBase     int
+}
+
+// BirthSpillSlots is the slots of Tier2Request.Spill.
+const BirthSpillSlots = 64
+
+// A Birth is one inline birth site of tier-2 code. Its slow path, which exits to Go naming it, has
+// stored the registers in the spill cell, Spill slots of it with slot 0: for a constructor's (Ctor)
+// the constructor in slot 1. Go fills the site's cache at arena offset Cache, births the object,
+// leaves its ref in slot 0 (0 for none) and resumes the code at offset Resume. PC is the function's
+// own instruction. The object is a plain one of direct capacity Cap.
+type Birth struct {
+	Resume, PC int32
+	Cache      uint32
+	Ctor       bool
+	Cap, Spill int
+	Appends    []BirthAppend
+}
+
+// A BirthAppend is a shape a birth site's objects take: that of Appends[Parent] (-1: the root) and a
+// data property named by constant Key. A Set one is a [[Set]]: the name must be absent from the
+// prototype chain.
+type BirthAppend struct {
+	Parent int
+	Key    uint16
+	Set    bool
 }
 
 // A Tier2Callee is what a compile reads of a function it may inline: what its sites recorded (nil:
@@ -251,10 +282,19 @@ func SiteEntries(op bytecode.Op) int {
 	return 1
 }
 
-// IsSite reports whether op's instructions are feedback sites: GETPROP, SETPROP, CALL and the
-// instructions that record their operands' kinds (KindSite).
+// IsSite reports whether op's instructions are feedback sites: GETPROP, SETPROP, CALL, CONSTRUCT and
+// the instructions that record their operands' kinds (KindSite).
 func IsSite(op bytecode.Op) bool {
-	return op == bytecode.OpGetProp || op == bytecode.OpSetProp || op == bytecode.OpCall || KindSite(op)
+	return op == bytecode.OpGetProp || op == bytecode.OpSetProp || op == bytecode.OpCall || op == bytecode.OpConstruct || KindSite(op)
+}
+
+// Constructed is the one function CONSTRUCT site s constructed, none when it constructed another, a
+// bound one or one with no flat id.
+func (s *SiteFeedback) Constructed() (int, bool) {
+	if s.Op != bytecode.OpConstruct || s.Callee == 0 || s.Callee == CalleeMegamorphic || s.Callee2 != 0 || s.Callee&CalleeBound != 0 {
+		return 0, false
+	}
+	return int(s.Callee) - 1, true
 }
 
 // SetRecording has k link recording templates (docs/74 §2.2) for a function whose feedback cell is
@@ -270,11 +310,11 @@ func (k *Linker) site(op bytecode.Op, n *int) (s recordSite) {
 	*n = i + SiteEntries(op)
 	entry := uint64(k.recording) + uint64(mem.CellHeaderSize) + uint64(i)*value.ICEntrySize
 	switch {
-	case op == bytecode.OpCall || KindSite(op):
+	case op == bytecode.OpCall || op == bytecode.OpConstruct || KindSite(op):
 		if entry+12 >= 1<<31 {
 			return s
 		}
-		if op == bytecode.OpCall {
+		if op == bytecode.OpCall || op == bytecode.OpConstruct {
 			s.Callee = uint32(entry)
 			break
 		}
@@ -324,6 +364,8 @@ type Tier2Code struct {
 	Inlined int
 	Deopts  []Deopt
 	Ranges  []InlineRange
+	// Births is the body's inline births, their exits naming them from Tier2Request.BirthBase.
+	Births []Birth
 }
 
 // A PCRange is the code of instruction PC: from Off to the next range's Off.

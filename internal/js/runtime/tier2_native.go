@@ -62,6 +62,13 @@ type tier2State struct {
 	// each function's tier-2 code has Go push for its deopts (baseline.Deopt), numbered in order.
 	links map[int]*tier2Link
 	exits map[int][]baseline.Deopt
+	// births is each function's inline births, numbered in order, and birthCells their sites' caches
+	// (baseline.Tier2Request.Births); birthSpill is the cell their slow paths keep the registers in,
+	// spilled slots of it roots while one collects (tier2Birth), 0 otherwise.
+	births     map[int][]baseline.Birth
+	birthCells map[int][]mem.Ref
+	birthSpill mem.Ref
+	spilled    int
 
 	// stats' histograms are declines, reverts and deoptOps.
 	stats                       Tier2Stats
@@ -87,6 +94,8 @@ type Tier2Stats struct {
 	// Inlined are the calls the installed tier-2 code has their callee built into, FrameExits the
 	// deopts inside them that had Go push their frames, Overflows those whose frames did not fit.
 	Inlined, FrameExits, Overflows uint64
+	// Births are the exits of tier-2 code to have Go make an object it births inline.
+	Births uint64
 	// Declines and Reverts count the functions Declined and Reverted by reason, Deopts the guards'
 	// deoptimizations by the instruction they were made from.
 	Declines, Reverts, Deopts map[string]uint64
@@ -165,7 +174,7 @@ func (vm *VM) initTier2() {
 	t := &tier2State{c: c, sync: sync, warm: tier2Warm, hot: tier2Hot, cells: map[int]mem.Ref{}, snaps: map[int][]mem.Ref{}, returns: map[int]int{},
 		deopts: map[int]mem.Ref{}, generic: map[int][]bool{}, recompiles: map[int]int{}, waits: map[int]int{}, wentHot: map[int]bool{},
 		stress: tier2Stress, declines: map[string]uint64{}, reverts: map[string]uint64{}, deoptOps: map[string]uint64{},
-		links: map[int]*tier2Link{}, exits: map[int][]baseline.Deopt{}}
+		links: map[int]*tier2Link{}, exits: map[int][]baseline.Deopt{}, births: map[int][]baseline.Birth{}, birthCells: map[int][]mem.Ref{}}
 	if sync {
 		t.warm, t.hot = calls, max(tier2Forced.hot, calls)
 	}
@@ -330,6 +339,11 @@ func (vm *VM) tier2CalleesUnrecorded(idx int) bool {
 					return true
 				}
 			}
+		case bytecode.OpConstruct:
+			s := baseline.SiteFeedback{Op: op, Callee: vm.mem.ReadUint32(e), Callee2: vm.mem.ReadUint32(e + 8)}
+			if target, ok := s.Constructed(); ok && unrecorded(target) {
+				return true
+			}
 		case bytecode.OpGetProp, bytecode.OpSetProp:
 			key := c
 			if op == bytecode.OpSetProp {
@@ -428,6 +442,7 @@ func (vm *VM) tier2Queue(idx int, record bool) {
 		j.req.Generic = slices.Clone(t.generic[idx])
 		j.req.Callees, j.req.DeoptBase = vm.tier2Callees(idx, j.req.Feedback), len(t.exits[idx])
 		j.req.Globals, j.req.Builtins = vm.tier2Builtins(idx, j.req.Callees)
+		vm.tier2BirthRequest(idx, &j.req)
 		if t.stress != 0 {
 			if cell, err := vm.tier2StressCell(); err == nil {
 				j.req.Stress, j.req.StressEvery = uint32(cell)+mem.CellHeaderSize, t.stress
@@ -642,7 +657,7 @@ func (vm *VM) tier2Feedback(idx int, fn *bytecode.FuncProto, m *module, cell mem
 		n += baseline.SiteEntries(op)
 		s := baseline.SiteFeedback{PC: int32(at / bytecode.InstrSize), Op: op}
 		switch {
-		case op == bytecode.OpCall:
+		case op == bytecode.OpCall || op == bytecode.OpConstruct:
 			s.Callee, s.Callee2 = vm.mem.ReadUint32(e), vm.mem.ReadUint32(e+8)
 		case baseline.KindSite(op):
 			s.Kinds = [2]uint32{vm.mem.ReadUint32(e), vm.mem.ReadUint32(e + 4)}
@@ -830,7 +845,8 @@ func (vm *VM) tier2InstallJob(j *tier2Job) {
 		t.stats.Panics++
 	}
 	err := j.err
-	if err == nil && (vm.nat.Fns[idx] != j.base || j.cell == 0 && len(t.exits[idx]) != j.req.DeoptBase) {
+	if err == nil && (vm.nat.Fns[idx] != j.base || j.cell == 0 && (len(t.exits[idx]) != j.req.DeoptBase ||
+		j.req.Births != 0 && len(t.births[idx]) != j.req.BirthBase)) {
 		err = errTier2Moved
 	}
 	var cf *load.CompiledFn
@@ -873,6 +889,7 @@ func (vm *VM) tier2InstallJob(j *tier2Job) {
 		body.Inlined = append(body.Inlined, shared.InlinedPC{Off: r.Off, Fn: r.Fn, PC: r.PC, Op: r.Op.String()})
 	}
 	t.exits[idx] = append(t.exits[idx], j.code.Deopts...)
+	t.births[idx] = append(t.births[idx], j.code.Births...)
 	t.stats.Inlined += uint64(j.code.Inlined)
 	f := &shared.Fn{Code: cf, NumRegs: b.NumRegs, Metas: b.Metas, NeedsNewTarget: b.NeedsNewTarget, Offsets: b.Offsets,
 		ColdOffs: b.ColdOffs, ColdPCs: b.ColdPCs, Slots: b.Slots, Tier2: body, Plain: b.Plain, Strict: b.Strict, Legacy: b.Legacy,

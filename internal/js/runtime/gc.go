@@ -279,6 +279,7 @@ func (vm *VM) markRootSet() {
 		}
 	}
 	vm.markThrowSites() // compared by identity: a freed cell could come back as another value
+	vm.markBirthSpill()
 	for _, v := range vm.privateSyms {
 		vm.markReachable(v)
 	}

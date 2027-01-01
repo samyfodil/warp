@@ -105,6 +105,8 @@ func IsAwaitPark(code uint64) bool     { return false }
 func YieldExitIndex(code uint64) int   { return 0 }
 func IsDeoptExit(code uint64) bool     { return false }
 func DeoptExitID(code uint64) int      { return 0 }
+func IsBirthExit(code uint64) bool     { return false }
+func BirthExitID(code uint64) int      { return 0 }
 func HandoffPC(code uint64) uint32     { return 0 }
 func HandoffNext(code uint64) int      { return 0 }
 func IsOwedHandoff(code uint64) bool   { return false }

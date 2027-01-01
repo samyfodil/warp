@@ -15,6 +15,8 @@ import (
 // collection left hands off to Go once per batch, not once per hole: the NEWOBJECT kernel's births
 // ({}) and a planned literal's template births ({a: i, b: 2}).
 func TestNativeAllocMovesOn(t *testing.T) {
+	// The second tier's births do not pass the NEWOBJECT kernel.
+	defer SetTier2ForTest("", 0)()
 	const src = `
 	var keep = [];
 	function churn(n) {

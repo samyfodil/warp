@@ -191,6 +191,11 @@ func (vm *VM) driveNativeExits(termFrame, frame mem.Ref, funcIdx int, hbase uint
 			frame, funcIdx, off = f, fi, o
 			fn = vm.nat.Fns[funcIdx]
 		case load.IsYieldExit(code):
+			if load.IsBirthExit(code) {
+				// An inline birth of the tier-2 code takes Go (baseline.Birth).
+				off = vm.tier2Birth(frame, funcIdx, load.BirthExitID(code))
+				break
+			}
 			// A loop's back edge saw Go ask this goroutine to stop (docs/55): give Go its safe point.
 			if ZZYieldExitHook != nil {
 				ZZYieldExitHook()

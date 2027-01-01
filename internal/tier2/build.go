@@ -34,6 +34,9 @@ type Options struct {
 	// Generic is the instructions of the function's own frame to build as generic ops, with no guard:
 	// ones whose guards deoptimized again and again in an earlier compile (true at an instruction index).
 	Generic []bool
+	// Alloc builds object literals and constructors' instances born inline (OpNewObject,
+	// OpNewInstance), for a back end that has their code.
+	Alloc bool
 }
 
 // DefaultOptions are the budgets docs/74 §4 sets.
@@ -347,6 +350,7 @@ func (fr *frame) start(blk *Block) {
 	}
 	if blk.bst().pending == 0 {
 		fr.seal(blk)
+		inheritFresh(blk)
 	}
 }
 
@@ -687,7 +691,7 @@ func genericOp(op bytecode.Op) bool {
 		bytecode.OpGt, bytecode.OpGte, bytecode.OpToPropertyKey, bytecode.OpGetGlobal, bytecode.OpGetGlobalLex,
 		bytecode.OpMethodGuard, bytecode.OpMathFloor, bytecode.OpMathCeil, bytecode.OpMathTrunc, bytecode.OpMathAbs,
 		bytecode.OpMathSqrt, bytecode.OpMathRound, bytecode.OpMathMax, bytecode.OpMathMin, bytecode.OpPow,
-		bytecode.OpGetIndex, bytecode.OpSetIndex:
+		bytecode.OpGetIndex, bytecode.OpSetIndex, bytecode.OpNewObject, bytecode.OpDefineProp, bytecode.OpConstruct:
 		return true
 	}
 	return false
@@ -701,6 +705,7 @@ func (fr *frame) generic(ip int, op bytecode.Op, a, b, c uint16) {
 	g := fr.val(OpGeneric, RepNone, ip)
 	g.Aux = int64(ip)
 	g.State = fr.state(ip)
+	fr.cur.bst().fresh = nil
 	fr.afterSafePoint(ip, op, a, b, c)
 }
 
@@ -951,6 +956,7 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 				jumped = fr.val(OpGenericTest, RepBool, ip)
 				jumped.Aux = int64(ip)
 				jumped.State = fr.state(ip)
+				fr.cur.bst().fresh = nil
 				fr.stIP = -1
 			}
 		}
@@ -1036,7 +1042,20 @@ func (fr *frame) instr(ip int) (done bool, why string) {
 			fr.generic(ip, op, a, b, c)
 		}
 	case bytecode.OpSetProp:
-		if !fr.setAccessor(ip, a, b, c) && !fr.setShaped(ip, a, b, c) && !fr.setOwn(ip, a, b, c) {
+		if !fr.setAccessor(ip, a, b, c) && !fr.appendProp(ip, resolve(fr.use(a, ip)), b, c, true) &&
+			!fr.setShaped(ip, a, b, c) && !fr.setOwn(ip, a, b, c) {
+			fr.generic(ip, op, a, b, c)
+		}
+	case bytecode.OpDefineProp:
+		if !fr.appendProp(ip, resolve(fr.use(a, ip)), b, c, false) {
+			fr.generic(ip, op, a, b, c)
+		}
+	case bytecode.OpNewObject:
+		if !fr.newLiteral(ip, a, b) {
+			fr.generic(ip, op, a, b, c)
+		}
+	case bytecode.OpConstruct:
+		if !fr.inlineConstruct(ip, a, b, c) {
 			fr.generic(ip, op, a, b, c)
 		}
 	case bytecode.OpPushHandler, bytecode.OpPopHandler:
@@ -1180,6 +1199,7 @@ func (fr *frame) poll(ip int) {
 	}
 	p := fr.val(OpPoll, RepNone, ip)
 	p.State = fr.state(ip)
+	fr.cur.bst().fresh = nil
 	fr.stIP = -1
 }
 
