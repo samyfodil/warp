@@ -56,6 +56,17 @@ func CheckChild(t *testing.T, file, child string) {
 			cmd.Env = append(os.Environ(), childEnv+"="+strconv.Itoa(i)+"|"+tmp+"|"+file)
 			var stdout, stderr bytes.Buffer
 			cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(input), &stdout, &stderr
+			// process.stdin makes the pipe non-blocking, so a sync read of an empty stdin gets
+			// EAGAIN, in node too, if it beats the close that exec does after the child starts.
+			if len(input) == 0 {
+				r, w, err := os.Pipe()
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer r.Close()
+				w.Close()
+				cmd.Stdin = r
+			}
 			err = cmd.Run()
 			var ee *exec.ExitError
 			if err != nil && !errors.As(err, &ee) {
